@@ -51,6 +51,7 @@ let client: ReturnType<typeof createClient<Database>> | undefined;
 
 export function getSupabase() {
   if (typeof window === "undefined" || !url || !key) return null;
-  client ??= createClient<Database>(url, key, { auth: { flowType: "pkce" } });
+  // Sign-in is by emailed one-time code only (verifyOtp), so the client never reads a session from the URL.
+  client ??= createClient<Database>(url, key, { auth: { detectSessionInUrl: false } });
   return client;
 }

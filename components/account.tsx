@@ -3,7 +3,7 @@
 import { CloudAlert, UserRound, X } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import type { User } from "@supabase/supabase-js";
+import type { AuthError, User } from "@supabase/supabase-js";
 import Link from "next/link";
 import { diagnosticsEnabled, recordClientHealth, setDiagnosticsEnabled } from "../lib/client-health";
 import { guestSaves, setProgressUser, subscribeToProgress } from "../lib/progress-storage";
@@ -143,19 +143,56 @@ function conflictLabel(key: string) {
   return parts.at(-1)?.replace(/-/g, " ") ?? key;
 }
 
+// Supabase Auth refuses a second email to the same address within 60 seconds by default.
+const RESEND_COOLDOWN_SECONDS = 60;
+// Codes last an hour (auth.email.otp_expiry); past that a failed check is an expired code, not a typo.
+const CODE_LIFETIME_MS = 60 * 60 * 1000;
+// The project may be set to 6–10 digit codes, so accept any length in that range.
+const CODE_MIN = 6;
+const CODE_MAX = 10;
+
+type AuthMode = "signin" | "signup";
+
+function codeDigits(text: string) {
+  return text.replace(/\D/g, "").slice(0, CODE_MAX);
+}
+
+function rateLimited(error: AuthError) {
+  return error.status === 429 || error.code === "over_email_send_rate_limit" || error.code === "over_request_rate_limit";
+}
+
 export function AccountButton({ city = false }: { city?: boolean }) {
   const { user, ready, syncState, conflicts, sync } = useAccount();
   const dialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
   const inputId = useId();
+  const codeInputId = useId();
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [mode, setMode] = useState<AuthMode>("signin");
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [sentAt, setSentAt] = useState(0);
+  const [cooldown, setCooldown] = useState(0);
+  const [noAccount, setNoAccount] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [canImport, setCanImport] = useState(false);
   const [diagnostics, setDiagnostics] = useState(false);
   const hasIssue = !!user && (syncState === "offline" || conflicts.length > 0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown((left) => Math.max(0, left - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
+
+  useEffect(() => {
+    if (!user) return;
+    setCodeSent(false);
+    setCode("");
+    setNoAccount(false);
+  }, [user]);
 
   if (!supabaseConfigured) return null;
 
@@ -168,24 +205,79 @@ export function AccountButton({ city = false }: { city?: boolean }) {
     dialog.current?.showModal();
   }
 
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function chooseMode(next: AuthMode) {
+    setMode(next);
+    setError("");
+    setNoAccount(false);
+  }
+
+  async function sendCode() {
     const client = getSupabase();
     if (!client || busy) return;
     setBusy(true);
     setError("");
+    setNotice("");
+    setNoAccount(false);
     try {
       const { error } = await client.auth.signInWithOtp({
         email: email.trim(),
-        options: { emailRedirectTo: window.location.origin },
+        // Sign-in only reaches existing accounts; sign-up may create one. Neither sends a link: the email carries a code.
+        options: { shouldCreateUser: mode === "signup" },
       });
-      if (error) setError(error.message);
-      else setSent(true);
+      if (!error) {
+        const resend = codeSent;
+        setCodeSent(true);
+        setCode("");
+        setSentAt(Date.now());
+        setCooldown(RESEND_COOLDOWN_SECONDS);
+        if (resend) setNotice("New code sent. Use the newest email: it replaces the old code.");
+      } else if (rateLimited(error)) {
+        setError("Too many codes asked for at once. Wait a minute or two, then send another.");
+        setCooldown(RESEND_COOLDOWN_SECONDS);
+      } else if (mode === "signin" && (error.code === "otp_disabled" || error.code === "user_not_found" || /signups? not allowed/i.test(error.message))) {
+        setError("No CertCity account uses that email yet.");
+        setNoAccount(true);
+      } else if (error.code === "signup_disabled") {
+        setError("New accounts are paused right now. Try again later.");
+      } else if (error.code === "email_address_invalid" || error.code === "validation_failed") {
+        setError("That email address doesn’t look right. Check it and try again.");
+      } else {
+        setError(error.message);
+      }
     } catch {
-      setError("Could not reach the sign-in service. Try again.");
+      setError("Could not reach the sign-in service. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function verifyCode() {
+    const client = getSupabase();
+    if (!client || busy) return;
+    if (code.length < CODE_MIN) {
+      setError(`Enter all the digits from your email (at least ${CODE_MIN}).`);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { error } = await client.auth.verifyOtp({ email: email.trim(), token: code, type: "email" });
+      if (!error) return;
+      if (rateLimited(error)) setError("Too many tries. Wait a few minutes before entering the code again.");
+      else if (error.code === "otp_expired" && Date.now() - sentAt > CODE_LIFETIME_MS) setError("That code has expired. Send a new one and use it within the hour.");
+      else if (error.code === "otp_expired") setError("That code doesn’t match. Check the digits in your newest CertCity email.");
+      else setError(error.message);
+    } catch {
+      setError("Could not reach the sign-in service. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void (codeSent ? verifyCode() : sendCode());
   }
 
   async function signOut() {
@@ -223,7 +315,7 @@ export function AccountButton({ city = false }: { city?: boolean }) {
     </button>
     <dialog ref={dialog} className="game-dialog account-dialog" aria-labelledby={headingId}>
       <header className="dialog-header">
-        <h2 id={headingId}>{user ? "Your account" : "Sign in to CertCity"}</h2>
+        <h2 id={headingId}>{user ? "Your account" : mode === "signup" ? "Join CertCity" : "Sign in to CertCity"}</h2>
         <button className="icon-button" type="button" aria-label="Close account" onClick={() => dialog.current?.close()}><X size={18} aria-hidden="true" /></button>
       </header>
       {user ? <div className="dialog-body account-body">
@@ -263,22 +355,51 @@ export function AccountButton({ city = false }: { city?: boolean }) {
         <Link href="/help" onClick={() => dialog.current?.close()}>Study help and recovery</Link>
         {notice && <p role="status">{notice}</p>}
         {error && <p className="account-error" role="alert">{error}</p>}
-      </div> : <form className="dialog-body account-body" onSubmit={signIn}>
-        {sent ? <p role="status">Check <strong>{email}</strong> for a sign-in link. Open the link in this browser.</p> : <>
-          <p>Save your missions and practice across devices.</p>
-          <label htmlFor={inputId}>Email address</label>
-          <input id={inputId} value={email} onChange={(event) => setEmail(event.target.value)} type="email" required autoComplete="email" />
-        </>}
-        <div className="account-actions">
-          {!sent && <button className="button button-primary" type="submit" disabled={busy}>
-            {busy ? "Sending…" : "Send sign-in link"}
-          </button>}
-          {sent && <button className="button button-outline" type="button" onClick={() => {
-            setSent(false);
+      </div> : <form className="dialog-body account-body" onSubmit={submitAuth} noValidate={codeSent}>
+        {codeSent ? <>
+          <p role="status">We sent a code to <strong>{email.trim()}</strong>. Type it here to {mode === "signup" ? "finish joining" : "sign in"}.</p>
+          <label htmlFor={codeInputId}>Code from your email</label>
+          <input id={codeInputId} className="account-code" value={code} autoFocus type="text" inputMode="numeric"
+            autoComplete="one-time-code" pattern={`[0-9]{${CODE_MIN},${CODE_MAX}}`} spellCheck={false}
+            aria-invalid={!!error} aria-describedby={error ? `${codeInputId}-error` : undefined}
+            onChange={(event) => { setCode(codeDigits(event.target.value)); setError(""); }}
+            onPaste={(event) => {
+              event.preventDefault();
+              setCode(codeDigits(event.clipboardData.getData("text")));
+              setError("");
+            }} />
+          <div className="account-actions">
+            <button className="button button-primary" type="submit" disabled={busy || code.length < CODE_MIN}>
+              {busy ? "Checking…" : "Verify code"}
+            </button>
+            <button className="button button-outline" type="button" disabled={busy || cooldown > 0} onClick={() => void sendCode()}>
+              {cooldown > 0 ? `Resend in ${cooldown}s` : "Send a new code"}
+            </button>
+          </div>
+          <p className="account-switch">Wrong address? <button className="link-button" type="button" onClick={() => {
+            setCodeSent(false);
+            setCode("");
+            setCooldown(0);
             setError("");
-          }}>Use another email or resend</button>}
-        </div>
-        {error && <p className="account-error" role="alert">{error}</p>}
+            setNotice("");
+          }}>Change email</button></p>
+        </> : <>
+          <div className="account-modes" role="group" aria-label="Account">
+            <button type="button" aria-pressed={mode === "signin"} onClick={() => chooseMode("signin")}>Sign in</button>
+            <button type="button" aria-pressed={mode === "signup"} onClick={() => chooseMode("signup")}>Create account</button>
+          </div>
+          <p>{mode === "signup" ? "Save your missions and practice across devices." : "Welcome back. Pick up your missions where you left them."} We’ll email you a short code. No password, no link to click.</p>
+          <label htmlFor={inputId}>Email address</label>
+          <input id={inputId} value={email} onChange={(event) => { setEmail(event.target.value); setNoAccount(false); }} type="email" required autoComplete="email" />
+          <div className="account-actions">
+            <button className="button button-primary" type="submit" disabled={busy || cooldown > 0}>
+              {busy ? "Sending…" : cooldown > 0 ? `Try again in ${cooldown}s` : "Email me a code"}
+            </button>
+            {noAccount && <button className="button button-outline" type="button" onClick={() => chooseMode("signup")}>Create an account instead</button>}
+          </div>
+        </>}
+        {notice && <p role="status">{notice}</p>}
+        {error && <p className="account-error" id={codeSent ? `${codeInputId}-error` : undefined} role="alert">{error}</p>}
       </form>}
     </dialog>
   </>;

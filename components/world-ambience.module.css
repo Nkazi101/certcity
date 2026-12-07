@@ -3,8 +3,8 @@
 }
 
 .control[data-on] {
-  background: #e2ecd3;
-  color: #1f4a37;
+  background: var(--green-3);
+  color: var(--green-11);
 }
 
 .badge {
@@ -13,14 +13,14 @@
   bottom: 4px;
   padding: 1px;
   border-radius: 50%;
-  background: #fff6de;
-  color: #4b5d50;
+  background: var(--stone-1);
+  color: var(--stone-11);
 }
 
 .roomTools {
   position: absolute;
-  right: 16px;
-  top: 76px;
+  right: var(--sp-4);
+  top: 72px;
   z-index: 2;
 }
 

@@ -1,0 +1,96 @@
+/* TalkPlan and TalkDay (plan-layouts.tsx), on top of work-layouts.module.css. */
+
+/* The conversation box around a TalkPlan (any of its screens) may stand as tall as a day's end does (app/globals.css,
+   `:has([data-day-end])`), so a page never scrolls its last answer or Next out of view: a page with both hints, an
+   opened example or four options with tags ran 20-125px past the default 64vh / 600px cap at 1440x900. The box is
+   `height: auto`, so a page that fits keeps its own height and the room above stays in view. Phones keep their sheet. */
+@media (min-width: 701px) {
+  :global(.game-world [data-shift-panel][data-dock="talk"]):has(.box.box) { max-height: min(80vh, 720px); }
+  /* A plan page stacks seven parts (top row, pages, person, question, example, answers, actions): the day's-end
+     spacing (12px, as TalkDone) instead of 16 gives back about 28px to the room. */
+  .box.box { gap: var(--sp-3); }
+}
+
+/* A page's examples when there are several: side by side on a wide screen, so opening them adds one slip's height. */
+.samples.samples { max-width: none; }
+.sampleRow { display: grid; gap: var(--sp-2); align-items: start; }
+@media (min-width: 701px) {
+  .sampleRow { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  /* Half a box wide, a slip's large headline wraps to a second line: one step smaller keeps most to one. */
+  .sampleRow.sampleRow :global([class*="slipHeadline"]) { font-size: var(--fs-3); }
+}
+
+/* An answer's detail and config line, one block so the answer can be described by it (aria-describedby). */
+.described { display: grid; gap: 2px; }
+
+/* The page names. On a phone they fold to one line ("Page 2 of 6 · The cutting rule") that opens the list, so the
+   person's line and the first answer stay above the fold; wider, the list shows and the line isn't needed. */
+.pageToggle { display: none; }
+@media (max-width: 700px) {
+  .pages:not([data-open]) { display: none; }
+  .count { display: none; }
+  .pageToggle {
+    display: inline-flex; align-items: center; gap: var(--sp-2); align-self: flex-start; max-width: 100%; min-height: 36px; padding: 0 var(--sp-3);
+    border: 1px solid var(--stone-5); border-radius: 999px; background: none; color: var(--stone-12);
+    font: inherit; font-size: var(--fs-1); font-weight: var(--fw-strong); cursor: pointer;
+  }
+  .pageToggle > span:first-child { flex: none; color: var(--stone-11); font-variant-numeric: tabular-nums; }
+  .pageToggle:hover { border-color: var(--stone-8); }
+  .pageToggle:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+  .pageToggle svg { flex: none; transition: transform var(--dur-1) var(--ease-standard); }
+  .pageToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+}
+.pageName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .pageToggle svg { transition: none; } }
+
+/* An answer's parts (OneOf, Choices, Toggles): the name with "How it runs today" right after it (a tag that moves as one
+   piece, never inside the name, so a long name wraps whole), then the detail on its own line. The doubled classes
+   outrank work-layouts' `.options span` and `.field .options span/strong` rules, which shrank, greyed and indented the
+   glossary terms inside a name and ran the name into its detail. */
+button > span.head.head { display: block; margin: 0; color: inherit; font-size: inherit; line-height: 1.35; }
+span.head.head > strong.name { display: inline; overflow-wrap: break-word; }
+strong.name.name > span:not([role="tooltip"]) { margin-left: 0; color: inherit; font-size: inherit; }
+span.head.head > small.today {
+  display: inline-block; margin-left: var(--sp-2); padding: 0 6px; border-radius: 999px; vertical-align: 1px;
+  background: var(--stone-3); color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-regular); line-height: 1.45; white-space: nowrap;
+}
+button > span.detail.detail { display: block; margin: 1px 0 0; overflow-wrap: break-word; }
+button > span.detail.described { display: grid; gap: 2px; }
+span.detail.detail span:not([role="tooltip"]):not([role="tooltip"] *) { margin-left: 0; }
+/* Compact rows (Choices and Toggles inside Fields) keep to as few lines as the box allows: the name (and its tag), then
+   a dot and the detail, each wrapping at its own words rather than running into the next. */
+[data-compact] > button > span.head.head, [data-compact] > button > span.detail.detail { display: inline; }
+[data-compact] > button > span.detail.detail::before { content: "·" / ""; margin: 0 0.45em; color: var(--stone-9); }
+
+/* "Your last choice" on an "old" start: the same tag as "How it runs today", outlined so the two read apart. */
+span.head.head > small.last { border: 1px dashed var(--stone-8); background: none; color: var(--stone-12); }
+
+/* "See every page": leaves focus mode. Quiet, after the page's own actions. */
+.allPages.allPages { color: var(--stone-11); font-weight: var(--fw-regular); }
+
+/* A run while it plays: "Running 4 of 14…" over a thin bar. */
+.running { display: grid; gap: var(--sp-1); margin: 0 0 var(--sp-1); }
+.running > p { margin: 0; color: var(--stone-11); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.running > p strong { color: var(--stone-12); font-weight: var(--fw-strong); }
+.running > progress { appearance: none; width: 100%; max-width: 320px; height: 4px; border: 0; border-radius: 999px; background: var(--stone-4); overflow: hidden; }
+.running > progress::-webkit-progress-bar { background: var(--stone-4); border-radius: 999px; }
+.running > progress::-webkit-progress-value { background: var(--green-9); border-radius: 999px; transition: width var(--dur-1) var(--ease-standard); }
+.running > progress::-moz-progress-bar { background: var(--green-9); border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) { .running > progress::-webkit-progress-value { transition: none; } }
+
+/* A long list of what went wrong folds: open when it shows (on a failure), closable to see the person's line. */
+.outcomes { border-top: 1px solid var(--stone-5); padding-top: var(--sp-2); }
+.outcomes > summary {
+  display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; color: var(--stone-11);
+  font-size: var(--fs-2); font-weight: var(--fw-strong); cursor: pointer; list-style: none;
+}
+.outcomes > summary::-webkit-details-marker { display: none; }
+.outcomes > summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform var(--dur-1) var(--ease-standard);
+}
+.outcomes[open] > summary::before { transform: rotate(45deg); }
+.outcomes > summary:hover { color: var(--stone-12); }
+.outcomes > summary:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; border-radius: var(--r-sm); }
+.outcomes > ul > li:first-child { border-top: 0; padding-top: var(--sp-1); }
+@media (prefers-reduced-motion: reduce) { .outcomes > summary::before { transition: none; } }

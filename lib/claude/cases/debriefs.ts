@@ -10,10 +10,10 @@ type Debrief = {
 
 export const assignmentDebriefs: Readonly<Record<string, Debrief>> = {
   "dispatch-lookup": {
-    observation: "T-17 never completed its order lookup. The original contract showed it as an empty match, so the desk could give the same answer for a verified miss and a failed search. The replay separates those outcomes and lets Dispatch act on each.",
-    implementation: "In MCP terms the lookup station is the tool server, the routing desk is the client application, and the ticket is the tool’s input. A completed search can return zero records as data. A dependency timeout can be returned with isError set to true. Dispatch’s errorCategory and isRetryable fields are application-defined. A disconnected client may have no result to inspect. A retry budget and a staffed handoff belong to the application.",
-    transfer: "If a new scenario shows an empty array, ask whether the underlying operation completed. If it failed, read the failure kind, remaining deadline and possibility of side effects before choosing retry, clarification or escalation.",
-    references: ["mcp", "errors"],
+    observation: "The old lookup told everyone “no order found” unless it got a plain hit, so customers whose lookup timed out heard their order didn’t exist. At the counter you read each result and chose a reply by hand. Then you wrote those choices as the rules Claude follows by itself, and the peak day tested them on thirty customers against limits on staff time and lookup spend.",
+    implementation: "In MCP terms the order lookup is a tool on an MCP server and the parcel label is its result. A finished search is data with isError false, even when it found nothing or two close matches. A failure has isError true; errorCategory and isRetryable are fields Dispatch added on top, not part of the protocol. The application hands each result back to Claude in a tool_result block with the tool_use_id of the call it answers. Your rules are the application’s part: one retry inside the deadline, a handoff that carries the attempts, a clarifying question, and a person whenever someone asks for one.",
+    transfer: "For any tool result, first ask whether the operation finished. If it did, the result is an answer, even an empty one; if it can’t pick one record, ask the user instead of guessing. If it failed, read whether it’s worth one more try inside the deadline; if not, escalate with what was tried. An explicit request for a person is an escalation whatever the tool returned.",
+    references: ["mcp", "tool"],
   },
   "enrollment-replies": {
     observation: "You drafted a firm date from the signed bulletin, kept a reopening date pending, and routed a late exception to the enrollment lead with the request and its reason.",
@@ -22,9 +22,9 @@ export const assignmentDebriefs: Readonly<Record<string, Debrief>> = {
     references: ["prompt", "grounding", "fluency"],
   },
   "market-bulletin": {
-    observation: "You compared the vendor’s proposed hours with Inez’s signed sheet, kept Dock B directions in the staff copy, and placed the changed drafts in Inez’s approval tray.",
-    implementation: "The signed sheet is grounding context. Audience and required fields belong in the request to Claude. A shared table of verified hours can feed two deliverables with different details. The tray represents a handoff before publication, with the source and unresolved request visible to the person who approves the send.",
-    transfer: "When an example mixes a valid proposal with an approved fact, use the approved fact for the public version. Check whether the alternate audience actually needs the internal detail and who controls release.",
+    observation: "You sorted each strip by its papers: signed times to both boards, stale or unsigned ones to Inez, Dock B to staff only. Then you wrote one request that held on Holiday Monday.",
+    implementation: "The signed sheet is the source Claude is told to use. Audience, signature, timing and destination belong in the request, and Inez’s approval is a human step before the outbox.",
+    transfer: "When a draft goes wrong, fix the request rather than redoing it, unless the inputs were stale.",
     references: ["prompt", "grounding", "fluency"],
   },
   "library-desk": {
@@ -40,16 +40,16 @@ export const assignmentDebriefs: Readonly<Record<string, Debrief>> = {
     references: ["prompt", "eval", "fluency"],
   },
   "library-activity-kit": {
-    observation: "You separated the approved program IDs, staff instructions and unapproved ideas. Then you compared the quick and deep routes on routine and conflicting records before handing verified dates to the next shift.",
-    implementation: "An editable Artifact can hold the staff-facing kit. Send a machine-readable list of authorized IDs to the importer and validate it against the source record. Compare model tiers with the task’s acceptance limits instead of assuming more compute is always better. Bring current, source-linked facts into a fresh chat for handoff.",
-    transfer: "Identify who consumes each output. A person needs something they can revise, a program needs a contract, and a fresh conversation needs the verified context it lacks.",
-    references: ["artifacts", "models", "grounding"],
+    observation: "You sorted each piece Claude made for the summer kit: approved plans into the staff kit as docs staff can edit, ideas onto the tray until a vote, and the approved program IDs to the loader as a checked list. You chose Quick, Quick with a higher effort setting, or Deep for each batch from its own spot check, and put next week’s prompt and the confirmed facts in the team’s summer kit Project.",
+    implementation: "Librarians change the steps before every session, so plans reach them in a format they can edit: a Claude doc (an Artifact made from the Docs template) shared with them as editors, or a Word file. An Artifact Claude builds in chat without a template changes only by asking Claude. Send the loader a machine-readable list of approved IDs and check it against the signed minutes. Pick the cheapest model and effort setting that meets the bar on each batch’s own trial. Recurring work and confirmed facts go in the team’s Project, which every new chat in it starts from.",
+    transfer: "Identify who consumes each output. A person needs something they can revise, a program needs a contract, and the next team’s chat needs the verified context it lacks.",
+    references: ["artifacts", "models", "projects"],
   },
   "kitchen-billing-audit": {
-    observation: "Order 27 changed from a signed amount in the old export to a positive amount with a refund marker in the new one. The shared correction classified both formats and held a later smudged row for review.",
-    implementation: "Compare the same record before and after a source-format change. Pin model and prompt, isolate the changed field, and test ordinary and unclear rows. Store the reviewed rule in shared instructions with the examples it applies to. Use the faster route where its measured output satisfies the job.",
-    transfer: "When an output degrades after a system change, isolate the changed layer and replay matched examples. Separate a normal case from the slice that needs a person’s decision.",
-    references: ["projects", "prompt", "eval"],
+    observation: "Since Tuesday the till’s export lists every amount as positive, with S or R in a new type column, and the shared card every clerk’s chat starts from still looked for a minus sign. At the pass you booked orders the data settled, kept rows with no type and nothing in Arturo’s ledger for him, and had a handwritten slip re-read on the more capable model. You traced each wrong line to the card’s refund rule, its posting rule or the model, gave each batch the cheapest model that met 98% on its own trial, and wrote Version 4 of the card for month-end.",
+    implementation: "The shared card is a Claude Project’s instructions: every new chat in the Project starts from them, so a rule every summary needs goes there, a one-week ask stays in that week’s chat, and one person’s habit goes in their own Settings. The model is chosen in each chat’s model menu, not in the instructions. After a source change, compare the same order in the old and new export with the model and instructions unchanged, fix the rule that still reads the old format, and rerun the affected rows.",
+    transfer: "When outputs go wrong after something changed, find the layer that changed (the data, the instructions, the knowledge or the model) before rewriting anything. Choose the cheapest model that meets the bar on that kind of work’s own trial, and give a person what no model can read.",
+    references: ["projects", "prompt", "models"],
   },
   "community-policy": {
     observation: "You removed private fields from the outgoing packet, stopped an unapproved mailbox connection, sent a missing-date request back to intake and routed award decisions to the responsible staff.",
@@ -76,15 +76,15 @@ export const assignmentDebriefs: Readonly<Record<string, Debrief>> = {
     references: ["streaming", "errors", "memory"],
   },
   "vendor-batch-api": {
-    observation: "You kept a counter order on the live lane, joined the out-of-order archive results by their IDs, and left the successful archive entries alone while retrying the one temporary failure.",
-    implementation: "Use Messages for interactive responses and Message Batches for independent jobs that can wait. A batch result’s custom_id matches its submitted job independently of return order. Use a durable operation identity for side-effecting writes. Put the stable handbook before variable case data with a cache breakpoint at the end of the stable prefix.",
-    transfer: "Find the deadline and the operation identity. Separate urgent response time from overnight throughput, and identify exactly which records a repeat operation should touch.",
-    references: ["messages", "batch", "caching"],
+    observation: "At night you sent each crate the right way: live for someone waiting at the counter, on the night truck (Message Batches) for archive work nobody was waiting on, or to the packing bench first when its label wouldn’t fit or it started differently from the others. In the morning you filed each answer on the row its label named, held back a smudged ID read as missing and a reply cut off at max_tokens, sent server errors and expired requests again unchanged, and left an invalid request for a fix. Then the 40-record night ran on your manifest.",
+    implementation: "Use the Messages API when someone is waiting and Message Batches for independent work that can wait: half the price, most batches finish within an hour, and results are ready within 24 hours. Results come back in any order, so match each one to its request by custom_id. A succeeded result can still have stopped at max_tokens, so check stop_reason before filing. Resubmit an api_error or an expired request unchanged; fix an invalid_request_error first. Put the handbook before the cache_control breakpoint and each stall’s scan after it, and teach a smudged ID from a blank one with an example of each.",
+    transfer: "Ask who is waiting for each answer, which identifier ties a result to its record, and whether a failure is worth repeating unchanged. A result marked succeeded isn’t necessarily a finished answer.",
+    references: ["messages", "batch", "caching", "stop"],
   },
   "library-workers": {
-    observation: "You handed the editor a verified accession and a separately labeled pending record. The public policy had a fixed address, the district lookup took inputs and the review procedure could be reused.",
-    implementation: "Subagents work in separate contexts. Pass the exact scope and have each return verified facts, source identifiers and missing coverage. An MCP resource makes addressable context available. An MCP tool accepts a call and arguments. A Claude Skill packages a procedure and can refer to supporting files.",
-    transfer: "Choose the mechanism by what the caller needs to do. Fetching a known policy, running an input-dependent lookup and teaching a repeatable procedure are different actions.",
+    observation: "You decided what each helper handed the editor: a cited claim, “searched, nothing there” or “not checked”. You matched the lending policy to a resource, the holdings search to a tool with a district enum, staff letters to a prompt, and set the review Skill’s description, body and invocation.",
+    implementation: "Subagents work in their own contexts; return structured, source-linked fields with a three-state coverage status (verified, no_records, incomplete). An MCP resource is application-driven context read by URI; a tool is model-controlled with an inputSchema; a prompt is a user-controlled template. A Skill loads when a request matches its description (or only by /name with disable-model-invocation), keeps changing material in supporting files, and keeps standing rules in SKILL.md, which is re-attached after compaction.",
+    transfer: "Ask who controls each capability (the app, the model or a person), what a handoff must carry to be cited, and whether an empty result means searched or not checked.",
     references: ["subagents", "resources", "mcp", "skills"],
   },
   "repair-desk-safety": {
@@ -100,14 +100,14 @@ export const assignmentDebriefs: Readonly<Record<string, Debrief>> = {
     references: ["eval", "models", "settings"],
   },
   "library-search": {
-    observation: "The catalog read belonged to pending call c42. The exhibit caption also needed to keep verified Saturday scans distinct from the weekend planning estimate.",
+    observation: "At the reference desk you decided what happened each time Claude stopped: run the catalog call it asked for, send a finished answer, point a lookup away from the tool that writes drafts, send figures back for their records, and bring the curator in when records disagreed. Then those decisions became the desk's rules for the exhibit opening.",
     implementation: "In a client tool loop, tool_use asks the application to perform work. Return results under the original tool_use_id before continuation. Advertise a read-only tool separately from a create action. Keep source, measurement method and time window when presenting two facts together.",
     transfer: "Check whether the model stopped for a tool or finished. For each output claim, trace it to what the source actually measured. Treat a forecast and a verified count as different claims.",
     references: ["stop", "tool", "grounding"],
   },
   "printworks-rules": {
-    observation: "You made the naming convention travel with the repository, kept a personal writing preference local, and scoped proof-test instructions to both proof trees while leaving billing alone.",
-    implementation: "Commit general team rules in project CLAUDE.md and keep personal instructions in user scope. Use path frontmatter in .claude/rules for rules tied to particular files. A named Skill can contain the release checklist and supporting examples for when the procedure is needed. Test the effective instructions from a clean checkout.",
+    observation: "On the proofing floor you decided where each instruction belongs: the shop's conventions in the project, a person's preferences in their own file, the paper-size rule only where proof tests live, the release checklist as a Skill only a person starts, and CI review with clear criteria in a fresh session. Then the evening crew ran election week on that setup alone.",
+    implementation: "Commit general team rules in project CLAUDE.md and keep personal instructions in user scope. Use path frontmatter in .claude/rules for rules tied to particular files. A named Skill can contain the release checklist and supporting examples for when the procedure is needed. Test the effective instructions from a clean checkout. Run Claude Code noninteractively in CI with scoped capabilities, measurable review criteria and a separate review session, so the reviewer doesn't inherit the author's blind spots.",
     transfer: "Choose by who needs the instruction and when it should load. A repository rule, conditional path rule, reusable procedure and enforced hook can all shape behavior but apply at different boundaries.",
     references: ["memory", "skills", "hooks"],
   },
@@ -118,28 +118,28 @@ export const assignmentDebriefs: Readonly<Record<string, Debrief>> = {
     references: ["structured", "prompt"],
   },
   "community-handoff": {
-    observation: "You blocked the booking change before execution, normalized the successful read’s timestamp, and handled a direct request for staff differently from a case that needed a room number.",
-    implementation: "A PreToolUse hook can reject a call before it executes. The backing service must also verify the actor, operation, target and matching approval. Normalize a successful read after it returns, in supported post-tool processing or the caller. A staffed handoff should include verified state and failed attempts.",
-    transfer: "Ask whether the step prevents a side effect, transforms data that already exists, or routes uncertainty. Put the control at the earliest boundary able to do that job reliably.",
+    observation: "On the booking floor you decided what happened to each booking just before it ran: let it run, hold it until insurance or a key holder was on file, stop a double booking, have the lookup’s times converted before Claude read them, ask the resident the one question that settled it, or pass the resident to Sara with what she needed. Then graduation Saturday ran on those stations.",
+    implementation: "A PreToolUse hook runs before a tool call and can stop it (a command hook exits with code 2; an Agent SDK callback returns permissionDecision \"deny\" with a reason), so a prerequisite is checked every time, against the record as it is now. A PostToolUse hook runs after the tool and can replace what Claude reads (updatedToolOutput), so a format stays fixed. The booking service should still check its own records. A handoff to a person carries the request, the current booking and what was already tried, not the whole chat.",
+    transfer: "Ask whether the step must prevent an action, reshape a result that already exists, or settle something only the resident or staff can. Put the control at the earliest point that does that every time. An annoyed resident isn’t asking for a person until they say so.",
     references: ["hooks", "agents"],
   },
   "archive-coordination": {
-    observation: "You kept the verified property register and assigned the unchecked map slice to the worker with access, then distinguished missing coverage from verified findings in the editor’s packet.",
+    observation: "In the coordination room you handled what each research worker needed or brought back: merge a finished search, assign a slice to the worker whose collection holds it, rewrite a brief that leaned on a conversation the worker never saw, retry a timeout once, and report rows plus the gap when the retry was spent. Then the council request ran on those rules while a worker failed.",
     implementation: "Give each Claude Agent SDK subagent an explicit task and scoped tools. A parent conversation’s reasoning is not a substitute for passing the worker the exact dates, IDs and output requirements. Preserve each returned claim with its source and carry forward failures and unchecked scope for reconciliation.",
     transfer: "When one worker fails, decide what remains verified and who can perform the missing read. Keep the distinction between a completed search with no matches and one that never completed.",
     references: ["subagents", "research"],
   },
   "release-review": {
-    observation: "You separated a small label fix from a mapper shared by two callers. Both trials began from the same revision and the handoff retained rejected hypotheses and unresolved paths.",
+    observation: "In the migration review room you decided how each piece of the migration should be worked: change it directly, plan it first, split it up, resume or branch a session, move findings out of the conversation, or send back a failing test. Then migration weekend ran on those choices, including a session that died at 2 a.m.",
     implementation: "Use plan mode to inspect unfamiliar dependencies before editing a shared contract. Keep alternative investigations isolated by forking a known baseline when appropriate. Test both callers against concrete null and empty-input expectations. Externalize inspected paths, evidence and remaining work before continuing after context has been compacted.",
     transfer: "Compare the cost of exploring together with the risk of parallel edits on a shared contract. Look for the smallest regression test that proves the intended behavior at each affected caller.",
     references: ["sessions", "context", "eval"],
   },
   "repair-shop-tools": {
-    observation: "The triage desk received status without repair-edit authority. The new checkout inherited the shared connector, while the personal experiment stayed local. The edit was limited to the call site you inspected.",
-    implementation: "Limit the available tool set and also authorize each call at the service. Share team MCP configuration through project scope and load credentials outside the repository. In Claude Code, use Grep for content matches, Glob for path patterns and Read for context before a focused edit.",
-    transfer: "Choose the lowest-scope tool that supplies the required evidence. Identify whether the configuration belongs to the team or one person, and verify effective permissions at execution.",
-    references: ["mcpConfig", "cli", "mcp"],
+    observation: "At Sam’s counter you decided, request by request, what each of the three assistants should have: let a call inside its job go ahead, take a tool outside its job off its list, give the parts desk its hold tool, name one tool instead of a whole server, swap the tool that lists every customer for a one-job lookup, put a shared server in the project file and someone’s own server in their settings, and pick the right built-in tool for triage. Then launch day ran on the tool lists you hung on each board.",
+    implementation: "A subagent’s tools field is the full set of tools it has; an allow list only lets listed tools run without asking. Name single MCP tools rather than a whole server, and prefer a tool that returns only what the job needs. Servers the team shares go in the project’s .mcp.json, with secrets left to environment variables; a personal server goes in user or local scope. In Claude Code, Grep searches inside files, Glob finds files by name, Edit changes one exact piece of text and Write writes a whole file.",
+    transfer: "Decide by the job, not by who is asking: what the assistant must do, the narrowest tool that does it, and whether a configuration belongs to the team or to one person.",
+    references: ["mcpConfig", "subagents", "cli", "mcp"],
   },
   "printworks-ci": {
     observation: "The one-millimeter and three-millimeter proofs fell on different sides of the tolerance. The retry added no duplicate finding and a separate reviewer reproduced the relevant contract failure.",
@@ -148,16 +148,10 @@ export const assignmentDebriefs: Readonly<Record<string, Debrief>> = {
     references: ["cli", "structured", "eval"],
   },
   "market-close": {
-    observation: "You served the live confirmation and scheduled the archive for overnight work. Exact dates stayed linked to their source records, and review slots covered faint handwriting while leaving room to sample other records.",
-    implementation: "Message Batches fit independent requests without a tight interactive deadline. Keep exact dates and record identities in durable structured state across context changes. Allocate human review using observed errors by input type and sample accepted outputs to watch for misses.",
+    observation: "At the closing desk you decided what happened to each vendor's extracted record: post a clean one, send one back with its validation error, put risky handwriting in the review tray, run a counter confirmation live or batch an overnight summary, reload a date from its record, and teach an edge case with an example. Then Saturday close ran on those rules.",
+    implementation: "Message Batches fit independent requests without a tight interactive deadline. Keep exact dates and record identities in durable structured state across context changes. Allocate human review using observed errors by input type and sample accepted outputs to watch for misses. Claude structured outputs constrain shape; contrasting examples teach a boundary such as a credit note; a validation error fed back to Claude can repair what the source supports, while contradictory evidence needs a person.",
     transfer: "Ask which work has a real deadline, which facts must survive summarization, and where reviewers get the highest benefit under their available capacity.",
     references: ["batch", "context", "eval"],
-  },
-  "dispatch-monday-peak": {
-    observation: "One permitted retry recovered part of the read queue. You sent the remaining failures to staff with attempt history, and asked for a distinguishing identifier when two shipment labels looked alike.",
-    implementation: "Represent a transient tool failure explicitly and limit recovery to the request deadline, the available attempts and the safety of repeating the operation. Keep verified results and show remaining uncertainty. A human request can go straight to staff, while a resolvable ambiguity can take one focused question.",
-    transfer: "Separate unsuccessful retries, verified absence and ambiguity. Use the available staffing budget and what a new identifier can resolve to choose the next action.",
-    references: ["mcp", "errors", "agents"],
   },
   "market-rush": {
     observation: "You kept live confirmations on time, moved independent archive requests to batch, used a source-linked date for a new order and budgeted the inspection queue.",
@@ -178,9 +172,9 @@ export const assignmentDebriefs: Readonly<Record<string, Debrief>> = {
     references: ["fluency", "agents", "eval"],
   },
   "library-retrieval-architecture": {
-    observation: "You compared an exact archive ID with a paraphrased search, followed the evidence through each stage and saw how reranking improved an ambiguous result while putting blanket reranking over the latency limit.",
-    implementation: "Keep stable identifiers, revision and access scope in the index. Exact or lexical matching can serve known identifiers, while semantic retrieval helps when wording differs. Rerank the candidate set where the measured lift warrants its added latency. Correlate retrieval and generation traces to see whether supporting evidence actually reached the model.",
-    transfer: "If the right record never reaches the model, improve retrieval before tuning wording. Evaluate by query type and compare the quality gain with p95 at the full service boundary.",
+    observation: "At the table you sent an exact number to keyword search and a plain question to search by meaning, cut a manual at each procedure, took a retired revision out of the search, and followed a slow search stage by stage. Then you wrote those choices into the index plan, and it held research day.",
+    implementation: "A retrieval system makes the same choices. Chunking: split documents where their structure breaks, and keep each chunk's metadata (identifier, revision, collection) with it. Retrieval: keyword (lexical) matching for exact identifiers, semantic (dense) matching for paraphrases, and both combined as hybrid search. Reranking: a second pass that improves the order and adds latency, so run it only where measurement shows it helps. Version filter: retired content has to be ineligible, not just ranked lower. Tracing: one trace ID through every stage, with timings and statuses, and never the content.",
+    transfer: "Exam questions describe a symptom with numbers and ask for the fix that addresses its cause. If the right passage never reaches the model, fix retrieval before touching the prompt or the model. Judge each kind of query on its own slice, and check latency at p95 for the whole request, not the median and not one stage.",
     references: ["retrieval", "eval", "context"],
   },
   "professional-eval-gate": {
@@ -190,10 +184,10 @@ export const assignmentDebriefs: Readonly<Record<string, Debrief>> = {
     references: ["eval", "fluency"],
   },
   "market-scale": {
-    observation: "You selected a candidate that met the workload envelope, placed the stable policy before request-specific data and used a matched comparison to verify that the waiver evidence stayed in context.",
-    implementation: "Budget the request around current, necessary evidence and stable instructions. With explicit Claude prompt caching, the prefix must match through the cache breakpoint. Place that breakpoint at the end of eligible stable material before variable data, then check cache reads, elapsed time and quality on representative requests.",
-    transfer: "When the prompt has grown or cache usage drops, identify which data changes per request and which evidence the model needs to make the decision. Measure latency and spend alongside decision quality.",
-    references: ["models", "caching", "tokens", "context"],
+    observation: "On the merchant’s scales every vendor-file review was weighed in tokens. You sealed the policy and rubric in the cached sack, put the vendor ID and each file’s verified records on the loose pan, and left the transcript and the vendor’s folder on the shelf. You chose the model inside every limit, added test files the faulty builds get wrong, restamped a file from its record, picked the check that measures what actually spiked, and kept the month-end audit on track. March’s 45,000 reviews were then billed from your card.",
+    implementation: "Prompt caching reuses an identical prefix up to a cache_control breakpoint, so stable text goes first and anything that changes per request goes after it. Send each request only the facts its decision needs. Choose the cheapest model that meets accuracy, cost and p95 together. A test set catches a faulty build only if it holds items that build gets wrong, each labeled from its source record. Watch cache reads, cache writes and fresh input separately, because a bill total hides which one moved. On a long run, clear old tool results, compact, or keep progress in memory files.",
+    transfer: "When spend jumps, ask which part of the input changed: cache reads, cache writes or fresh tokens. When a boundary fails, ask whether the test set has look-alikes on both sides of it, each labeled from its record.",
+    references: ["models", "caching", "tokens", "eval"],
   },
   "tenant-tools": {
     observation: "You chose the callers that could use each capability, kept the archive transfer on its existing interface and checked that a tenant could see only scoped records.",
@@ -208,10 +202,10 @@ export const assignmentDebriefs: Readonly<Record<string, Debrief>> = {
     references: ["privacy", "hooks", "mcp"],
   },
   "regional-operations": {
-    observation: "You staffed the manual queue while writes were unavailable, found the changed effective identity and prepared a versioned replay and named owner for the next shift.",
-    implementation: "Diagnose the failing stage with the exact caller, deployment and trace. Keep reads available where they remain safe and route blocked writes to staffed operations. A runbook needs the reproduction, trigger, fallback, recovery owner and the last verified checkpoint. Share the review procedure under existing permissions and merge duplicate findings by evidence and contract.",
-    transfer: "Read the incident and handoff together. Ask who can act now, which path still works, what the next operator can reproduce and what condition warrants rollback or a staffed workaround.",
-    references: ["settings", "skills", "eval", "context"],
+    observation: "Release r17 moved W-19’s tools to an account that can’t write, so every save was refused, residents needed a person within ten minutes, and Devon’s shift would take over at 18:00 with only what was written down. At the handover desk you paged on-call, got residents to a person, found what the account had lost, and filled Devon’s packet. You also restarted last night’s import at the stage that failed, tightened W-19’s instructions, shipped the review steps as a plugin and named who owns Claude’s changes. Devon then worked the next incident from your binder alone.",
+    implementation: "An incident runbook names the on-call owner first and gives people a manual path that doesn’t repeat work when the service returns. Compare the agent’s account and permissions across releases before touching its prompt. A handoff packet names the release, the pinned model ID and the instructions version, with a replay, the tests to rerun and who to call. Resume staged work from the last finished stage. Share Claude Code steps across repos as a plugin, run unattended jobs in dontAsk with only the commands they need, and keep a named person accountable for each change Claude writes.",
+    transfer: "Read the incident and the handoff together: who acts now, which path still works for residents, what changed between the working and the failing release, and what the next operator can reproduce without asking you.",
+    references: ["settings", "plugins", "skills", "eval"],
   },
   ...developerProfessionalDebriefs,
 };

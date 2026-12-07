@@ -6,6 +6,7 @@ import {
   runStream, streamBaseline, streamFixtures,
 } from "../../lib/claude/fieldwork";
 import type { Fieldwork, ReferenceWork, RetrievalWork, StreamWork } from "../../lib/claude/fieldwork";
+import { GlossTree } from "../glossary/gloss-tree";
 
 type Props<T> = { value: T; change: (value: T) => void; save: (value: T) => void; busy: boolean; saved: boolean };
 
@@ -44,7 +45,7 @@ function ReferenceProject({ value, change, save, busy, saved }: Props<ReferenceW
   const evidence = referenceSources.find(({ id }) => id === source)!;
   const result = runReference(value);
   const reveal = run === value || saved;
-  return <section className="role-fieldwork reference-fieldwork" aria-labelledby="reference-project-heading">
+  return <GlossTree><section className="role-fieldwork reference-fieldwork" aria-labelledby="reference-project-heading">
     <header><BookOpen aria-hidden="true" /><div><h3 id="reference-project-heading">Reference Project</h3>
       <p>Build a shared workspace and open a new librarian chat to check what it inherits.</p></div></header>
     <div className="fieldwork-columns">
@@ -81,7 +82,7 @@ function ReferenceProject({ value, change, save, busy, saved }: Props<ReferenceW
     <Results {...{ reveal, busy, saved }} names={["Four separate chats share the Project", "Glossary and contact survive a fresh chat",
       "Restricted circulation stays outside", "Claims cite evidence and exceptions reach staff", "Current cancellation policy used"]}
       passes={result.passes} run={() => setRun(value)} save={() => save(value)} action="Open a fresh test chat" />
-  </section>;
+  </section></GlossTree>;
 }
 
 function ProofStream({ value, change, save, busy, saved }: Props<StreamWork>) {
@@ -91,7 +92,7 @@ function ProofStream({ value, change, save, busy, saved }: Props<StreamWork>) {
   const result = runStream(value);
   const row = result.rows.find(({ id }) => id === fixture)!;
   const reveal = run === value || saved;
-  return <section className="role-fieldwork stream-fieldwork" aria-labelledby="stream-heading">
+  return <GlossTree><section className="role-fieldwork stream-fieldwork" aria-labelledby="stream-heading">
     <header><Terminal aria-hidden="true" /><div><h3 id="stream-heading">Proof console event inspector</h3>
       <p>Inspect the captured provider chunks. Keep the browser stream useful when a chunk splits or the provider stops mid-proof.</p></div></header>
     <div className="fieldwork-columns">
@@ -132,7 +133,7 @@ function ProofStream({ value, change, save, busy, saved }: Props<StreamWork>) {
     <Results {...{ reveal, busy, saved }} names={["Split frames and terminal errors recovered correctly",
       "Authorized live dispatch with a server-held provider connection", "Proof rule loads for both packages and stays out of billing"]}
       passes={result.passes} run={() => setRun(value)} save={() => save(value)} action="Run proof console fixtures" />
-  </section>;
+  </section></GlossTree>;
 }
 
 function RetrievalBench({ value, change, save, busy, saved }: Props<RetrievalWork>) {
@@ -142,7 +143,7 @@ function RetrievalBench({ value, change, save, busy, saved }: Props<RetrievalWor
   const before = runRetrieval(retrievalBaseline);
   const row = after.rows.find(({ id }) => id === query)!;
   const reveal = run === value || saved;
-  return <section className="role-fieldwork retrieval-fieldwork" aria-labelledby="retrieval-heading">
+  return <GlossTree><section className="role-fieldwork retrieval-fieldwork" aria-labelledby="retrieval-heading">
     <header><Search aria-hidden="true" /><div><h3 id="retrieval-heading">Archive search bench</h3>
       <p>Protect exact IDs and paraphrases, keep revision evidence with each passage, and hold fixture p95 to 160 ms.</p></div></header>
     <div className="fieldwork-columns">
@@ -186,7 +187,7 @@ function RetrievalBench({ value, change, save, busy, saved }: Props<RetrievalWor
     <Results {...{ reveal, busy, saved }} names={["Ambiguity handled inside p95 limit", "Retrieved passages retain source context",
       "Both query slices match their current records", "Stage traces link without raw request text", "Booking lookup returns the current revision"]}
       passes={after.passes} run={() => setRun(value)} save={() => save(value)} action="Run the labeled query set" />
-  </section>;
+  </section></GlossTree>;
 }
 
 export function RoleFieldwork({ id, value, ...actions }: {

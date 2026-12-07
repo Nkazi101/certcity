@@ -1,8 +1,59 @@
 import * as THREE from "three";
 import { ModelKit } from "./model-kit";
 import { characterFace, characterOutfit } from "./character-detail";
+import type { HairStyle, Look } from "./people";
 
-export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [string, string, string], size = 1, look = 0, build = 1) {
+const trouserShades = ["#354d54", "#2f3b47", "#3b5675", "#3d3a35", "#a08a64", "#5b4a3a", "#26292f", "#4a5a6a"];
+const shoeShades = ["#2e2925", "#1f1c1a", "#4a3022", "#e3ddd0", "#2b2f35", "#6e2e24"];
+const shirtShades = ["#efe8da", "#dfe7ea", "#f1dfc4", "#2b2a2c", "#c9d6c3"];
+const greys = ["#a39d96", "#cfcac2", "#7d7872"];
+
+/**
+ * A stable dressed look from a block figure's colours and look number. Looks 2 and 3 draw buns and long hair, 1 and 4
+ * caps, 5 a backpack and 6 a shop apron; everything else (build, outfit cut, age, glasses, bags, gait) comes from a hash
+ * so a crowd varies but each person always looks the same.
+ */
+function dressedLook([coat, skin, hair]: [string, string, string], look: number): Look {
+  let seed = 2166136261;
+  for (const char of coat + skin + hair + look) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619) >>> 0;
+  const roll = (shift: number, sides: number) => (seed >>> shift) % sides;
+  const woman = look === 2 || look === 3 || (look !== 1 && look !== 4 && roll(0, 3) === 0);
+  const hairStyle: HairStyle = woman
+    ? look === 2 ? "Hair_Buns" : look === 3 ? "Hair_Long" : (["Hair_Long", "Hair_Buns", "Hair_BuzzedFemale"] as const)[roll(1, 3)]
+    : (["Hair_Buzzed", "Hair_SimpleParted"] as const)[roll(1, 2)];
+  const older = roll(4, 6) === 0;
+  // Cut: 0 a jacket open over a shirt, 1 a sweater, 2 a short-sleeved tee (sometimes with shorts), 3 a two-tone top.
+  const cut = roll(7, 4);
+  const shirt = shirtShades[roll(10, shirtShades.length)];
+  const build = (["ordinary", "ordinary", "ordinary", "sturdy", "sturdy", "slight"] as const)[roll(13, 6)];
+  return {
+    body: woman ? "woman" : "man", build, skin, hairStyle,
+    hair: older ? greys[roll(16, greys.length)] : hair,
+    beard: !woman && roll(3, 4) === 0,
+    top: coat,
+    under: cut === 0 ? shirt : undefined,
+    sleeves: cut === 2 ? "none" : cut === 3 ? shirt : undefined,
+    shorts: cut === 2 && !woman && roll(18, 3) === 0,
+    trousers: trouserShades[roll(5, trouserShades.length)],
+    shoes: shoeShades[roll(8, shoeShades.length)],
+    cap: look === 1 ? "#c67d51" : look === 4 ? "#476765" : undefined,
+    glasses: older || roll(20, 5) === 0 ? (["#2a2522", "#7a4a32", "#9a8f80"] as const)[roll(22, 3)] : undefined,
+    backpack: look === 5 ? "#b36749" : undefined,
+    apron: look === 6 ? "#e3d6b8" : undefined,
+    bag: look !== 5 && roll(24, 6) === 0 ? (["#6b4a33", "#2f3b47", "#8a3b2e"] as const)[roll(26, 3)] : undefined,
+    brisk: roll(28, 3) === 0,
+    // Habits draw on a second mix of the seed so they don't line up with outfit choices made from the same bits.
+    carry: ([undefined, undefined, undefined, undefined, "phone", "coffee", "bag", "phone"] as const)[(Math.imul(seed ^ 0x9e3779b9, 2654435761) >>> 7) % 8],
+    friendly: (Math.imul(seed ^ 0x85ebca6b, 2246822507) >>> 9) % 2 === 0,
+  };
+}
+
+/**
+ * A city person. Full-tier kits also give it a dressed, rigged body (people.ts) that follows walk / sit / work; the block
+ * figure built here is its stand-in while that loads, on the lean tier and at far zoom. `identity` overrides the
+ * dressed look for named people.
+ */
+export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [string, string, string], size = 1, look = 0, build = 1, identity?: Partial<Look>) {
   const person = kit.group(parent, [0, 0, 0]);
   person.scale.setScalar(size);
   const [coat, skin, hair] = colors;
@@ -64,6 +115,11 @@ export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [strin
 
   kit.actorShadow(person, .98, .63);
   kit.batchActor(person, [person, chest, head, ...arms, ...forearms, ...legs, ...knees]);
+  const stand = person.children.filter((child) => child instanceof THREE.Mesh);
+  // The rotations makePerson's own walk / sit set; anything a scene adds beyond them is a gesture the dressed body copies.
+  const settled = new Map([head, chest, ...arms, ...forearms].map((joint) => [joint as THREE.Object3D, joint.rotation.clone()]));
+  const settle = (joints: readonly THREE.Object3D[]) => joints.forEach((joint) => settled.get(joint)?.copy(joint.rotation));
+  const dressed = kit.people?.add(person, stand, { head, chest, arms, forearms, settled }, { ...dressedLook(colors, look), ...identity }, build);
 
   return {
     person,
@@ -71,7 +127,24 @@ export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [strin
     head,
     arms,
     forearms,
+    /** Loop a clip on the clock (e.g. "Idle_Talking_Loop") until walk / sit / work says otherwise. */
+    act(clip: string, seat?: number) {
+      dressed?.pose(seat === undefined ? { clip } : { clip, seat: seat / size });
+    },
+    /** Runs once the dressed body replaces the block figure; never on the lean tier. */
+    whenDressed(run: () => void) {
+      dressed?.whenDressed(run);
+    },
+    /** A prop attached to this figure that it carries (tray, parcel, print): it follows the dressed hands. */
+    hold(object: THREE.Object3D) {
+      dressed?.hold(object);
+    },
+    /** A block-figure part (badge, apron box, hat) that the dressed body replaces; hidden once it is dressed. */
+    wear(object: THREE.Object3D) {
+      dressed?.wear(object);
+    },
     sit(height: number) {
+      dressed?.pose({ clip: "Sitting_Idle_Loop", seat: height / size });
       chest.position.y = height / size;
       for (const [i, leg] of legs.entries()) {
         leg.position.y = chest.position.y;
@@ -80,6 +153,9 @@ export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [strin
       }
     },
     walk(phase: number, stride = 1) {
+      dressed?.pose(stride < .2 ? { clip: "Idle_Loop" } : { clip: "Walk_Loop", cycle: phase / (Math.PI * 2) });
+      // Standing back up after sit(): the legs return to the hips.
+      for (const leg of legs) leg.position.y = .53;
       const swing = Math.sin(phase) * .47 * stride;
       legs[0].rotation.x = swing;
       legs[1].rotation.x = -swing;
@@ -89,8 +165,11 @@ export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [strin
       knees[1].rotation.x = Math.max(0, swing) * .64;
       forearms.forEach((elbow, i) => { elbow.rotation.x = -.09 * stride + Math.min(0, arms[i].rotation.x) * .38; });
       chest.position.y = .56 + Math.abs(Math.sin(phase)) * .025 * stride;
+      settle([...arms, ...forearms]);
     },
     work(phase: number, task: "general" | "type" | "scan" | "pack" = "general") {
+      // The task's own arm rhythm (typing, scanning, packing) plays on the dressed arms over a calm standing idle.
+      dressed?.pose({ clip: "Idle_Loop", busy: true });
       const wave = Math.sin(phase);
       const rhythm = {
         general: [-.55 + wave * .23, -.73 + Math.cos(phase * 1.1) * .20, wave * .065],

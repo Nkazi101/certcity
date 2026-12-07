@@ -1,0 +1,671 @@
+/* Prototype work-step layouts (components/missions/work-layouts.tsx). Tokens: research/design-direction.md. */
+
+/* Shared pieces */
+.who { margin: 0; color: var(--stone-11); font-size: var(--fs-2); font-weight: var(--fw-strong); }
+.who small { font-size: var(--fs-2); font-weight: var(--fw-regular); }
+.line {
+  margin: 2px 0 0; max-width: 52ch; font-family: var(--display); font-size: var(--fs-4); font-weight: 500;
+  font-variation-settings: "SOFT" 100, "WONK" 0; line-height: 1.35; text-wrap: pretty;
+}
+.question { margin: 0; font-size: var(--fs-3); font-weight: var(--fw-strong); }
+.readings { display: flex; flex-wrap: nowrap; gap: var(--sp-3); margin: 0; color: var(--stone-11); font-size: var(--fs-1); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.readings > span + span::before { content: "·"; margin-right: var(--sp-3); color: var(--stone-8); }
+.readings strong { color: var(--stone-12); font-weight: var(--fw-strong); }
+.readings [data-bad] strong { color: var(--red-11); }
+.outcome { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); font-size: var(--fs-2); line-height: 1.45; }
+.outcome[data-correct="true"] { background: var(--green-3); }
+.outcome[data-correct="true"] > svg { color: var(--green-9); }
+.outcome[data-correct="false"] { background: var(--red-3); }
+.outcome[data-correct="false"] > svg { color: var(--red-11); }
+.outcome > svg { flex: none; margin-top: 3px; }
+.why { display: block; margin-top: 2px; color: var(--stone-11); }
+.skillTag { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); margin-top: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid oklch(0.3 0.03 140 / .12); color: var(--stone-12); font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.skillTag a { display: inline-flex; align-items: center; gap: 2px; color: var(--green-11); text-underline-offset: 3px; }
+
+/* Kinds of job: four equal cards, each with its action, the exam idea and when it's the job. */
+.kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
+.kinds button {
+  display: grid; align-content: start; gap: var(--sp-1); min-height: 88px; padding: var(--sp-3);
+  border: 1px solid var(--stone-6); border-radius: var(--r-md); background: var(--stone-1); color: var(--stone-12);
+  font: inherit; text-align: left; cursor: pointer;
+  transition: background var(--dur-1) var(--ease-standard), border-color var(--dur-1) var(--ease-standard);
+}
+.kinds button:hover { border-color: var(--stone-8); }
+.kinds button[aria-pressed="true"] { border-color: var(--stone-12); background: var(--stone-12); color: var(--stone-1); }
+.kindName { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); font-size: var(--fs-3); font-weight: var(--fw-strong); }
+.kindName small { flex-basis: 100%; color: var(--green-11); font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.kindMeaning { color: var(--stone-11); font-size: var(--fs-1); line-height: 1.4; }
+.kinds button[aria-pressed="true"] .kindName small { color: var(--green-6); }
+.kinds button[aria-pressed="true"] .kindMeaning { color: var(--stone-6); }
+.kindTabs { display: flex; padding: 3px; border-radius: 999px; background: var(--stone-4); gap: 2px; }
+.kindTabs button { flex: 1; display: grid; place-items: center; min-height: 44px; padding: 2px var(--sp-2); border: 0; border-radius: 999px; background: transparent; color: var(--stone-12); font: inherit; cursor: pointer; }
+.kindTabs button[aria-pressed="true"] { background: var(--stone-1); box-shadow: 0 1px 2px oklch(0.3 0.03 140 / .2); }
+.kindTabs .kindName { justify-content: center; font-size: var(--fs-2); }
+.kindTabs .kindName small { flex-basis: auto; font-weight: var(--fw-regular); color: var(--stone-11); }
+.kindHint { margin: 0; color: var(--stone-11); font-size: var(--fs-2); }
+.kindHint strong { color: var(--stone-12); font-weight: var(--fw-strong); }
+.kinds button:focus-visible, .kindTabs button:focus-visible, .tools button:focus-visible, .moves button:focus-visible, .movesCompact button:focus-visible, .close:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+
+.moves { display: grid; gap: var(--sp-2); }
+.moves button, .movesCompact button {
+  display: grid; gap: 2px; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--stone-6); border-radius: var(--r-sm);
+  background: var(--stone-1); color: var(--stone-12); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-standard), background var(--dur-1) var(--ease-standard);
+  animation: move-in var(--dur-2) var(--ease-enter) both;
+}
+.moves button:hover, .movesCompact button:hover { border-color: var(--green-9); background: var(--green-3); }
+.moves strong, .movesCompact strong { font-size: var(--fs-3); font-weight: var(--fw-strong); }
+.moves button > span, .movesCompact button > span { color: var(--stone-11); font-size: var(--fs-2); line-height: 1.4; }
+.movesCompact { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--sp-2); }
+.movesCompact button { padding: var(--sp-2) var(--sp-3); }
+.movesCompact strong { font-size: var(--fs-2); }
+.movesCompact button > span { font-size: var(--fs-1); }
+@keyframes move-in { from { opacity: 0; transform: translateY(4px); } }
+
+.slip { display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-sm); background: var(--stone-1); border: 1px solid var(--stone-6); font-size: var(--fs-2); }
+.slipKind { margin: 0; color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.slipHeadline { margin: 0; font-family: var(--display); font-size: var(--fs-5); font-weight: var(--fw-strong); font-variation-settings: "SOFT" 50, "WONK" 0; line-height: 1.1; }
+/* The label column takes what its labels need up to 45%, so a long label wraps rather than squeezing its value. */
+.slip dl, .slipLarge dl { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 2px var(--sp-3); margin: 0; }
+.slip dl > div, .slipLarge dl > div { display: contents; }
+.slip dt, .slipLarge dt { color: var(--stone-11); }
+.slip dd, .slipLarge dd { margin: 0; font-weight: var(--fw-medium); }
+.papers { font-size: var(--fs-1); line-height: 1.45; }
+.papers summary { cursor: pointer; color: var(--green-11); font-weight: var(--fw-strong); }
+.papers p { margin: var(--sp-1) 0 0; }
+
+/* A: the conversation box over the room. One scale: 12 meta, 14 body, 16 labels, 20 the person's line. */
+.talk { display: grid; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5) var(--sp-5); overflow-y: auto; background: var(--stone-1); color: var(--stone-12); font-family: var(--sans); }
+.talkTop { display: flex; align-items: center; gap: var(--sp-4); margin: 0 calc(-1 * var(--sp-2)) 0 0; }
+.talkTitle { margin: 0; font-family: var(--display); font-size: var(--fs-3); font-weight: var(--fw-strong); font-variation-settings: "SOFT" 50, "WONK" 0; }
+.talkFoot { margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5)); padding: var(--sp-2) var(--sp-5); border-top: 1px solid var(--stone-5); background: var(--stone-2); }
+.talkFoot .readings { flex-wrap: wrap; white-space: normal; }
+.talkTitle small { font-family: var(--sans); font-size: var(--fs-1); font-weight: var(--fw-regular); color: var(--stone-11); }
+.spacer { flex: 1; }
+.back { display: grid; place-items: center; width: 36px; height: 36px; margin-left: calc(-1 * var(--sp-2)); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--stone-11); cursor: pointer; }
+.back:hover { background: var(--stone-3); color: var(--stone-12); }
+.back:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+.startNote { color: var(--stone-11); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.introRow { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+.introActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-3); }
+.textAction { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0; border: 0; background: none; color: var(--green-11); font: inherit; font-size: var(--fs-2); font-weight: var(--fw-strong); cursor: pointer; }
+.textAction:hover { text-decoration: underline; text-underline-offset: 3px; }
+.textAction:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; border-radius: var(--r-sm); }
+.introProgress { border-top: 1px solid var(--stone-5); padding-top: var(--sp-2); }
+.introProgress > summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; color: var(--stone-11); font-size: var(--fs-2); font-weight: var(--fw-strong); cursor: pointer; list-style: none; }
+.introProgress > summary::-webkit-details-marker { display: none; }
+.introProgress > summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--dur-1) var(--ease-standard); }
+.introProgress[open] > summary::before { transform: rotate(45deg); }
+.introProgress > summary:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; border-radius: var(--r-sm); }
+.introProgress :global(.module-progress-card) { margin-top: var(--sp-2); box-shadow: none; border: 1px solid var(--stone-5); }
+.talkTop { flex-wrap: nowrap; }
+/* The skill chips wrap inside their own space, so the close button never drops to a line of its own. */
+.talkTop > * { flex: none; }
+.talkTop > :has(> ol[aria-label="Exam skills this mission trains"]) { flex: 0 1 auto; min-width: 0; }
+.talkTop > .spacer { flex: 1 1 0; }
+.jobButton {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 var(--sp-3);
+  border: 1px solid var(--stone-6); border-radius: 999px; background: var(--stone-1); color: var(--green-11);
+  font: inherit; font-size: var(--fs-1); font-weight: var(--fw-strong); cursor: pointer;
+}
+.jobButton:hover, .jobButton[aria-expanded="true"] { border-color: var(--green-9); background: var(--green-3); }
+.jobButton:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+.jobGoal { font-size: var(--fs-2); line-height: 1.5; color: var(--stone-12); }
+.jobSteps { margin: 0; padding-left: var(--sp-5); display: grid; gap: var(--sp-1); font-size: var(--fs-1); line-height: 1.5; color: var(--stone-12); }
+.jobBriefing { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--green-11); font: inherit; font-size: var(--fs-1); font-weight: var(--fw-strong); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--stone-11); cursor: pointer; }
+.close:hover { background: var(--stone-3); color: var(--stone-12); }
+/* The box takes what its facts need, up to 40% of the row: a desk with six fields must not push the answers off screen. */
+.talkRow { display: grid; grid-template-columns: 80px minmax(0, 1fr) fit-content(40%); gap: var(--sp-4); align-items: center; }
+.talkRow > .slip { min-width: 200px; }
+.talk .slip { gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); }
+.talk .slip dl { gap: 0 var(--sp-3); line-height: 1.4; }
+.talkPortrait { width: 80px; height: 92px; }
+.talkMain { display: grid; gap: var(--sp-1); min-width: 0; }
+.talk .question { margin-top: calc(-1 * var(--sp-1)); }
+/* The person's line is the focal point; the slip's headline stays at the same size, not larger. */
+.talk .slipHeadline { font-size: var(--fs-4); }
+@media (max-width: 860px) {
+  .talkRow { grid-template-columns: 64px minmax(0, 1fr); }
+  .talkPortrait { width: 64px; height: 74px; }
+  .talkRow > .slip { grid-column: 1 / -1; }
+  .kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* B: the one-screen workbench */
+.bench { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) 0; background: var(--stone-2); color: var(--stone-12); font-family: var(--sans); overflow-y: auto; }
+.benchRow { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--sp-3); align-items: center; }
+.benchPortrait { width: 64px; height: 74px; }
+.bench .kinds { flex-wrap: nowrap; padding: 3px; border-radius: 999px; background: var(--stone-4); gap: 2px; }
+.bench .kinds button { flex: 1; justify-content: center; border: 0; background: transparent; min-height: 36px; padding: 0 var(--sp-2); }
+.bench .kinds button[aria-pressed="true"] { background: var(--stone-1); color: var(--stone-12); box-shadow: 0 1px 2px oklch(0.3 0.03 140 / .2); }
+.benchFoot { position: sticky; bottom: 0; margin: auto calc(-1 * var(--sp-4)) 0; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--stone-6); background: var(--stone-1); }
+
+/* C: the desk in first person */
+.desk { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; color: var(--stone-12); font-family: var(--sans); }
+.deskTop { padding: var(--sp-3) var(--sp-5); }
+.deskTop .readings { color: oklch(0.92 0.01 85); }
+.deskTop .readings strong { color: #fff; }
+.deskStage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--sp-6); align-items: center; padding: var(--sp-4) clamp(16px, 6vw, 96px); overflow-y: auto; }
+.deskPerson { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--sp-3); align-items: end; }
+.deskPortrait { width: 150px; height: 174px; }
+.bubble { position: relative; padding: var(--sp-4); border-radius: var(--r-lg); background: var(--stone-1); box-shadow: var(--lift-2); align-self: center; }
+.bubble::before { content: ""; position: absolute; left: -7px; bottom: 28px; width: 14px; height: 14px; transform: rotate(45deg); background: inherit; }
+.slipLarge {
+  display: grid; gap: var(--sp-3); justify-self: center; width: min(100%, 420px); padding: var(--sp-6) var(--sp-6) var(--sp-5);
+  border-radius: 3px; background: oklch(0.975 0.018 90); color: var(--stone-12); box-shadow: var(--lift-2);
+  transform: rotate(-1.5deg); font-size: var(--fs-3);
+  animation: slip-in var(--dur-3) var(--ease-enter) both;
+}
+.slipLarge .slipKind { font-size: var(--fs-2); }
+.slipLarge .slipHeadline { font-size: var(--fs-7); }
+@keyframes slip-in { from { transform: rotate(-4deg) translateY(16px); opacity: 0; } }
+.deskBottom { display: grid; gap: var(--sp-3); justify-items: center; padding: var(--sp-4) var(--sp-5) var(--sp-5); }
+.deskBottom .question { color: #fff; font-size: var(--fs-4); }
+.deskBottom .movesCompact { width: min(100%, 720px); }
+.deskBottom .outcome { width: min(100%, 720px); }
+.tools { display: grid; grid-template-columns: repeat(4, minmax(0, 168px)); gap: var(--sp-3); justify-content: center; }
+.tools button {
+  display: grid; align-content: start; gap: var(--sp-1); padding: var(--sp-3);
+  border: 0; border-radius: var(--r-md); background: var(--stone-1); color: var(--stone-12); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: var(--lift-1); transition: transform var(--dur-1) var(--ease-standard), background var(--dur-1) var(--ease-standard);
+}
+.tools button:hover { transform: translateY(-2px); }
+.tools button[aria-pressed="true"] { background: var(--stone-12); color: var(--stone-1); transform: translateY(-4px); }
+.tools button[aria-pressed="true"] .kindName small { color: var(--green-6); }
+.tools button[aria-pressed="true"] .kindMeaning { color: var(--stone-6); }
+@media (max-width: 900px) {
+  .deskStage { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+  .deskPerson { grid-template-columns: 80px minmax(0, 1fr); }
+  .deskPortrait { width: 80px; height: 92px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moves button, .movesCompact button, .slipLarge { animation: none; }
+  .tools button { transition: none; }
+}
+
+/* A's end of the day (TalkDone): the result under the closing line, then what today taught beside the exam questions. */
+.result { margin: var(--sp-1) 0 0; font-size: var(--fs-2); color: var(--stone-11); }
+.result strong { color: var(--stone-12); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
+/* The exam questions are exam-length now, so their column is the wider one. */
+.doneCols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--sp-6); align-items: start; }
+.doneCols .doneRecap :global(h3), .doneCols .doneExam h3 { margin: 0; font-family: var(--display); font-size: var(--fs-3); font-weight: var(--fw-strong); font-variation-settings: "SOFT" 50, "WONK" 0; }
+.doneExam { display: grid; gap: var(--sp-2); align-content: start; padding-left: var(--sp-6); border-left: 1px solid var(--stone-5); }
+.doneActions {
+  position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5);
+  margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5)); padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--stone-5); background: var(--stone-2);
+}
+@media (max-width: 860px) {
+  .doneCols { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
+  .doneExam { padding: var(--sp-5) 0 0; border-left: 0; border-top: 1px solid var(--stone-5); }
+}
+/* The closing line may run wider than a request: the end of the day has the whole box. */
+.talk[data-day-end] .line { max-width: 68ch; }
+/* While the exam questions are open they are the day's last step and the focus (2026-11-29: the column of four long
+   options made the end of the day scroll at 1440×900): first and wide, options two to a row, the recap a narrow column
+   of scores beside them, the person a caption. Once they are answered the recap leads with its rules. */
+.talk[data-day-end]:not([data-exam-open]) .doneCols { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.talk[data-exam-open] .doneCols { grid-template-columns: minmax(0, 1fr); }
+.talk[data-exam-open] .doneExam { padding-left: 0; border-left: 0; }
+.talk[data-exam-open] .doneExam h3 { margin: 0; font-family: var(--display); font-size: var(--fs-3); font-weight: var(--fw-strong); font-variation-settings: "SOFT" 50, "WONK" 0; }
+.doneStrip { margin-top: var(--sp-1); min-width: 0; }
+.talk[data-exam-open] .doneExam fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-2); }
+.talk[data-exam-open] .doneExam legend { scroll-margin-top: var(--sp-3); }
+/* Checked: the picked options and the answer explain themselves; the others wait behind "Why not the others". */
+.doneExam:not([data-others]) fieldset label:not([data-state]) small { display: none; }
+/* On the row of the Next button, at its right end (the button is the question's last line), so it costs no height. */
+.talk[data-exam-open] .doneExam { position: relative; }
+.whyOthers { display: none; position: absolute; right: 0; bottom: 4px; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none;
+  color: var(--green-11); font: inherit; font-size: var(--fs-1); font-weight: var(--fw-strong); cursor: pointer; }
+.whyOthers:hover { text-decoration: underline; text-underline-offset: 3px; }
+.whyOthers:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; border-radius: var(--r-sm); }
+.whyOthers[aria-expanded="true"] svg { transform: rotate(180deg); }
+.doneExam:has(fieldset label[data-state]):has(fieldset label:not([data-state]) small) .whyOthers { display: inline-flex; }
+.talk[data-exam-open] .doneExam fieldset > :not(label) { grid-column: 1 / -1; }
+/* The end of the day keeps the person a caption throughout (the recap with its rules needs the height afterwards too). */
+.talk[data-talk-done] .introRow { grid-template-columns: 48px minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
+.talk[data-talk-done] .talkPortrait { width: 48px; height: 56px; }
+.talk[data-talk-done] .line { font-size: var(--fs-3); }
+.talk[data-talk-done] .result { margin-top: 0; }
+.talk[data-talk-done] { gap: var(--sp-3); }
+/* Once the questions are answered: the recap wide with its skills two to a row, the answered questions a narrow column. */
+.talk[data-talk-done]:not([data-exam-open]) .doneCols { grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: var(--sp-5); }
+.talk[data-talk-done]:not([data-exam-open]) .doneExam { padding-left: var(--sp-5); }
+/* A recap that can't hold back its rules (a desk passing it ready-made) hides them until the questions are checked. */
+.doneRecap[data-hide-rules] li > ul { display: none; }
+@media (max-width: 860px) {
+  .talk[data-day-end]:not([data-exam-open]) .doneCols, .talk[data-exam-open] .doneCols { grid-template-columns: minmax(0, 1fr); }
+  .talk[data-talk-done]:not([data-exam-open]) .doneExam { padding-left: 0; }
+}
+@media (max-width: 700px) {
+  .talk[data-exam-open] .doneExam fieldset { grid-template-columns: minmax(0, 1fr); }
+}
+/* What you're doing here, above the day's first item: one quiet line, under the person's voice in weight. */
+.intro { margin: calc(-1 * var(--sp-2)) 0 0; max-width: 80ch; color: var(--stone-11); font-size: var(--fs-2); line-height: 1.45; }
+.talk[data-world-work] .intro { margin: 0; font-size: var(--fs-1); }
+
+/* The stage menu in A's top row: a quiet pill that opens the mission's three stages. */
+.stageMenu { position: relative; }
+.stageMenu > summary {
+  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 var(--sp-2) 0 var(--sp-3); border: 1px solid var(--stone-6); border-radius: 999px;
+  color: var(--stone-12); font-size: var(--fs-1); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; cursor: pointer; list-style: none; white-space: nowrap;
+}
+.stageMenu > summary::-webkit-details-marker { display: none; }
+.stageMenu > summary:hover, .stageMenu[open] > summary { border-color: var(--stone-8); }
+.stageMenu > summary:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+.stageMenu[open] > summary svg { transform: rotate(180deg); }
+.stageMenu > ol {
+  position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; display: grid; gap: 2px; min-width: 260px; margin: 0; padding: var(--sp-1);
+  border-radius: var(--r-md); background: var(--stone-1); box-shadow: var(--lift-2); list-style: none;
+}
+.stageMenu button {
+  display: flex; align-items: flex-start; gap: var(--sp-2); width: 100%; padding: var(--sp-2); border: 0; border-radius: var(--r-sm); background: none;
+  color: var(--stone-12); font: inherit; font-size: var(--fs-2); text-align: left; cursor: pointer;
+}
+.stageMenu button:hover:not(:disabled) { background: var(--stone-3); }
+.stageMenu button:focus-visible { outline: 3px solid var(--green-9); outline-offset: -3px; }
+.stageMenu button:disabled { color: var(--stone-11); cursor: not-allowed; }
+.stageMenu button[aria-current] { font-weight: var(--fw-strong); }
+.stageMenu button small { display: block; color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-regular); }
+.stageNumber { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: var(--stone-3); font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.stageMenu button[aria-current] .stageNumber { background: var(--stone-12); color: var(--stone-1); }
+
+/* D, the world (WorldWork): a smaller box at the bottom left, and the places pinned in the room. */
+.world { display: grid; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5) var(--sp-5); overflow-y: auto; background: var(--stone-1); color: var(--stone-12); font-family: var(--sans); }
+.worldRow { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(180px, 220px); gap: var(--sp-3); align-items: start; }
+.worldPortrait { width: 56px; height: 64px; }
+.worldLine { margin: 2px 0 0; font-family: var(--display); font-size: var(--fs-3); font-weight: 500; font-variation-settings: "SOFT" 100, "WONK" 0; line-height: 1.4; text-wrap: pretty; }
+.world .slip { font-size: var(--fs-1); }
+.world .slipHeadline { font-size: var(--fs-2); font-weight: var(--fw-strong); }
+.world .outcome { padding: var(--sp-2) var(--sp-3); }
+.world .talkTop { gap: var(--sp-3); }
+.worldAsk { display: grid; gap: var(--sp-2); }
+.worldAsk .question span { color: var(--stone-11); font-weight: var(--fw-regular); }
+.placeRow { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-2); }
+.placeRow button {
+  display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: var(--sp-1) var(--sp-3); border: 1px solid var(--stone-6); border-radius: var(--r-sm); text-align: left; line-height: 1.25;
+  background: var(--stone-1); color: var(--stone-12); font: inherit; font-size: var(--fs-2); font-weight: var(--fw-strong); cursor: pointer;
+}
+.placeRow button:hover { border-color: var(--stone-8); }
+.placeRow button[aria-pressed="true"] { border-color: var(--stone-12); background: var(--stone-12); color: var(--stone-1); }
+.placeRow button:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+
+/* A place is a point on its object (a dot), a thin line out into empty floor, and the label at the line's end, so the
+   label never sits on the object or the people working at it. `--lift` is the line's length; `data-side` its direction. */
+.place {
+  --lift: 36px; position: absolute; left: var(--spot-x, -500px); top: var(--spot-y, -500px); z-index: 3; width: 0; height: 0;
+  pointer-events: none; font-family: var(--sans);
+}
+.place::before { content: ""; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--green-9); box-shadow: 0 0 0 2px var(--stone-1); }
+.place::after { content: ""; position: absolute; left: -1px; bottom: 0; width: 2px; height: var(--lift); background: var(--stone-1); box-shadow: 0 0 0 .5px oklch(0 0 0 / .15); }
+.place[data-side="down"]::after { top: 0; bottom: auto; }
+.place > * { pointer-events: auto; }
+.place .placeMarker { position: absolute; left: 0; bottom: var(--lift); transform: translateX(-50%); }
+.place[data-side="down"] .placeMarker { top: var(--lift); bottom: auto; }
+.place[data-off="true"] { visibility: hidden; }
+/* The card opens off the label: above it, or below it when there's no room above (or the label hangs down). */
+.place .placeCard { position: absolute; left: 0; bottom: calc(var(--lift) + 48px); }
+.place[data-below] .placeCard { bottom: auto; top: calc(var(--lift) + 48px); }
+.place[data-below][data-side="up"] .placeCard { top: 12px; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.place[data-open] { z-index: 4; }
+.placeMarker {
+  position: relative; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: var(--sp-1) var(--sp-3); border: 0; border-radius: 999px; text-align: left; line-height: 1.25;
+  background: var(--stone-1); color: var(--stone-12); box-shadow: var(--lift-1), 0 0 0 2px var(--green-9); font: inherit; font-size: var(--fs-2); font-weight: var(--fw-strong);
+  white-space: nowrap; cursor: pointer; transition: transform var(--dur-1) var(--ease-standard), background var(--dur-1) var(--ease-standard);
+}
+.placeMarker svg { color: var(--green-11); }
+.placeMarker:hover { transform: translateY(-2px); }
+.place .placeMarker:hover { transform: translateX(-50%) translateY(-2px); }
+.placeMarker:focus-visible { outline: 3px solid var(--green-9); outline-offset: 3px; }
+.place[data-open] .placeMarker { background: var(--stone-12); color: var(--stone-1); box-shadow: var(--lift-2); }
+.place[data-open] .placeMarker svg { color: var(--stone-1); }
+/* A slow halo says "you can take it here" without blinking at you. */
+.placeMarker::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; box-shadow: 0 0 0 0 oklch(0.62 0.15 150 / .45); animation: place-halo 2.4s var(--ease-standard) infinite; pointer-events: none; }
+.place[data-open] .placeMarker::after { animation: none; }
+@keyframes place-halo { 0% { box-shadow: 0 0 0 0 oklch(0.62 0.15 150 / .45); } 70%, 100% { box-shadow: 0 0 0 10px oklch(0.62 0.15 150 / 0); } }
+@media (prefers-reduced-motion: reduce) { .placeMarker::after { animation: none; } }
+.placeCard {
+  display: grid; gap: var(--sp-2); width: min(320px, calc(100vw - 32px)); padding: var(--sp-3); border-radius: var(--r-md); background: var(--stone-1);
+  box-shadow: var(--lift-2); color: var(--stone-12); transform: translateX(calc(-50% + var(--nudge, 0px))); animation: place-card-in var(--dur-2) var(--ease-enter) both;
+}
+@keyframes place-card-in { from { opacity: 0; transform: translateX(calc(-50% + var(--nudge, 0px))) translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .placeCard { animation: none; } }
+.placeHead { display: flex; align-items: center; gap: var(--sp-2); }
+.placeHead p { flex: 1; margin: 0; font-size: var(--fs-2); }
+.placeHead small { color: var(--stone-11); font-size: var(--fs-2); font-weight: var(--fw-regular); }
+.placeClose { display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -6px -4px 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--stone-11); cursor: pointer; }
+.placeClose:hover { background: var(--stone-3); color: var(--stone-12); }
+.placeMeaning { margin: 0; color: var(--stone-11); font-size: var(--fs-1); line-height: 1.45; }
+.placeMoves { display: grid; gap: var(--sp-1); }
+.placeMoves button {
+  display: grid; gap: 2px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--stone-5); border-radius: var(--r-sm); background: var(--stone-1);
+  color: var(--stone-12); font: inherit; font-size: var(--fs-2); text-align: left; cursor: pointer; transition: border-color var(--dur-1) var(--ease-standard), background var(--dur-1) var(--ease-standard);
+}
+.placeMoves button:hover { border-color: var(--stone-8); background: var(--stone-2); }
+.placeMoves button:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+.placeMoves button span { color: var(--stone-11); font-size: var(--fs-1); line-height: 1.4; }
+
+/* A place says what it does first; the room's name for it comes under it, smaller. */
+.placeRow button > span, .placeMarker > span { display: grid; }
+.placeRow button small, .placeMarker small { color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-regular); }
+.placeRow button[aria-pressed="true"] small, .place[data-open] .placeMarker small { color: var(--stone-6); }
+/* The mission in a sentence, above the person: where you are and what you're setting up. */
+.about { margin: 0; max-width: 80ch; color: var(--stone-11); font-size: var(--fs-2); line-height: 1.5; }
+/* The question and, under it, the exam skill it trains. */
+.ask { display: grid; gap: 2px; }
+.askSkill { margin: 0; color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.talk .ask { margin-top: calc(-1 * var(--sp-1)); }
+.ask .question { margin-top: 0; }
+.worldAsk .ask .question span { color: var(--stone-11); font-weight: var(--fw-regular); }
+/* In the world's narrower box the exam skills take their own row under the title, rather than breaking in two. */
+.world .talkTop { flex-wrap: wrap; row-gap: var(--sp-2); }
+.world .talkTop > :has(> ol[aria-label="Exam skills this mission trains"]) { order: 10; flex: 1 0 100%; }
+
+/* "Something else": the table's other moves, folded under the answers. */
+.elsewhere { border-top: 1px solid var(--stone-5); padding-top: var(--sp-1); }
+.elsewhere > summary { display: flex; align-items: baseline; gap: var(--sp-2); min-height: 32px; padding-top: var(--sp-1); color: var(--stone-11); font-size: var(--fs-2); font-weight: var(--fw-strong); cursor: pointer; list-style: none; }
+.elsewhere > summary::-webkit-details-marker { display: none; }
+.elsewhere > summary::before { content: ""; align-self: center; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--dur-1) var(--ease-standard); }
+.elsewhere[open] > summary::before { transform: rotate(45deg); }
+.elsewhere > summary small { color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-regular); }
+.elsewhere > summary:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; border-radius: var(--r-sm); }
+.elsewhere[open] { display: grid; gap: var(--sp-3); }
+/* The place where the question is answered: filled, so the room shows where the work happens. */
+.place[data-here] .placeMarker { background: var(--green-9); color: var(--stone-1); }
+.place[data-here] .placeMarker svg { color: var(--stone-1); }
+.place[data-here]::before { background: var(--stone-1); box-shadow: 0 0 0 2px var(--green-9); }
+
+/* The result of a move, on its own, with Continue where the answers were. */
+.review { display: grid; gap: var(--sp-2); justify-items: start; }
+.review .outcome { justify-self: stretch; }
+.chose { margin: 0; color: var(--stone-11); font-size: var(--fs-2); }
+.chose strong { color: var(--stone-12); font-weight: var(--fw-strong); }
+
+/* Stages 2 and 3 on A's anatomy (components/missions/plan-layouts.tsx). */
+.stepper { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.stepper button {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 var(--sp-3) 0 var(--sp-1); border: 1px solid var(--stone-5); border-radius: 999px;
+  background: none; color: var(--stone-11); font: inherit; font-size: var(--fs-1); font-weight: var(--fw-strong); cursor: pointer;
+}
+.stepper button > span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--stone-3); color: var(--stone-12); font-variant-numeric: tabular-nums; }
+.stepper button:hover { border-color: var(--stone-8); color: var(--stone-12); }
+.stepper button:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+.stepper button[aria-current] { border-color: var(--stone-12); color: var(--stone-12); }
+.stepper button[aria-current] > span { background: var(--stone-12); color: var(--stone-1); }
+/* Changed from how the search runs today: the number darkens (never green: changed is not the same as right). */
+.stepper button[data-changed]:not([aria-current]) > span { background: var(--stone-11); color: var(--stone-1); }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-2); }
+.options button {
+  display: grid; gap: 2px; align-content: start; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--stone-6); border-radius: var(--r-sm);
+  background: var(--stone-1); color: var(--stone-12); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-standard), background var(--dur-1) var(--ease-standard);
+}
+.options button:hover { border-color: var(--stone-8); }
+.options button:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+/* Chosen is not the same as right: a neutral ring and a filled dot, never green. */
+.options button[role="radio"] { position: relative; padding-left: calc(var(--sp-3) + 24px); }
+.options button[role="radio"]::before { content: ""; position: absolute; left: var(--sp-3); top: calc(var(--sp-2) + 3px); width: 14px; height: 14px; border: 1.5px solid var(--stone-8); border-radius: 50%; background: var(--stone-1); }
+.options button[aria-checked="true"] { border-color: var(--stone-12); background: var(--stone-2); box-shadow: inset 0 0 0 1px var(--stone-12); }
+.options button[aria-checked="true"]::before { border-color: var(--stone-12); background: radial-gradient(circle, var(--stone-12) 0 4px, var(--stone-1) 4.5px); }
+.options strong { display: block; font-size: var(--fs-2); font-weight: var(--fw-strong); }
+.options strong small { margin-left: var(--sp-2); color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-regular); white-space: nowrap; }
+/* Direct children only: a glossary card inside an option (a span too) keeps its own styles and stays closed. */
+.options button > span { color: var(--stone-11); font-size: var(--fs-1); line-height: 1.4; }
+.issues { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.issues li { display: grid; gap: 2px; justify-items: start; padding-top: var(--sp-3); border-top: 1px solid var(--stone-5); }
+.issueWhat { margin: 0; max-width: 80ch; font-size: var(--fs-2); line-height: 1.5; }
+.issueWhat strong { font-weight: var(--fw-strong); }
+.issueWhy { margin: 0; max-width: 80ch; color: var(--red-11); font-size: var(--fs-2); font-weight: var(--fw-strong); line-height: 1.5; }
+.issues .textAction { min-height: 32px; }
+.dayFacts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-6); }
+.factsTitle { margin: 0 0 var(--sp-1); color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.goalList, .planList { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-2); line-height: 1.5; }
+.goalList li { display: flex; align-items: baseline; gap: var(--sp-2); }
+.goalList li svg { flex: none; align-self: center; }
+.goalList li[data-passed="true"] svg { color: var(--green-9); }
+.goalList li[data-passed="false"] { color: var(--red-11); font-weight: var(--fw-strong); }
+.planList li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--sp-2); }
+.planList li span { color: var(--stone-11); }
+/* What the day proved: the one large line of the mission, with the gold of an earned outcome. */
+.held {
+  display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--gold-3);
+  font-family: var(--display); font-size: var(--fs-4); font-weight: var(--fw-strong); font-variation-settings: "SOFT" 50, "WONK" 0; line-height: 1.3; text-wrap: balance;
+  animation: held-in 600ms var(--ease-enter) both;
+}
+.seal { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--gold-9); color: var(--stone-12); }
+@keyframes held-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .held { animation: none; } }
+@media (max-width: 700px) {
+  .dayFacts { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+  .held { font-size: var(--fs-3); }
+}
+
+/* Phone width: the box is a bottom sheet. Nothing may push it wider than the screen, the top row wraps (exam skills on
+   their own line), and type and gaps step down so the question and its first answers are in view. */
+/* A column, not a grid: rows that wrap (the top row, the day's numbers) then take their real height on every width. */
+.talk, .world { display: flex; flex-direction: column; }
+.talk > *, .world > * { flex: none; min-width: 0; }
+@media (max-width: 700px) {
+  .talk { gap: var(--sp-3); padding: var(--sp-2) var(--sp-4) var(--sp-4); }
+  .talkTop { flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+  .talkTop > .spacer { display: none; }
+  .talkTop > .close { margin-left: auto; }
+  .talkTop > :has(> ol[aria-label="Exam skills this mission trains"]) { order: 10; flex: 1 0 100%; }
+  .talkRow, .introRow { grid-template-columns: 48px minmax(0, 1fr); gap: var(--sp-3); }
+  .talkPortrait { width: 48px; height: 56px; }
+  .line { font-size: var(--fs-3); }
+  .talk .slipHeadline { font-size: var(--fs-3); }
+  .slip { padding: var(--sp-2) var(--sp-3); }
+  .talkFoot, .doneActions { margin: 0 calc(-1 * var(--sp-4)) calc(-1 * var(--sp-4)); padding-left: var(--sp-4); padding-right: var(--sp-4); }
+  .doneActions { bottom: calc(-1 * var(--sp-4)); }
+  .options, .movesCompact { grid-template-columns: minmax(0, 1fr); }
+  .doneExam { padding-left: 0; }
+  .held { align-items: flex-start; }
+}
+@media (max-width: 700px) {
+  /* The close button keeps its corner whatever wraps, and the stage menu opens within the sheet's width. */
+  .talkTop { position: relative; padding-right: 40px; min-height: 36px; }
+  .talkTop > .close { position: absolute; top: 0; right: 0; margin: 0; }
+  .stageMenu { position: static; }
+  .stageMenu > ol { left: 0; right: 0; top: 40px; min-width: 0; }
+  .about { font-size: var(--fs-1); }
+}
+@media (max-width: 700px) {
+  /* On a phone the result needs the room the box took: what the search received was already read and answered. */
+  .talk[data-review] .slip { display: none; }
+}
+
+/* Hints (Hint in work-layouts.tsx): a quiet button under the question, and what it reveals in place. */
+.hint { display: grid; gap: var(--sp-1); justify-items: start; margin-top: 2px; }
+.hintButton { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--green-11); font: inherit; font-size: var(--fs-1); font-weight: var(--fw-strong); cursor: pointer; }
+.hintButton:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hintButton:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; border-radius: var(--r-sm); }
+.hintButton small { color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-regular); }
+.hint ol { display: grid; gap: var(--sp-1); margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); background: var(--gold-3); list-style: none; max-width: 80ch; }
+.hint li { display: flex; gap: var(--sp-2); align-items: baseline; font-size: var(--fs-2); line-height: 1.45; color: var(--stone-12); }
+.hint li svg { flex: none; align-self: center; color: var(--gold-11); }
+.hint li small { display: block; color: var(--stone-11); font-size: var(--fs-1); }
+.sample { max-width: 560px; }
+.sample > summary { min-height: 28px; color: var(--green-11); font-size: var(--fs-1); font-weight: var(--fw-strong); cursor: pointer; }
+.sample[open] > summary { margin-bottom: var(--sp-1); }
+.planFold > summary { color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-strong); cursor: pointer; }
+.planFold[open] > summary { margin-bottom: var(--sp-1); }
+
+/* Answering in the room (components/missions/room-answers.tsx). */
+.roomAnswers { display: grid; gap: var(--sp-2); }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); min-height: 48px; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); background: var(--stone-2); }
+.confirm p { flex: 1 1 280px; margin: 0; font-size: var(--fs-2); line-height: 1.45; }
+.confirm strong { font-weight: var(--fw-strong); }
+.confirmIdle { color: var(--stone-11); }
+/* A flag is information, not a choice: no ring, no hover, and the dot is the gold of "look here". */
+.place[data-flag]::before { background: var(--gold-9); }
+.flagMarker { position: absolute; left: 0; bottom: var(--lift); transform: translateX(-50%); padding: 2px var(--sp-2); border-radius: var(--r-sm); background: var(--gold-3); color: var(--stone-12); font-size: var(--fs-1); font-weight: var(--fw-strong); white-space: nowrap; pointer-events: none; }
+/* Compact nested controls for a setting that is several small choices (plan-layouts.tsx: Choices, Toggles). */
+.fields { display: grid; gap: var(--sp-3); }
+.field { display: grid; gap: var(--sp-1); }
+.fieldName { margin: 0; color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.field .options { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.field .options button { padding-top: 6px; padding-bottom: 6px; }
+.options button[role="checkbox"] { position: relative; padding-left: calc(var(--sp-3) + 24px); }
+.options button[role="checkbox"]::before { content: ""; position: absolute; left: var(--sp-3); top: calc(var(--sp-2) + 3px); width: 14px; height: 14px; border: 1.5px solid var(--stone-8); border-radius: 3px; background: var(--stone-1); }
+.options button[role="checkbox"][aria-checked="true"]::before { border-color: var(--stone-12); background: var(--stone-12); box-shadow: inset 0 0 0 2px var(--stone-1); }
+.field .options button[role="radio"]::before, .field .options button[role="checkbox"]::before { top: 9px; }
+
+/* Answering in the room: the box is narrower, so the facts sit under the person across its width, two fields to a row. */
+.talk[data-world-work] { gap: var(--sp-3); }
+.talk[data-world-work] .talkRow { grid-template-columns: 56px minmax(0, 1fr); align-items: start; }
+.talk[data-world-work] .talkPortrait { width: 56px; height: 64px; }
+.talk[data-world-work] .talkRow > .slip { grid-column: 1 / -1; min-width: 0; }
+.talk[data-world-work] .line { font-size: var(--fs-3); }
+.talk[data-world-work] .talkTop { flex-wrap: wrap; row-gap: var(--sp-1); }
+.talk[data-world-work] .talkTop > :has(> ol[aria-label="Exam skills this mission trains"]) { order: 10; flex: 1 0 100%; }
+.roomAnswers .placeRow { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+.roomAnswers .placeRow button { min-height: 36px; padding: 0 var(--sp-3); border-radius: 999px; gap: 6px; font-size: var(--fs-1); }
+.talk[data-world-work] .confirm { min-height: 44px; padding: var(--sp-1) var(--sp-3); }
+.talk[data-world-work] .talkFoot { padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
+.watch { display: inline-flex; align-items: center; gap: 4px; margin-left: var(--sp-3); color: var(--green-11); font-weight: var(--fw-strong); }
+/* In the narrower in-room box the result takes the space the facts had (they were read before answering). */
+.talk[data-world-work][data-review] .slip { display: none; }
+/* The flag sits to the side of its point (guards' labels stand above or below theirs), so the two never share a spot. */
+.place[data-flag]::after { display: none; }
+.flagMarker { left: -12px; bottom: auto; top: 0; transform: translate(-100%, -50%); }
+/* A setting of several small choices stays on one screen: the name beside its options, each option one compact line. */
+.fields { gap: var(--sp-2); }
+.field { grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); align-items: start; gap: var(--sp-1) var(--sp-3); }
+.fieldName { padding-top: 7px; line-height: 1.35; }
+.field .options { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--sp-1); }
+.field .options button { display: block; padding-top: 5px; padding-bottom: 5px; line-height: 1.35; }
+.field .options strong { display: inline; font-size: var(--fs-1); }
+.field .options button > span { display: inline; margin-left: 6px; }
+/* The name and its detail share a line: a zero-width space lets it break between them (a long name and the detail's
+   first word would otherwise be one unbreakable run). */
+.field .options button > span::before { content: "\200B"; }
+.field .options button[role="radio"]::before, .field .options button[role="checkbox"]::before { top: 8px; }
+@media (max-width: 700px) { .field { grid-template-columns: minmax(0, 1fr); } .fieldName { padding-top: 0; } }
+.talk[data-world-work] .slipHeadline { font-size: var(--fs-2); font-weight: var(--fw-strong); line-height: 1.4; }
+.talk[data-world-work] .about { font-size: var(--fs-1); line-height: 1.45; }
+.talk[data-world-work] .hint { margin-top: 0; }
+.talk[data-world-work] .hintButton { min-height: 22px; }
+
+/* One focal thing per block (2026-11-28: "look at how many words are here. i have no idea what to look at"). */
+.askMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-4); }
+.askMeta .hint { margin-top: 0; }
+.askMeta .hint[data-open] { flex: 1 0 100%; }
+.hintButton small::before { content: "· "; }
+.orStop { align-self: center; color: var(--stone-11); font-size: var(--fs-1); }
+/* In the room: the person is a caption, the evidence is the one large thing, the question is the one bold thing. */
+.talk[data-world-work] .talkRow { grid-template-columns: 40px minmax(0, 1fr); gap: var(--sp-2) var(--sp-3); align-items: center; }
+.talk[data-world-work] .talkPortrait { width: 40px; height: 46px; }
+.talk[data-world-work] .who { font-size: var(--fs-1); }
+.talk[data-world-work] .line { margin: 0; font-family: var(--sans); font-size: var(--fs-2); font-weight: var(--fw-regular); line-height: 1.45; }
+.talk[data-world-work] .slip { gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border-color: var(--stone-6); background: var(--stone-2); }
+.talk[data-world-work] .slipKind { font-weight: var(--fw-regular); }
+.talk[data-world-work] .slipHeadline { font-family: var(--display); font-size: var(--fs-4); font-weight: 500; font-variation-settings: "SOFT" 100, "WONK" 0; line-height: 1.3; }
+.talk[data-world-work] .slip dl { font-size: var(--fs-2); }
+.talk[data-world-work] .papers summary { color: var(--stone-11); font-weight: var(--fw-regular); }
+.talk[data-world-work] .question { font-size: var(--fs-3); }
+
+/* Direct answers with their places marked in the room (room-answers.tsx: RoomChoices). The labels in the room are not
+   controls: they say where an answer would act, and light up while that answer is under the pointer or focused. */
+.choicePlace { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--green-11); font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.placeName {
+  position: absolute; left: 0; bottom: var(--lift); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px var(--sp-2); border-radius: var(--r-sm); background: var(--stone-1); color: var(--stone-12); box-shadow: var(--lift-1);
+  font-size: var(--fs-1); font-weight: var(--fw-strong); white-space: nowrap; pointer-events: none;
+  transition: background var(--dur-1) var(--ease-standard), color var(--dur-1) var(--ease-standard);
+}
+.placeName svg { color: var(--green-11); }
+.place[data-side="down"] .placeName { top: var(--lift); bottom: auto; }
+.place[data-label][data-open] .placeName { background: var(--green-9); color: var(--stone-1); }
+.place[data-label][data-open] .placeName svg { color: var(--stone-1); }
+.place[data-label][data-open]::before { background: var(--stone-1); box-shadow: 0 0 0 2px var(--green-9); }
+.talk[data-world-work] .movesCompact { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.talk[data-world-work] .movesCompact button { align-content: start; }
+@media (max-width: 700px) { .talk[data-world-work] .movesCompact { grid-template-columns: minmax(0, 1fr); } }
+
+/* Words wrap whole (2026-12: phones showed "Cancellin g", "circulatio n"). Prose only breaks inside a word that is wider
+   than its line on its own (break-word, which, unlike `anywhere`, never lets a box shrink below its longest word), with no
+   automatic hyphens; only code tokens (`x` below: paths, ids, commands) may break anywhere. Never word-break: break-all. */
+.talk, .world, .bench, .desk { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
+/* Code in copy (`x` in Glossed text): small mono, so a command reads as the thing you'd type. */
+.code { padding: 0 4px; border-radius: 4px; background: var(--stone-3); color: var(--stone-12); font-family: var(--mono); font-size: .88em; font-weight: var(--fw-regular); overflow-wrap: anywhere; }
+/* The config line an option writes (TalkPlan's `code`), under its detail. */
+.options .optionCode { justify-self: start; max-width: 100%; margin-top: 2px; padding: 1px 6px; border-radius: 4px; background: var(--stone-2); color: var(--stone-12); font-family: var(--mono); font-size: var(--fs-1); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Machine text as the evidence (stream frames, a log): mono, its line breaks kept, long tokens wrapped. */
+.slip .slipHeadline[data-raw], .slipLarge .slipHeadline[data-raw], .talk .slip .slipHeadline[data-raw], .talk[data-world-work] .slip .slipHeadline[data-raw], .world .slip .slipHeadline[data-raw] {
+  font-family: var(--mono); font-size: var(--fs-1); font-weight: var(--fw-regular); font-variation-settings: normal; line-height: 1.5; white-space: pre-wrap;
+}
+/* Evidence bigger than a line (a thread board, a frame list); the result has the box while it is read. */
+.slipBody { min-width: 0; font-size: var(--fs-2); }
+.talk[data-review] .slipBody { display: none; }
+/* While a result is read its papers fold goes too, so an opened "More details" never pushes Continue below the fold. */
+.talk[data-review] .papers { display: none; }
+/* Under the result line: a second look at what the move did. */
+.reviewExtra { justify-self: stretch; min-width: 0; font-size: var(--fs-2); }
+/* Several examples behind one fold. */
+.sample > .slip + .slip, .sample > .slipLarge + .slipLarge { margin-top: var(--sp-2); }
+
+/* Room labels belong to the answers on screen (room-answers.tsx): a label whose answers aren't in a mission box (a
+   later stage, the day's end) never shows, whatever is left in the room's marker layer. */
+:global(.game-world):not(:has([data-shift-panel] [data-room-answers])) .place[data-room-label] { display: none; }
+
+/* The lowered sheet (TalkWork, phones only): after a move the box drops to one line so the room shows what the move did. */
+.loweredLine { display: none; }
+@media (max-width: 700px) {
+  .talk[data-lowered] { gap: var(--sp-2); padding-top: var(--sp-2); padding-bottom: var(--sp-3); }
+  .talk[data-lowered] > :not(.review) { display: none; }
+  .talk[data-lowered] .review { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+  .talk[data-lowered] .review > :not(.loweredLine):not(:global(.button)) { display: none; }
+  .talk[data-lowered] .review > :global(.button) { margin-left: auto; }
+  .talk[data-lowered] .loweredLine { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); flex: 1 1 12rem; min-width: 0; margin: 0; font-size: var(--fs-1); color: var(--stone-11); }
+  .loweredLine strong { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-2); color: var(--signal-11); }
+  .loweredLine strong[data-correct="true"] { color: var(--green-11); }
+  .loweredLine .textAction { min-height: 32px; padding: 0; }
+}
+
+/* Phone, before a move (2026-11-29: the stage-1 sheet scrolled 629/534 and hid the third answer). Everything a move needs
+   fits the sheet: tighter gaps, the person a caption with a shorter line, the facts in small type, "More details" folded
+   in the slip with the evidence (above the question, as on every width), and the skill line under the question on one line. */
+@media (max-width: 700px) {
+  .talk:not([data-day-end]) { gap: 6px; }
+  .askMeta { min-width: 0; }
+  .talk:not([data-day-end]) .talkMain { gap: 0; }
+  .talk:not([data-day-end]) .talkRow { grid-template-columns: 40px minmax(0, 1fr); gap: var(--sp-1) var(--sp-2); }
+  .talk:not([data-day-end]) .talkPortrait { width: 40px; height: 46px; }
+  .talk:not([data-day-end]) .who { font-size: var(--fs-1); }
+  .talk:not([data-day-end]) .line { margin: 0; font-size: var(--fs-2); line-height: 1.3; }
+  .talk:not([data-day-end]) .who { line-height: 1.3; }
+  .talk:not([data-world-work]) .slip { padding: var(--sp-1) var(--sp-2); }
+  .talk .slip dl { font-size: var(--fs-1); line-height: 1.35; }
+  .talk .slipHeadline { line-height: 1.25; }
+  .talk .question { font-size: var(--fs-2); line-height: 1.35; }
+  .askMeta { flex-wrap: nowrap; gap: var(--sp-2); }
+  .askMeta .askSkill { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .askMeta > .hint:not([data-open]) { flex: none; }
+  .askMeta:has(.hint[data-open]) { flex-wrap: wrap; }
+  .talk .movesCompact { gap: var(--sp-1); }
+  .talk .movesCompact button { gap: 0; padding: 4px var(--sp-3); }
+  .talk .movesCompact button > span { line-height: 1.3; }
+  .talk .movesCompact button > strong { font-size: var(--fs-2); line-height: 1.3; }
+  .intro { margin: 0; font-size: var(--fs-1); line-height: 1.4; }
+  .talkFoot { padding-top: 6px; padding-bottom: 6px; }
+}
+
+/* 2026-12-07 kit fixes (research/mission-briefs, "Shared edits"). */
+/* Misses are said inside the done count ("3 of 7 done, 1 missed"). */
+.readings strong[data-bad] { color: var(--red-11); }
+/* An opened "More details" scrolls in its own space past a few lines, so the question and answers stay in the box. */
+.papersBody { max-height: min(40vh, 320px); overflow-y: auto; overscroll-behavior: contain; }
+.papers[data-facts] .papersBody > dl { margin: var(--sp-1) 0 0; font-size: var(--fs-1); }
+/* Phone, last resort after folding the facts: the evidence keeps its own scroll so the first answer stays in view. */
+.talk[data-fold] .slipBody, .talk[data-fold] .slip:not(:has(.slipBody)) .slipHeadline { max-height: var(--evidence-cap, 40vh); overflow-y: auto; overscroll-behavior: contain; }
+/* Room labels slide back on screen and above the work sheet (room-held.tsx sets --clamp-x/y on the place). */
+.placeName, .flagMarker, .placeMarker { translate: var(--clamp-x, 0px) var(--clamp-y, 0px); }
+/* The picked answer's place, held lit while its result is read. */
+.place[data-held] { z-index: 4; }
+@media (max-width: 700px) {
+  /* Touch targets: every answer in the box (and every place in the row) at least 44px tall. */
+  .talk [data-room-answers] button, .talk .movesCompact button, .roomAnswers .placeRow button { min-height: 44px; }
+  .roomAnswers .confirm :global(.button) { min-height: 44px; }
+}

@@ -36,7 +36,13 @@ export function parseShiftState(value: unknown): ShiftState | null {
       return {
         id, number: record.number as number, date: record.date as string, practice: record.practice ? true : undefined,
         served: Number(record.served) || 0, correct: Number(record.correct) || 0, callbackMinutes: Number(record.callbackMinutes) || 0,
-        counts, missed: Array.isArray(record.missed) ? record.missed.filter((entry): entry is string => typeof entry === "string") : [],
+        counts,
+        ...(isRecord(record.baseline) && typeof record.baseline.minutes === "number" && {
+          baseline: { minutes: record.baseline.minutes, counts: isRecord(record.baseline.counts)
+            ? Object.fromEntries(Object.entries(record.baseline.counts).filter(([, count]) => typeof count === "number")) as Record<string, number> : {} },
+        }),
+        missed: Array.isArray(record.missed) ? record.missed.filter((entry): entry is string => typeof entry === "string") : [],
+        ...(record.practice && Array.isArray(record.played) ? { played: record.played.filter((entry): entry is string => typeof entry === "string") } : {}),
         proof: isRecord(record.proof) ? Object.fromEntries(Object.entries(record.proof).map(([key, right]) => [key, right === true])) : {},
       };
     })

@@ -33,7 +33,7 @@ const { emptyProgress, progressKey, readProgress, updateProgress } = require("..
 const { assignments, isCityAssignment } = require("../lib/claude/assignments.ts");
 const { cityChecks } = require("../lib/claude/city-checks.ts");
 const { readCityAssignment, readCityCheck, saveCityAssignment, saveCityCheck } = require("../lib/claude/city-progress.ts");
-const { dispatchPreparationSteps, emptyProgress: emptyDispatchProgress, updateCertification } = require("../lib/certification-progress.ts");
+const { dispatchPreparationSteps, emptyProgress: emptyDispatchProgress, nextPreparationStep, preparationProgress, updateCertification } = require("../lib/certification-progress.ts");
 const { skillChecks } = require("../lib/exam-practice.ts");
 const { objectiveCoverage } = require("../lib/claude/curriculum/index.ts");
 const { associateStudy } = require("../lib/claude/curriculum/associate.ts");
@@ -366,17 +366,21 @@ function checkPortfolios() {
     assert.deepEqual(evidence.applied, new Set(objectives), track.code);
     console.log(`${track.code} · ${missions.length} city missions and ${evidence.covered.size} playable objectives`);
   }
-  assert.deepEqual(new Set(Object.keys(missionExperiences)), new Set(portfolio.filter(({ kind }) => kind !== "dispatch").map(({ id }) => id)),
+  // Missions a building mission replaced (lib/missions/lineup.ts) keep their room text for older saves; they're off the pathway.
+  const { retiredTo } = require("../lib/missions/lineup.ts");
+  assert.deepEqual(new Set(Object.keys(missionExperiences).filter((id) => !retiredTo.has(id))), new Set(portfolio.filter(({ kind }) => kind !== "dispatch").map(({ id }) => id)),
     "every non-dispatch mission has exactly one authored interior experience");
 }
 
 function checkPreparation() {
-  assert.deepEqual(new Set(Object.keys(assignmentDebriefs)), new Set(portfolio.map(({ id }) => id)), "every assignment teaches its technical analogy in the debrief");
+  assert.deepEqual(new Set(Object.keys(assignmentDebriefs).filter((id) => !require("../lib/missions/lineup.ts").retiredTo.has(id))), new Set(portfolio.map(({ id }) => id)), "every assignment teaches its technical analogy in the debrief");
   for (const { observation, implementation, transfer, references } of Object.values(assignmentDebriefs)) {
     assert.ok(observation && implementation && transfer && references.length && references.every((key) => sources[key]));
   }
   for (const exhibit of missionExhibits) {
     const mission = portfolio.find((entry) => missionMappings(entry).some(({ itemId }) => itemId === exhibit.id));
+    // A retired mission's question on an objective its building mission already covers leaves the check with it.
+    if (!mission && ["rush-review-slice", "rush-scheduling", "rush-case-state"].includes(exhibit.id)) continue;
     assert.ok(mission && missionQuestions(mission).includes(exhibit), `${exhibit.id} is presented in its mapped city check`);
     const original = [...(cityChecks[mission.track] ?? []), ...banks[mission.track].practice, ...banks[mission.track].followup, ...missionTransfer]
       .find(({ id }) => id === exhibit.id);
@@ -466,8 +470,12 @@ function checkPreparation() {
 
 function checkCasework() {
   const expected = portfolio.filter(({ id, kind }) => kind !== "dispatch" && !hasAssignmentWork(id));
-  assert.deepEqual(new Set(Object.keys(cityCasework)), new Set(expected.map(({ id }) => id)));
+  const { retiredTo: retired } = require("../lib/missions/lineup.ts");
+  assert.deepEqual(new Set(Object.keys(cityCasework).filter((id) => !retired.has(id))), new Set(expected.map(({ id }) => id)));
+  // A building mission's station is its mission panel (lib/missions); its old exercise stays only for earlier saves.
+  const buildingMissions = new Set(require("../lib/missions/lineup.ts").lineup.map(({ missionId }) => missionId));
   for (const mission of expected) {
+    if (buildingMissions.has(mission.id)) continue;
     const work = caseworkFor(mission.id);
     const layout = workLayout(mission.id);
     assert.ok(layout.sections.length >= 2 && layout.sections.every(({ title, fields }) => title && fields.length), mission.id);
@@ -737,20 +745,22 @@ async function storageChecks() {
   assert.equal((await saveMissionFollowup(mission, followupAnswers)).saved, true);
   assert.deepEqual(readPortfolio()[mission.id].followup.answers, followupAnswers);
   assert.equal(saveTransfer(mission, {}), null);
-  const archive = missionsFor("architect-foundations").find(({ id }) => id === "archive-coordination");
-  const peak = missionsFor("architect-foundations").find(({ id }) => id === "dispatch-monday-peak");
-  const incorrect = Object.fromEntries(missionQuestions(archive).map((item) => [item.id, item.options.slice(0, item.correct.length).map(([id]) => id)]));
+  const marketClose = missionsFor("architect-foundations").find(({ id }) => id === "market-close");
+  // market-rush (the one mission that verified earlier objectives) joined the Market Hall building mission, so a stand-in
+  // mission keeps the expertise gate covered.
+  const rush = { ...marketClose, id: "verify-probe", title: "Verify probe", requires: ["market-close"], verify: ["4.5", "5.5"] };
+  const incorrect = Object.fromEntries(missionQuestions(marketClose).map((item) => [item.id, item.options.slice(0, item.correct.length).map(([id]) => id)]));
   const legacy = new Set();
-  assert.equal((await saveTransfer(archive, incorrect)).saved, true);
-  assert.ok(missingExpertise(peak, readPortfolio()).includes("5.3"));
-  assert.equal((await acknowledgeReview(archive, "5.3")).saved, true);
-  assert.ok(!missingExpertise(peak, readPortfolio()).includes("5.3"));
-  assert.ok(unmetMissions(peak, readPortfolio(), legacy).some(({ id }) => id === archive.id));
-  assert.ok(!portfolioEvidence(tracks[2], readPortfolio(), legacy).demonstrated.has("5.3"));
-  const archiveChoices = Object.fromEntries(archive.decisions.map(({ objective, options }) =>
+  assert.equal((await saveTransfer(marketClose, incorrect)).saved, true);
+  assert.ok(missingExpertise(rush, readPortfolio()).includes("5.5"));
+  assert.equal((await acknowledgeReview(marketClose, "5.5")).saved, true);
+  assert.ok(!missingExpertise(rush, readPortfolio()).includes("5.5"));
+  assert.ok(unmetMissions(rush, readPortfolio(), legacy).some(({ id }) => id === marketClose.id));
+  assert.ok(!portfolioEvidence(tracks[2], readPortfolio(), legacy).demonstrated.has("5.5"));
+  const closeChoices = Object.fromEntries(marketClose.decisions.map(({ objective, options }) =>
     [objective, options.flatMap(({ passed }, index) => passed ? [index] : [])]));
-  assert.equal((await saveMission(archive, archiveChoices)).saved, true);
-  assert.ok(!unmetMissions(peak, readPortfolio(), legacy).some(({ id }) => id === archive.id));
+  assert.equal((await saveMission(marketClose, closeChoices)).saved, true);
+  assert.ok(!unmetMissions(rush, readPortfolio(), legacy).some(({ id }) => id === marketClose.id));
   const enrollment = missionsFor("associate-foundations").find(({ id }) => id === "enrollment-replies");
   assert.deepEqual(missionPreparationSteps(true, readPortfolio()[enrollment.id]), [true, false, true, false]);
   await saveMissionDebrief(enrollment);
@@ -765,6 +775,14 @@ async function storageChecks() {
   const dispatchProgress = dispatchDebrief.progress;
   assert.deepEqual(dispatchPreparationSteps(dispatchProgress, true), [true, true, true, false]);
   assert.deepEqual(dispatchPreparationSteps(dispatchProgress, false), [false, true, true, false]);
+  // Experience first: the debrief ("What changed, in exam terms") is reading, offered as a link beside the steps. It is
+  // never the next step and isn't counted; the stored flags above keep their order, so saved progress reads the same.
+  assert.equal(nextPreparationStep([true, false, false, false]), 2, "after a held mission the next step is the practice questions, not the debrief");
+  assert.equal(nextPreparationStep([true, false, true, false]), 3, "then the 7-day review");
+  assert.equal(nextPreparationStep([true, false, true, false], (index) => index === 3), -1, "a 7-day review not yet open leaves no next step, not the debrief");
+  assert.equal(nextPreparationStep([false, true, false, false]), 0, "an unheld mission comes first");
+  assert.deepEqual(preparationProgress([true, true, true, false]), [2, 3]);
+  assert.deepEqual(preparationProgress(missionPreparationSteps(true, readPortfolio()[enrollment.id])), [2, 3]);
   const track = tracks[0];
   const now = Date.now();
   const draft = createSession(track, "mixed", null, false, [], now);

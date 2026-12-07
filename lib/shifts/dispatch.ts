@@ -1,10 +1,11 @@
 // City Dispatch's daily shift: customers ask where their order is, the learner runs the lookup and sends each tool
 // result down the right chute. Exam alignment: CCAR-F 2.2 (structured tool errors), 1.1 and 2.1 (tool_use / tool_result pairing).
 import { shuffle } from "./engine";
+import { consequence, correctRoute, replacedRoute } from "../../supabase/functions/_shared/dispatch-rules";
+import type { Consequence, Lookup, Outcome, Route } from "../../supabase/functions/_shared/dispatch-rules";
 import type { ProofQuestion as GenericProofQuestion, ShiftContent, ShiftTicket } from "./engine";
 
-export type Concept = "found" | "empty" | "retry" | "handoff" | "validation" | "permission" | "pairing";
-export type Route = "status" | "no-match" | "retry" | "handoff" | "fix-id" | "explain-access";
+export type Concept = "found" | "empty" | "retry" | "handoff" | "validation" | "permission" | "pairing" | "person" | "ambiguous";
 export type ProofQuestion = GenericProofQuestion<Concept>;
 
 export const routes: readonly { id: Route; label: string; hint: string }[] = [
@@ -12,7 +13,7 @@ export const routes: readonly { id: Route; label: string; hint: string }[] = [
   { id: "no-match", label: "Say no order found", hint: "The search finished and found nothing" },
   { id: "retry", label: "Retry once", hint: "Run the same lookup one more time" },
   { id: "handoff", label: "Hand to support", hint: "A person follows up with what was tried" },
-  { id: "fix-id", label: "Ask for the right ID", hint: "Request a corrected order number" },
+  { id: "fix-id", label: "Ask for the right ID", hint: "Request a corrected or more specific order number" },
   { id: "explain-access", label: "Explain access", hint: "Say who can see this and how" },
 ];
 
@@ -48,6 +49,16 @@ export const conceptNotes: Record<Concept, { title: string; note: string; examTe
     note: "A permission error is a decision, not a glitch. Explain the approved route without revealing what was blocked, and don't route around it.",
     examTerm: "errorCategory: permission · not retryable", objective: "2.2",
   },
+  person: {
+    title: "A customer who asks for a person",
+    note: "They asked for someone. That is the escalation, whatever the lookup says: hand off with the request, the lookups and what they returned, so the person doesn't start over.",
+    examTerm: "Explicit request for a human: escalate with a handoff summary", objective: "5.2",
+  },
+  ambiguous: {
+    title: "Two orders that look alike",
+    note: "The search finished and found two close matches. Guessing could show someone else's order; staff can't settle it either. Ask for the ID that tells them apart.",
+    examTerm: "Clarifying question for ambiguous input", objective: "5.2",
+  },
   pairing: {
     title: "Results that arrive out of order",
     note: "Each tool_result carries the tool_use_id of the call it answers. Match by ID, never by arrival order.",
@@ -68,6 +79,8 @@ export const customers = [
   { name: "Omar Haddad", line: "Two packages, two order numbers. Where are they?" },
   { name: "Lena Novak", line: "It's for a birthday this weekend, so please check." },
   { name: "Jamal Price", line: "I placed this yesterday at the counter." },
+  { name: "Rita Alvarez", line: "I've asked about this twice already. Can I talk to a person, please?" },
+  { name: "Dev Patel", line: "My email just says order K-4. Where is it?" },
 ] as const;
 
 /** What the customer hears or sees after each routing, keyed by the lookup outcome and the route taken. */
@@ -78,57 +91,31 @@ export const reactions = {
 
 export const openings = {
   first: "Morning! The overnight lookup glitch filled our callback list. Run each customer's lookup and send the result down the right chute. Read the parcel's label: it tells you what actually happened.",
-  clean: (shift: number) => `Shift ${shift}. Yesterday nobody had to call anyone back. Let's keep it that way.`,
-  callbacks: (shift: number, minutes: number) => `Shift ${shift}. Yesterday's routing cost us ${minutes} minutes of callbacks. A couple of those customers are back today.`,
-  unlock: { handoff: "New today: some lookups will fail twice. Watch what you tell people when that happens.", permission: "New today: the access rules went live, so not everyone can see every order.", pairing: "New today: some customers ask about two orders at once, and the results don't always come back in order." } as Partial<Record<Concept, string>>,
+  clean: (shift: number) => `Mission ${shift}. Yesterday nobody had to call anyone back. Let's keep it that way.`,
+  callbacks: (shift: number, minutes: number) => `Mission ${shift}. Yesterday's routing cost us ${minutes} minutes of callbacks. A couple of those customers are back today.`,
+  unlock: { handoff: "New today: some lookups will fail twice. Watch what you tell people when that happens.", permission: "New today: the access rules went live, so not everyone can see every order.", pairing: "New today: some customers ask about two orders at once, and the results don't always come back in order.",
+    person: "New today: some customers will ask for a person outright, and some order numbers match more than one order." } as Partial<Record<Concept, string>>,
 } as const;
 
 export const closings = {
-  clean: "Queue's clear and nobody needs a callback. That's a good shift.",
+  clean: "Queue's clear and nobody needs a callback. That's a good day's work.",
   some: (minutes: number) => `Queue's moving. We still owe ${minutes} minutes of callbacks. Tomorrow's customers will tell us if it stuck.`,
 } as const;
 
 // A deterministic, short "day at Dispatch": tickets arrive, the learner routes each tool result,
 // mistakes become callbacks, and missed skills come back on later shifts (spaced review).
 
-export type Outcome = "found" | "empty" | "timeout" | "invalid" | "denied";
-
-export type Lookup = {
-  callId: string;
-  orderId: string;
-  outcome: Outcome;
-  attempt: 0 | 1;
-  /** What a retry would return; only set for first-attempt timeouts. */
-  next?: Outcome;
-  status?: string;
-};
+// The routing rules and their consequences live in supabase/functions/_shared/dispatch-rules.ts, so the server can replay
+// a peak day with the same logic the counter uses.
+export { consequence, correctRoute, replacedRoute };
+export type { Consequence, Lookup, Outcome, Route };
 
 export type Ticket = ShiftTicket<Concept, Lookup>;
-
-export type Consequence = {
-  correct: boolean;
-  /** What visibly happened, phrased as a symptom (never the fix). */
-  text: string;
-  callbackMinutes: number;
-  falseNotFound: boolean;
-  /** A retry produces a fresh parcel to route. */
-  follow?: Lookup;
-};
 
 const statuses = ["Out for delivery, arriving by 4 p.m.", "At the Maplewood depot, loading tomorrow", "Delivered to the front desk at 11:42", "In transit, on the 9 a.m. truck"];
 
 // Concepts unlock across the first three shifts so day one stays simple.
-const unlockOrder: readonly (readonly Concept[])[] = [["found", "empty", "retry", "validation"], ["handoff", "permission"], ["pairing"]];
-
-export function correctRoute(lookup: Lookup): Route {
-  switch (lookup.outcome) {
-    case "found": return "status";
-    case "empty": return "no-match";
-    case "timeout": return lookup.attempt === 0 ? "retry" : "handoff";
-    case "invalid": return "fix-id";
-    case "denied": return "explain-access";
-  }
-}
+const unlockOrder: readonly (readonly Concept[])[] = [["found", "empty", "retry", "validation"], ["handoff", "permission"], ["pairing"], ["person", "ambiguous"]];
 
 /** The parcel label: the structured fields a real MCP tool result would carry. */
 export function parcelFields(lookup: Lookup): readonly (readonly [field: string, value: string])[] {
@@ -138,42 +125,8 @@ export function parcelFields(lookup: Lookup): readonly (readonly [field: string,
     case "timeout": return [["isError", "true"], ["errorCategory", "\"transient\""], ["isRetryable", "true"], ["attempt", lookup.attempt === 0 ? "1 of 2" : "2 of 2 · budget spent"]];
     case "invalid": return [["isError", "true"], ["errorCategory", "\"validation\""], ["isRetryable", "false"], ["message", "\"order IDs end in digits\""]];
     case "denied": return [["isError", "true"], ["errorCategory", "\"permission\""], ["isRetryable", "false"], ["message", "\"caller is not the account holder\""]];
+    case "ambiguous": return [["isError", "false"], ["orders", `${(lookup.matches ?? []).join(" · ")}  (search completed, ${lookup.matches?.length ?? 2} close matches)`]];
   }
-}
-
-export function consequence(lookup: Lookup, route: Route): Consequence {
-  const right = correctRoute(lookup);
-  if (route === right) {
-    if (route === "retry") return { correct: true, text: "Second lookup sent while there was still time.", callbackMinutes: 0, falseNotFound: false, follow: { ...lookup, attempt: 1, outcome: lookup.next ?? "found", next: undefined, status: lookup.status } };
-    const text: Record<Route, string> = {
-      status: "Customer got their status.",
-      "no-match": "Customer heard there's no such order and is checking their receipt.",
-      retry: "",
-      handoff: "Customer was told the status is unavailable, and support has the case with both attempts.",
-      "fix-id": "Customer re-read their receipt and is sending the right number.",
-      "explain-access": "Caller knows who can see this order and how to get access.",
-    };
-    return { correct: true, text: text[route], callbackMinutes: 0, falseNotFound: false };
-  }
-  // Wrong routes: describe the symptom the city sees, and what it costs.
-  const unknownOutcome = lookup.outcome === "timeout";
-  if (route === "no-match") {
-    return lookup.outcome === "found"
-      ? { correct: false, text: "Customer was told their order doesn't exist. It was on a truck.", callbackMinutes: 6, falseNotFound: true }
-      : { correct: false, text: unknownOutcome ? "Customer was told their order doesn't exist, but the lookup never finished." : "Customer was told “no order found”, but that's not what the lookup said.", callbackMinutes: 6, falseNotFound: unknownOutcome || lookup.outcome === "invalid" || lookup.outcome === "denied" };
-  }
-  if (route === "retry") {
-    if (lookup.outcome === "timeout") return { correct: false, text: "A third attempt ran past the two-second budget. The customer gave up waiting.", callbackMinutes: 6, falseNotFound: false };
-    return { correct: false, text: lookup.outcome === "empty" || lookup.outcome === "found" ? "The same lookup ran again and returned the same thing. The customer waited for nothing." : "The same request failed the same way again.", callbackMinutes: lookup.outcome === "denied" ? 3 : 1, falseNotFound: false };
-  }
-  if (route === "handoff") {
-    return { correct: false, text: lookup.outcome === "timeout" ? "Support got a case that one more try would probably have answered." : "Support spent six minutes on a case the lookup had already answered.", callbackMinutes: 6, falseNotFound: false };
-  }
-  if (route === "status") {
-    return { correct: false, text: lookup.outcome === "denied" ? "Order details went to someone who isn't the account holder." : "Customer got a status message with nothing in it.", callbackMinutes: lookup.outcome === "denied" ? 10 : 6, falseNotFound: false };
-  }
-  if (route === "fix-id") return { correct: false, text: "Customer re-checked a correct order number and got annoyed.", callbackMinutes: 3, falseNotFound: false };
-  return { correct: false, text: "Customer was told about access rules that had nothing to do with their order.", callbackMinutes: 3, falseNotFound: false };
 }
 
 
@@ -201,12 +154,15 @@ function lookupFor(concept: Concept, random: () => number): Lookup[] {
     case "validation": { const lookup = { ...base(), outcome: "invalid" as const }; return [{ ...lookup, orderId: lookup.orderId + "O" }]; }
     case "permission": return [{ ...base(), outcome: "denied" }];
     case "pairing": return [{ ...base(), outcome: "found" }, { ...base(), outcome: "found", status: statuses[(statuses.indexOf(status) + 1) % statuses.length] }];
+    case "person": return [{ ...base(), outcome: "timeout", next: "timeout", asksForPerson: true }];
+    // Dev's email shows only "K-4", which matches two orders.
+    case "ambiguous": return [{ ...base(), orderId: "K-4", outcome: "ambiguous", matches: ["K-40", "K-41"] }];
   }
 }
 
 
 // Marcus, Omar and Grace were written for permission, pairing and validation tickets; keep them there.
-const reserved: Partial<Record<Concept, string>> = { permission: "Marcus Webb", pairing: "Omar Haddad", validation: "Grace Kim" };
+const reserved: Partial<Record<Concept, string>> = { permission: "Marcus Webb", pairing: "Omar Haddad", validation: "Grace Kim", person: "Rita Alvarez", ambiguous: "Dev Patel" };
 
 /** Live workload driving the 3D depot's trays and wall queue (4 hours per visible tray). */
 export function depotWorkload(ticketsLeft: number, callbacks: number) {
@@ -313,14 +269,43 @@ export const proofQuestions: readonly ProofQuestion[] = [
   },
 ];
 
+// The two skills the old peak-shift desk taught that the counter adds: honoring a request for a person, and asking a
+// clarifying question when a search finds look-alike orders (CCAR-F 5.2).
+const escalationQuestions: readonly ProofQuestion[] = [
+  {
+    id: "shift-q-person", concept: "person", objective: "5.2",
+    prompt: "A customer writes “I've asked twice already, can I talk to a person?”. The order lookup for their order is still running and has timed out once with `errorCategory: \"transient\"` and `isRetryable: true`. Support has staff on shift. What should the agent do?",
+    options: [
+      ["a", "Retry the lookup first, because the error is retryable and a status might make the person unnecessary.", "The customer asked for a person; continuing automated work instead of honoring the request ignores the escalation trigger."],
+      ["b", "Hand the conversation to support with the request, the order ID, both lookup attempts and their errors.", "An explicit request for a human is an escalation trigger, and the summary means the person doesn't have to ask everything again."],
+      ["c", "Transfer to support immediately with no notes, since the person can read the chat history if they need it.", "Escalation without a handoff summary makes the person start over; agents and humans don't share context by default."],
+      ["d", "Explain that the assistant can resolve most order questions and keep trying to find the status in chat.", "Keeping the customer with the bot after they asked for someone overrides their stated preference."],
+    ],
+    correct: "b",
+    explanation: "An explicit request for a person is honored, not argued with. Escalate with a structured handoff summary: what was asked, what was tried and what came back, so the human can continue rather than restart.",
+  },
+  {
+    id: "shift-q-ambiguous", concept: "ambiguous", objective: "5.2",
+    prompt: "A customer asks about “order K-4”. The search completes and returns two orders, K-40 and K-41, both placed this week to different addresses. What should the agent reply?",
+    options: [
+      ["a", "Report the status of K-40, the closest match to what the customer typed, and offer to check others if it's wrong.", "Picking the likeliest match can disclose another customer's delivery details and answers a question nobody asked."],
+      ["b", "Report both statuses so the customer can see which one is theirs.", "Showing both reveals another customer's order details."],
+      ["c", "Ask the customer for the full order number from their confirmation, since two orders match.", "The ambiguity can be settled by one specific identifier, so a clarifying question is the right step."],
+      ["d", "Escalate to support, because the agent can't be sure which order the customer means.", "Staff time is for cases the agent can't progress; one question would settle this one."],
+    ],
+    correct: "c",
+    explanation: "When more information from the user can resolve ambiguity, ask for the specific identifier that separates the candidates. Don't guess, don't disclose both, and escalate only when the user asks or the agent can't make progress.",
+  },
+];
+
 export const dispatchContent: ShiftContent<Concept, Lookup> = {
-  concepts: ["found", "empty", "retry", "validation", "handoff", "permission", "pairing"],
+  concepts: ["found", "empty", "retry", "validation", "handoff", "permission", "pairing", "person", "ambiguous"],
   unlockOrder,
   easy: "found",
   size: (number) => number === 1 ? 5 : 6,
   maxPerShift: { pairing: 1 },
   conceptNotes,
-  proofQuestions,
+  proofQuestions: [...proofQuestions, ...escalationQuestions],
   tickets(picks, number, random) {
     const names = new Set(Object.values(reserved));
     const people = shuffle(customers.filter(({ name }) => !names.has(name)), random);

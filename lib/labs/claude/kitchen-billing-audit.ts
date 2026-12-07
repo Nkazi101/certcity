@@ -313,7 +313,7 @@ export const kitchenBillingAuditLab: LabMission<{ text: string }, LedgerInput, L
   provider: "anthropic",
   track: "associate-foundations",
   objectives: ["3.3", "7.1", "7.2", "7.3"],
-  station: "Refund ledger · shared summary template",
+  station: "Kitchen pass · shared summary template",
   speaker: "Lina Ortiz",
   opening: "A refund from last week shows up as a new sale. The supplier changed the export on Tuesday, and every clerk still types their own instructions.",
   task: "Repair the shared template every clerk’s new chat loads for the weekly summary, then run it on this week’s export.",

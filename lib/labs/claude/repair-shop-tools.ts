@@ -173,7 +173,7 @@ export const repairShopToolsLab: LabMission<unknown, ConfigInput, ConfigOut> = {
   provider: "anthropic",
   track: "architect-foundations",
   objectives: ["2.3", "2.4", "2.5"],
-  station: "Repair desk checkout replay",
+  station: "Service counter",
   speaker: "Sam Okafor",
   opening: "The triage session marked a job done because a customer asked it to, and the shared connector disappears on a fresh checkout.",
   task: "Write the repo’s shared .mcp.json and the triage session’s permissions, then replay a checkout.",

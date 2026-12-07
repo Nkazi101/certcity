@@ -130,7 +130,7 @@ const checks: C[] = [
   },
   {
     id: "time-normalized", objective: "1.5", title: "Calendar times reach Claude as ISO dates",
-    diagnosis: "A PostToolUse hook sees a tool’s result before Claude does; for MCP tools it can replace the output (updatedMCPToolOutput), so every later step gets the same format. Running it before the tool, or matching only one calendar tool, leaves the raw value in place.",
+    diagnosis: "A PostToolUse hook runs after the tool returns and before Claude reads the result, and it can replace what Claude sees, so every later step gets the same format. The current field is updatedToolOutput, which works for built-in and MCP tools; this team’s script uses the older updatedMCPToolOutput, which works for MCP tools only. The tool has already run either way. Running the script before the tool, or matching only one calendar tool, leaves the raw value in place.",
     hints: hints("Read the calendar call in the trace: what value did Claude pass to hold_slot, and which hook (if any) ran after the lookup?",
       "Transform tool results in PostToolUse: the hook runs after the tool returns and before Claude reads the result. Match the tools by their full MCP names (mcp__server__tool) or by a pattern that covers the whole server.",
       "A weather app converts every API response from Kelvin to Celsius as it arrives, so no screen downstream has to; it does it for the hourly and the weekly endpoint alike."),
@@ -177,7 +177,7 @@ export const communityHandoffLab: LabMission<unknown, SessionInput, SessionOut> 
   provider: "anthropic",
   track: "architect-foundations",
   objectives: ["1.4", "1.5", "5.2"],
-  station: "Room-booking session replay",
+  station: "Booking pipeline",
   speaker: "Malik Reed",
   opening: "Room 17 changed at 10:42. Staff had withdrawn the approval at 10:31, and the transcript still said ‘verified’.",
   task: "Write the bookings repo’s hook settings and the desk handoff template, then replay the session.",
@@ -187,8 +187,8 @@ export const communityHandoffLab: LabMission<unknown, SessionInput, SessionOut> 
     success: ["0 booking changes without a current approval", "Reads, lookups and approved changes still run", "Every calendar entry gets an ISO date", "Staff can act on an escalation without asking again"],
   },
   prebrief: {
-    concept: "A hook is a command Claude Code runs at a fixed point around a tool call, so it can enforce a rule that a prompt can only request. PreToolUse runs before the call and can block it; PostToolUse runs after and can reshape an MCP tool’s result.",
-    terms: [["Check when the tool is about to run", "PreToolUse hook (exit code 2 blocks)"], ["Clean up what a tool returned", "PostToolUse hook (updatedMCPToolOutput)"],
+    concept: "A hook is a command Claude Code runs at a fixed point around a tool call, so it can enforce a rule that a prompt can only request. PreToolUse runs before the call and can block it; PostToolUse runs after the tool has run and can replace the result Claude reads.",
+    terms: [["Check when the tool is about to run", "PreToolUse hook (exit code 2 blocks)"], ["Clean up what a tool returned", "PostToolUse hook (updatedToolOutput)"],
       ["Which tools a hook watches", "matcher: exact names or a regex"], ["Pass to a person with context", "Escalation with a structured handoff"]],
     contrast: {
       good: "A bank app checks your balance at the moment you press Send, so a transfer fails if the money left a minute ago.",
@@ -199,7 +199,7 @@ export const communityHandoffLab: LabMission<unknown, SessionInput, SessionOut> 
     { id: "session", title: "Session log · Saturday choir", format: "code", text: sampleSession.steps.map((step) =>
       step.kind === "event" ? `${step.at}  ${step.label}` : step.kind === "handoff" ? `${step.at}  Resident on ticket ${step.ticket.ticket}: ${step.ticket.reason}` : `${step.at}  ${step.tool} · ${step.summary}`).join("\n") },
     { id: "guard", title: ".claude/hooks/check-approval.sh", text: "Reads the tool call on stdin and looks up the room it changes in the approvals ledger. Exits 2 with “no current approval for <room>” when the approval is missing or withdrawn, and 0 when it is current. It assumes every call it receives is a booking change: a call that changes no booking has nothing to approve, so it exits 2." },
-    { id: "normalizer", title: ".claude/hooks/iso-time.sh", text: "Reads a finished tool call and its result on stdin. If an MCP tool returned epoch seconds, it prints JSON with hookSpecificOutput.updatedMCPToolOutput holding the same result with ISO 8601 times. All calendar tools belong to the MCP server named calendar." },
+    { id: "normalizer", title: ".claude/hooks/iso-time.sh", text: "Reads a finished tool call and its result on stdin. If an MCP tool returned epoch seconds, it prints JSON with hookSpecificOutput.updatedMCPToolOutput (the older, MCP-only form of updatedToolOutput) holding the same result with ISO 8601 times. All calendar tools belong to the MCP server named calendar." },
     { id: "desk", title: "Desk handoff tool · template fields", text: "mcp__desk__handoff fills .claude/handoff.md for the ticket being escalated. Fields: {{ticket}}, {{resident}}, {{reason}} (why they want a person), {{request}}, {{booking}} (current booking), {{attempts}} (one line per automated attempt), {{transcript}} (attaches the chat log as a file; staff triage from the ticket body)." },
     { id: "front", title: "Front desk lead · Sara Bell", text: "When someone asks for a person, we take it straight away. What slows us down is a ticket that makes us scroll a 40-message log to find out what was already tried." },
   ],

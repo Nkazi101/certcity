@@ -33,10 +33,16 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
   "agents-folder": {
     "developer-foundations": "3.2"
   },
+  "ai-executed": {
+    "associate-foundations": "4.2"
+  },
   "allowed-tools": {
     "developer-foundations": "1.1",
     "architect-foundations": "1.3",
     "architect-professional": "3.1"
+  },
+  "amazon-bedrock": {
+    "architect-professional": "1.6"
   },
   "arguments": {
     "architect-foundations": "3.2"
@@ -53,6 +59,12 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
     "architect-foundations": "4.5",
     "architect-professional": "1.5",
     "developer-professional": "2.2"
+  },
+  "bm25": {
+    "developer-professional": "2.4"
+  },
+  "burn-rate": {
+    "developer-professional": "3.2"
   },
   "cache-control": {
     "developer-foundations": "2.1",
@@ -80,6 +92,9 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
     "developer-foundations": "7.2",
     "architect-professional": "1.1",
     "developer-professional": "1.1"
+  },
+  "chance-agreement": {
+    "developer-professional": "5.2"
   },
   "citations": {
     "developer-foundations": "2.2",
@@ -112,6 +127,9 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
     "developer-foundations": "5.1",
     "architect-foundations": "5.1"
   },
+  "contextual-retrieval": {
+    "architect-professional": "3.3"
+  },
   "custom-id": {
     "developer-foundations": "2.1",
     "architect-foundations": "4.5",
@@ -124,6 +142,13 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
   },
   "delegation": {
     "associate-foundations": "1.2"
+  },
+  "denied-mcp-servers": {
+    "architect-professional": "5.3",
+    "developer-professional": "8.4"
+  },
+  "deny-rule": {
+    "architect-professional": "5.1"
   },
   "description-4d": {
     "associate-foundations": "1.1"
@@ -166,11 +191,18 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
     "developer-foundations": "1.2",
     "architect-foundations": "1.5"
   },
+  "explore-subagent": {
+    "architect-foundations": "3.4"
+  },
   "false-positive": {
     "architect-foundations": "4.1"
   },
   "few-shot": {
     "architect-professional": "2.3"
+  },
+  "fixed-snapshot": {
+    "developer-foundations": "5.2",
+    "developer-professional": "1.2"
   },
   "fluency": {
     "associate-foundations": "1.1"
@@ -180,14 +212,23 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
     "developer-foundations": "4.2",
     "architect-professional": "4.5"
   },
+  "head-sampling": {
+    "developer-professional": "3.3"
+  },
   "hitl": {
     "associate-foundations": "2.3"
   },
   "hook": {
     "developer-foundations": "3.1"
   },
+  "hook-on-failure": {
+    "developer-foundations": "1.2"
+  },
   "hub-and-spoke": {
     "architect-foundations": "1.2"
+  },
+  "hybrid-search": {
+    "developer-professional": "2.4"
   },
   "idempotency": {
     "architect-professional": "3.8",
@@ -216,6 +257,10 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
     "developer-foundations": "2.1",
     "architect-foundations": "4.3"
   },
+  "judge-drift": {
+    "architect-professional": "4.3",
+    "developer-professional": "5.2"
+  },
   "least-privilege": {
     "developer-foundations": "7.1",
     "developer-professional": "7.3"
@@ -236,6 +281,11 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
   "matcher": {
     "developer-foundations": "1.2",
     "architect-foundations": "1.4"
+  },
+  "max-retries": {
+    "developer-foundations": "2.4",
+    "architect-professional": "3.8",
+    "developer-professional": "2.1"
   },
   "max-tokens": {
     "developer-foundations": "1.3",
@@ -278,6 +328,10 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
     "developer-foundations": "8.2",
     "architect-foundations": "1.4"
   },
+  "memory-command": {
+    "developer-foundations": "3.1",
+    "architect-foundations": "3.1"
+  },
   "messages-api": {
     "developer-foundations": "2.1"
   },
@@ -295,6 +349,9 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
     "developer-foundations": "2.3",
     "architect-foundations": "3.6",
     "architect-professional": "7.2"
+  },
+  "over-delegation": {
+    "associate-foundations": "4.2"
   },
   "overloaded": {
     "developer-foundations": "2.4",
@@ -343,6 +400,9 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
   "project-knowledge": {
     "associate-foundations": "3.3"
   },
+  "project-memory": {
+    "associate-foundations": "3.3"
+  },
   "projects": {
     "associate-foundations": "1.2"
   },
@@ -362,6 +422,9 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
   },
   "provenance": {
     "architect-foundations": "5.6"
+  },
+  "ramp-limit": {
+    "developer-professional": "2.2"
   },
   "rate-limit": {
     "developer-foundations": "2.4",
@@ -427,6 +490,9 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
   "sla": {
     "architect-professional": "6.1"
   },
+  "slo": {
+    "developer-professional": "3.2"
+  },
   "stdio": {
     "developer-foundations": "8.2",
     "architect-professional": "3.6"
@@ -458,6 +524,9 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
   },
   "system-prompt": {
     "architect-professional": "2.2"
+  },
+  "tail-sampling": {
+    "developer-professional": "3.3"
   },
   "temperature": {
     "developer-foundations": "4.2"
@@ -491,6 +560,9 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
     "developer-foundations": "1.2",
     "architect-foundations": "1.1"
   },
+  "tools-flag": {
+    "architect-foundations": "2.5"
+  },
   "tools-list": {
     "developer-foundations": "8.2"
   },
@@ -510,9 +582,16 @@ export const termLessons: Record<string, Partial<Record<TrackId, string>>> = {
   "validation-checkpoint": {
     "associate-foundations": "1.2"
   },
+  "x-should-retry": {
+    "developer-professional": "2.1"
+  },
   "xml-tags": {
     "associate-foundations": "1.1",
     "developer-foundations": "6.2"
+  },
+  "zdr": {
+    "developer-foundations": "5.2",
+    "architect-professional": "1.6"
   }
 };
 
@@ -709,11 +788,11 @@ export const lessonPreviews: Record<TrackId, Record<string, readonly [title: str
     ],
     "1.2": [
       "Coordinate specialist agents through a hub",
-      "Put one coordinator at the center: it decomposes the request, picks only the subagents the query needs, gives each a distinct slice of scope, and loops synthesis back to targeted re-delegation until coverage criteria are met. Subagents never talk to each other directly."
+      "Put one coordinator at the center: it decomposes the request, picks only the subagents the query needs, gives each a distinct slice of scope, and loops synthesis back to targeted re-delegation until coverage criteria are met. Keep subagents from talking to each other directly: they can, but routing through the hub keeps logging, errors and context in one place."
     ],
     "1.3": [
       "Spawn subagents with explicit, structured context",
-      "A subagent knows only its own definition and the prompt string you hand it, so pass complete prior findings in structured form, emit parallel spawns in one response, and describe goals and quality bars rather than step-by-step procedures."
+      "A named subagent knows only its own definition, the project's CLAUDE.md and the prompt string you hand it (only a fork inherits the conversation), so pass complete prior findings in structured form, emit parallel spawns in one response, and describe goals and quality bars rather than step-by-step procedures."
     ],
     "1.4": [
       "Enforce prerequisites in code, hand off with structure",
@@ -741,7 +820,7 @@ export const lessonPreviews: Record<TrackId, Record<string, readonly [title: str
     ],
     "2.3": [
       "Scope tools per agent and steer with tool_choice",
-      "Give each agent only the handful of tools its role needs, add narrow cross-role tools for frequent needs, and use `tool_choice` to require a tool call (\"any\") or a specific first tool (`{\"type\": \"tool\", \"name\": ...}`)."
+      "Give each agent only the handful of tools its role needs, add narrow cross-role tools for frequent needs, and use `tool_choice` to require a tool call (\"any\") or a specific first tool on models that accept forcing. Opus 5.5 and Sonnet 5.5 return a 400 for forced choices, so use \"auto\" with strict tools there."
     ],
     "2.4": [
       "Configure MCP servers at the right scope",
@@ -785,7 +864,7 @@ export const lessonPreviews: Record<TrackId, Record<string, readonly [title: str
     ],
     "4.3": [
       "Guarantee structure with tool use and JSON schemas",
-      "Define an extraction tool whose `input_schema` is your output schema, force it with `tool_choice` (\"any\" or a named tool), and read the `tool_use` input. Use nullable fields for data that may be missing and enum values plus 'other' and detail fields for open categories. Validate meaning separately."
+      "Define an extraction tool whose `input_schema` is your output schema, force it with `tool_choice` (\"any\" or a named tool) where the model accepts forcing (otherwise use \"auto\" with strict tools or structured outputs), and read the `tool_use` input. Use nullable fields for data that may be missing and enum values plus 'other' and detail fields for open categories. Validate meaning separately."
     ],
     "4.4": [
       "Validate extractions and retry with specific errors",

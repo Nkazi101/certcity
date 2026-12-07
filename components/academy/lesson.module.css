@@ -5,12 +5,12 @@
 .takeaway { display: grid; gap: 4px; margin: 0 0 22px; padding: 14px 16px; border-radius: 12px; background: #eef4ea; border: 1px solid #cfdfc6; }
 .takeaway strong { font-size: var(--fs-2); font-weight: var(--fw-strong); color: #3d6b47; }
 
-.inlineCode, .terms code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .88em; padding: 1px 5px; border-radius: 5px; background: #f1ede4; border: 1px solid #e3dccd; overflow-wrap: anywhere; }
+.inlineCode, .terms code { font-family: var(--mono); font-size: .88em; padding: 1px 5px; border-radius: 5px; background: #f1ede4; border: 1px solid #e3dccd; overflow-wrap: anywhere; }
 
 .code { margin: 6px 0 18px; border-radius: 12px; overflow: hidden; border: 1px solid #2c3a31; background: #1d2621; }
 .code figcaption { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; font-size: 13px; color: #d7e4d6; background: #26322b; }
-.code figcaption small { font-family: "IBM Plex Mono", ui-monospace, monospace; opacity: .7; }
-.code pre { margin: 0; padding: 14px 14px 16px; overflow-x: auto; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13.5px; line-height: 1.55; color: #eef3ea; }
+.code figcaption small { font-family: var(--mono); opacity: .7; }
+.code pre { margin: 0; padding: 14px 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; color: #eef3ea; }
 .code pre:focus-visible { outline: 2px solid #9fd3a8; outline-offset: -2px; }
 
 .list { margin: 0 0 16px; padding-inline-start: 22px; }
@@ -45,7 +45,7 @@
 .lessonList a { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 10px; text-decoration: none; color: inherit; }
 .lessonList a:hover, .lessonList a:focus-visible { background: #f3efe5; }
 .lessonList small { color: #6b6458; white-space: nowrap; }
-.code-id, .lessonCode { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; color: #6b6458; }
+.code-id, .lessonCode { font-family: var(--mono); font-size: 13px; color: #6b6458; }
 .studied { color: #2f6b3b; font-weight: 600; }
 
 .lessonNav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line, #e2dccf); }

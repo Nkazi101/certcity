@@ -1,0 +1,44 @@
+/* The guide card is the same light card on every desk, whatever the desk's own theme, so "what do I do here" always
+   looks the same and is found in the same place: top of the work. Tokens: research/design-direction.md. */
+.card {
+  /* Folded, it's a compact bar pinned at the top of the panel's scroll; with its steps open it sits in the flow, so it
+     never covers the work you're reading. */
+  position: sticky; top: 0; z-index: 3;
+  display: grid; gap: var(--sp-2); margin: 0 0 var(--sp-1); padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md); background: var(--stone-1); color: var(--stone-12); border: 1px solid var(--stone-5);
+  font-family: var(--sans);
+  /* Pinned, it masks the strip above it so nothing scrolls into view behind its top edge. */
+  box-shadow: 0 calc(-1 * var(--sp-3)) 0 var(--stone-2);
+}
+.card[data-open] { position: static; }
+.goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); align-items: start; }
+.goal > svg { display: none; }
+.goal p { margin: 0; max-width: 60ch; font-size: var(--fs-2); line-height: 1.5; }
+.goal strong { display: block; margin-bottom: 2px; font-size: var(--fs-1); font-weight: var(--fw-strong); color: var(--green-11); }
+.replay {
+  display: inline-flex; gap: 6px; align-items: center; min-height: 36px; padding: 0 var(--sp-3);
+  border: 1px solid var(--stone-7); border-radius: var(--r-sm); background: var(--stone-1); color: var(--stone-12);
+  font: inherit; font-size: var(--fs-1); font-weight: var(--fw-strong); cursor: pointer; white-space: nowrap;
+  transition: background var(--dur-1) var(--ease-standard);
+}
+.replay:hover { background: var(--stone-3); }
+.replay:focus-visible, .toggle:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+.toggle {
+  justify-self: start; min-height: 28px; padding: 0; border: 0; background: none; color: var(--green-11); font: inherit; font-size: var(--fs-1);
+  font-weight: var(--fw-strong); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.steps { margin: 0; padding-left: var(--sp-5); display: grid; gap: var(--sp-2); max-width: 60ch; font-size: var(--fs-2); line-height: 1.5; color: var(--stone-12); }
+.steps li::marker { color: var(--stone-11); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
+.beats { display: flex; gap: 6px; margin: var(--sp-3) 0 0; }
+.beats span { width: 20px; height: 4px; border-radius: 2px; background: var(--stone-5); transition: background var(--dur-2) var(--ease-standard); }
+.beats span[data-on] { background: var(--green-9); }
+@media (max-width: 700px) {
+  .steps { max-height: 28vh; overflow: auto; }
+}
+/* Right above a set of choices: what to decide about the thing in front of you. */
+.prompt {
+  display: flex; gap: var(--sp-2); align-items: flex-start; margin: var(--sp-1) 0 var(--sp-2); padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-sm); background: var(--stone-1); color: var(--stone-12);
+  font-family: var(--sans); font-size: var(--fs-3); font-weight: var(--fw-strong); line-height: 1.4;
+}
+.prompt > svg { flex: none; margin-top: 3px; color: var(--green-9); }

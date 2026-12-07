@@ -1,14 +1,16 @@
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { ArrowRight, MessageCircle, X } from "lucide-react";
-import { CharacterPortrait } from "./character-portrait";
+import { IllustratedPortrait } from "./illustrated-portrait";
 
-export function ConversationFrame({ dialog, title, name, role, portrait, step, onClose, children, moduleProgress, variant = "conversation", room }: {
+export function ConversationFrame({ dialog, title, name, role, portrait, speaking, step, onClose, children, moduleProgress, variant = "conversation", room }: {
   dialog: RefObject<HTMLDialogElement | null>;
   title: string;
   name: string;
   role: string;
   portrait?: string;
+  /** The line the speaker is saying now; the portrait talks for a moment each time it changes. */
+  speaking?: string;
   step?: string | number;
   onClose: () => void;
   children: ReactNode;
@@ -44,8 +46,7 @@ export function ConversationFrame({ dialog, title, name, role, portrait, step, o
           onClick={() => dialog.current?.close()}><X size={19} aria-hidden="true" /></button>
       </header>
       {variant === "conversation" && <div className="conversation-character">
-        {portrait ? <CharacterPortrait className="conversation-portrait" id={portrait} /> :
-          <div className="conversation-symbol" aria-hidden="true"><MessageCircle size={26} /></div>}
+        <IllustratedPortrait key={name} className="conversation-portrait" id={portrait} name={name} speaking={speaking} />
       </div>}
       <section className={`conversation-card ${variant === "workbench" ? "conversation-card--workbench" : ""}`} aria-label={variant === "workbench" ? `${title} work area` : `Conversation with ${name}`}>
         {variant === "conversation" && <header className="conversation-speaker"><strong>{name}</strong><span>{role}</span></header>}

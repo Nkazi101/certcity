@@ -1,0 +1,179 @@
+/* Busch Stadium's breaker panel: an industrial electrical panel docked on the left so the control room stays in view
+   (lib/scene/breakers-room.ts). Grey enamel, yellow-and-black hazard edging, amber indicator lamps and stamped metal
+   plates, the same as the panel in the room. */
+.desk {
+  --b-bg: #4a5357; --b-bg-2: #3b4347; --b-deep: #2c3336; --b-ink: #f4f1e8; --b-muted: #c6ccce; --b-line: #2a3033;
+  --b-hazard: #f2c230; --b-hazard-ink: #1d1d1b; --b-amber: #ffb020; --b-ok: #3fae6a; --b-bad: #d8402b;
+  --b-plate: #cfd4d6; --b-plate-ink: #1d1d1b; --b-plate-edge: #7b8488; --b-paper: #f3efe4; --b-paper-ink: #24221d;
+  position: absolute; z-index: 6; top: 76px; left: 16px; bottom: 16px; width: min(520px, max(440px, 38vw), calc(100vw - 32px));
+  display: flex; flex-direction: column; border: 1px solid #15191b; border-radius: var(--r-lg);
+  background: var(--b-bg); background-image: linear-gradient(180deg, #ffffff0a, transparent 40%); color: var(--b-ink);
+  box-shadow: 0 20px 50px #0008, inset 0 0 0 3px #5b6569; overflow: hidden; font-size: 14px;
+}
+.head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px 14px; position: relative;
+  background: var(--b-bg-2); border-bottom: 1px solid var(--b-line);
+}
+.head::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
+  background: repeating-linear-gradient(135deg, var(--b-hazard) 0 10px, var(--b-hazard-ink) 10px 20px);
+}
+.title { min-width: 0; flex: 1; }
+.title p { margin: 0; font-size: 12px; color: var(--b-muted); letter-spacing: .04em; text-transform: uppercase; }
+.title h2 { margin: 1px 0 0; font-size: 19px; letter-spacing: -.01em; }
+.title h2:focus { outline: none; }
+.tabs { order: 3; display: flex; gap: 4px; width: 100%; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 4px 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--b-ink); font: inherit; font-size: 13px; font-weight: var(--fw-strong); cursor: pointer; text-align: left; white-space: nowrap; }
+.tabs button small { display: block; font-size: 11px; font-weight: 400; color: var(--b-muted); }
+.tabs button[aria-current="step"] { border-color: var(--b-hazard); background: var(--b-deep); }
+.tabs button:disabled { cursor: default; color: var(--b-muted); }
+.tabNumber { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--b-line); font-size: 11px; }
+.tabs button[aria-current="step"] .tabNumber { background: var(--b-amber); color: var(--b-hazard-ink); box-shadow: 0 0 8px var(--b-amber); }
+.iconButton { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 6px; background: transparent; color: var(--b-ink); cursor: pointer; }
+.iconButton:hover { background: var(--b-line); }
+.desk button:focus-visible, .desk summary:focus-visible { outline: 2px solid var(--b-hazard); outline-offset: 2px; }
+
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; display: grid; align-content: start; gap: 12px; }
+.side { display: grid; gap: 12px; align-content: start; }
+.muted { margin: 0; color: var(--b-muted); font-size: 13px; line-height: 1.45; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.speaker { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: start; }
+.speaker p { margin: 0; line-height: 1.45; }
+.speaker small { color: var(--b-muted); }
+.portrait { width: 52px; height: 60px; border-radius: 6px; object-fit: cover; background: var(--b-line); }
+.actions { display: grid; gap: 8px; }
+.actions :global(.button) { justify-content: center; min-height: 44px; }
+.actions :global(.button-text), .body > :global(.button-text) { color: var(--b-ink); }
+.desk:not([data-dock="talk"]) :global(.button-primary) { background: var(--b-hazard); border-color: #b88d12; color: var(--b-hazard-ink); font-weight: 700; }
+.desk:not([data-dock="talk"]) :global(.button-primary:hover) { background: #ffd65a; }
+.desk:not([data-dock="talk"]) :global(.button-primary:disabled) { background: #8d8a7c; border-color: #8d8a7c; color: #2b2b2b; }
+.desk:not([data-dock="talk"]) :global(.button-outline) { color: var(--b-ink); border-color: var(--b-line); }
+/* The progress card keeps the app's own colours on the enamel panel. */
+.desk :global(.module-progress-card) { color: #1d2520; }
+
+/* A stamped metal label. */
+.stamp {
+  display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 3px 9px; border: 1px solid var(--b-plate-edge); border-radius: 3px;
+  background: var(--b-plate); color: var(--b-plate-ink); font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  text-shadow: 0 1px 0 #ffffffa0; box-shadow: inset 0 -1px 0 #0003;
+}
+.lamp { width: 11px; height: 11px; border-radius: 50%; background: var(--b-amber); box-shadow: 0 0 0 2px #2f3538, 0 0 10px var(--b-amber); animation: glow 1.2s ease-in-out infinite; }
+
+/* Stage 1: the day's questions, the ticket, the lit circuit and its switches. */
+.rail { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.rail li { padding: 3px 8px; border-radius: 3px; background: var(--b-deep); color: var(--b-muted); font: 700 12px var(--mono); }
+.rail li[data-state="now"] { background: var(--b-amber); color: var(--b-hazard-ink); }
+.rail li[data-state="ok"] { background: #24432f; color: #9fe3b8; }
+.rail li[data-state="bad"] { background: #4a231d; color: #ffb3a3; }
+.ticket { display: grid; gap: 7px; padding: 12px; border-radius: 4px; background: var(--b-paper); color: var(--b-paper-ink); box-shadow: 0 2px 0 #0004; border-top: 6px solid #2f3538; }
+.ticketHead { display: flex; justify-content: space-between; gap: 8px; margin: 0; font: 700 12px var(--mono); color: #5d584d; text-transform: uppercase; letter-spacing: .05em; }
+.quote { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.facts { display: grid; gap: 3px; margin: 0; font-size: 13px; }
+.facts div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; }
+.facts dt { color: #6b6457; }
+.facts dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12.5px; }
+.papers { font-size: 12.5px; line-height: 1.45; color: #4e493f; }
+.papers summary { cursor: pointer; font-weight: 700; }
+.papers p { margin: 6px 0 0; }
+.circuitBox { display: grid; gap: 8px; padding: 10px; border-radius: 4px; background: var(--b-deep); border: 1px solid #1c2124; box-shadow: inset 0 0 0 4px #ffffff08; }
+.switches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.switch {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 52px; padding: 7px 9px;
+  border: 1px solid var(--b-plate-edge); border-radius: 4px; background: var(--b-plate); color: var(--b-plate-ink); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: inset 0 -2px 0 #0002;
+}
+.switch strong { display: block; font-size: 12.5px; line-height: 1.25; }
+.switch small { display: block; font-size: 11.5px; line-height: 1.3; color: #4d5559; }
+.switch:hover { border-color: var(--b-hazard-ink); background: #e4e7e8; }
+.switch:hover .toggle::after { top: 3px; background: var(--b-amber); }
+.toggle { position: relative; width: 14px; height: 30px; border-radius: 7px; background: #23292c; box-shadow: inset 0 1px 2px #000a; }
+.toggle::after { content: ""; position: absolute; left: 2px; top: 16px; width: 10px; height: 11px; border-radius: 3px; background: #9aa3a6; transition: top .15s; }
+
+.outcome { display: flex; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 4px; background: #24432f; border: 1px solid var(--b-ok); line-height: 1.45; animation: drop .3s ease-out; }
+.outcome[data-correct="false"] { background: #4a231d; border-color: var(--b-bad); }
+.outcome svg { flex: none; margin-top: 3px; }
+.outcome em { color: var(--b-muted); }
+
+/* The capacity meter: calls per question against the red line ticketing shares. */
+.meter { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 10px; border-radius: 4px; background: var(--b-deep); }
+.meterLabel { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--b-muted); text-transform: uppercase; letter-spacing: .05em; }
+.meterTrack { position: relative; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #2f6b45 0 33%, #8a6a17 33% 50%, #6e2a22 50%); overflow: hidden; }
+.meterFill { position: absolute; inset: 0 auto 0 0; background: #ffffffb0; border-right: 3px solid var(--b-hazard-ink); transition: width .4s; }
+.meterLine { position: absolute; top: -2px; bottom: -2px; width: 3px; background: var(--b-bad); }
+.meter strong { font: 700 17px var(--mono); }
+.meter small { grid-column: 1 / -1; font-size: 11.5px; color: var(--b-muted); }
+.meter[data-over] { box-shadow: inset 0 0 0 2px var(--b-bad); }
+.meter[data-over] strong { color: #ff9b85; }
+
+.summary, .meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.meters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.summary div, .meters div { padding: 8px 10px; border-radius: 4px; background: var(--b-deep); display: flex; flex-direction: column-reverse; }
+.summary dt, .meters dt { font-size: 11.5px; color: var(--b-muted); }
+.summary dd, .meters dd { margin: 0; font-size: 17px; font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
+.meters div[data-bad] { background: #4a231d; }
+.meters div[data-bad] dd { color: #ff9b85; }
+
+/* Stage 2: the panel, a row of switches per circuit. */
+.board { display: grid; gap: 8px; padding: 8px; border-radius: 4px; background: var(--b-deep); border: 3px solid transparent;
+  border-image: repeating-linear-gradient(135deg, var(--b-hazard) 0 8px, var(--b-hazard-ink) 8px 16px) 3; }
+.circuit { display: grid; gap: 6px; margin: 0; padding: 8px; border: 1px solid #1c2124; border-radius: 3px; background: var(--b-bg-2); min-width: 0; }
+.circuit legend { display: grid; gap: 4px; padding: 0; float: left; width: 100%; }
+.circuit legend small { display: block; font-size: 11.5px; color: var(--b-muted); line-height: 1.35; }
+.circuit[data-budget] { background: #3f3a2c; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { min-height: 34px; padding: 4px 9px; border: 1px solid var(--b-plate-edge); border-radius: 3px; background: #6b7478; color: var(--b-ink); font: inherit; font-size: 12px; cursor: pointer; }
+.chip:hover { border-color: var(--b-hazard); }
+.chip[aria-pressed="true"] { background: var(--b-amber); border-color: #b88d12; color: var(--b-hazard-ink); font-weight: 700; box-shadow: 0 0 8px #ffb02080; }
+
+/* Days played on the panel. */
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.step { padding: 8px 10px; border-radius: 4px; border: 1px solid #2f5a3f; background: #24432f; font-size: 13px; animation: drop .3s ease-out; }
+.step[data-correct="false"] { border-color: var(--b-bad); background: #4a231d; }
+.step .muted { font-size: 12px; }
+.step p { margin: 2px 0 0; line-height: 1.45; }
+.step details { margin-top: 4px; }
+.step summary { cursor: pointer; font-weight: 700; }
+.stepPlate { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 2px; background: var(--b-plate); color: var(--b-plate-ink); font: 700 10.5px var(--mono); letter-spacing: .06em; }
+
+.note { margin: 0; padding: 8px 10px; border-radius: 4px; background: var(--b-deep); font-size: 13px; line-height: 1.45; }
+.kicker { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--b-muted); }
+.goals { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
+.goals[data-judged] { padding-left: 0; list-style: none; }
+.goals li[data-passed="true"] { color: #9fe3b8; }
+.goals li[data-passed="false"] { color: #ff9b85; }
+.compare { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--b-deep); border-radius: 4px; overflow: hidden; }
+.compare caption { text-align: left; padding: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--b-muted); }
+.compare th, .compare td { padding: 6px 8px; border-bottom: 1px solid var(--b-line); text-align: left; vertical-align: top; }
+.compare thead th { font-size: 12px; color: var(--b-muted); }
+.compare thead th small { display: block; font-weight: 400; font-size: 11px; }
+.compare td { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+@keyframes drop { from { transform: translateY(-6px); opacity: 0; } }
+@keyframes glow { 50% { box-shadow: 0 0 0 2px #2f3538, 0 0 2px var(--b-amber); } }
+
+@media (max-width: 700px) {
+  .desk { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 72vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .switches, .summary { grid-template-columns: minmax(0, 1fr); }
+  .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .outcome, .step { animation: none; }
+  .lamp { animation: none; }
+  .meterFill, .toggle::after { transition: none; }
+}
+
+/* Layout A (data-dock="talk"): the shared conversation box over the room (components/missions/work-layouts.tsx), on the
+   design system's light stone. The enamel theme above is the older panel's (?work=panel). */
+.desk[data-dock="talk"] {
+  border: 1px solid var(--stone-5); border-radius: var(--r-lg); background-color: var(--stone-1); background-image: none;
+  color: var(--stone-12); box-shadow: var(--lift-2); font-size: inherit;
+}
+.desk[data-dock="talk"] :global(.module-progress-card) { color: var(--stone-12); }
+.desk[data-dock="talk"] button:focus-visible, .desk[data-dock="talk"] summary:focus-visible { outline: 3px solid var(--signal-9, currentColor); outline-offset: 2px; }
+/* The exam's name for the move, under a result. */
+.term { margin: 6px 0 0; font-size: var(--fs-1); line-height: 1.45; font-weight: 500; color: var(--stone-8, #5c5f58); }
+/* The old policy's Saturday names six circuits at fault; at the kit's 12 px between them the list scrolled by about
+   30 px at 1440×900. Tighter rows here only (a local workaround, listed under "Shared edits" in the brief). */
+.desk[data-dock="talk"] :global([class*="issues"]) > li { padding-top: 6px; }
+.desk[data-dock="talk"] :global([class*="issues"]) { gap: 8px; }

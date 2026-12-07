@@ -1,0 +1,23 @@
+/* The office's evaluation bench. All three stages sit in the shared conversation box (data-dock="talk",
+   components/missions/work-layouts.tsx), which globals.css places over the room; this module only gives the section its
+   base frame and draws a canary day's readings strip. Every selector is scoped under one of this module's classes. */
+.desk {
+  position: absolute; z-index: 6; top: 76px; left: 16px; bottom: 16px; width: min(560px, max(460px, 40vw), calc(100vw - 32px));
+  display: flex; flex-direction: column; border: 1px solid var(--stone-5); border-radius: var(--r-lg);
+  background: var(--stone-1); color: var(--stone-12); box-shadow: var(--lift-2); overflow: hidden; font-size: 14px;
+}
+.desk :global(.module-progress-card) { color: var(--stone-12); }
+.desk button:focus-visible, .desk label:focus-within { outline: 3px solid var(--signal-9, currentColor); outline-offset: 2px; }
+
+/* A canary day's five readings in the box, each with its bar under it. Nothing is coloured, because reading each one
+   against its bar is the decision; the board in the room lights up after it. The cells stretch to one height and the
+   label takes the slack, so the five values sit on one line however the labels wrap. */
+.strip { display: grid; grid-template-columns: 1.45fr 1fr 1.05fr 1.05fr 1fr; align-items: stretch; gap: var(--sp-1, 4px); margin: var(--sp-1, 4px) 0 0; padding: 0; list-style: none; }
+.strip li { display: grid; grid-template-rows: 1fr auto auto; align-content: stretch; gap: 2px; padding: 5px 6px; border: 1px solid var(--stone-5); border-radius: 6px; background: var(--stone-1); color: var(--stone-12); min-width: 0; }
+.strip small { align-self: start; font-size: 12px; line-height: 1.25; color: var(--stone-11); }
+.strip strong { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.strip span { font-size: 11px; line-height: 1.2; color: var(--stone-11); }
+@media (max-width: 700px) {
+  .desk { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 72vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

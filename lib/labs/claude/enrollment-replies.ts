@@ -150,7 +150,7 @@ export const enrollmentRepliesLab: LabMission<{ text: string }, ClaimInput, Clai
   provider: "anthropic",
   track: "associate-foundations",
   objectives: ["2.3", "2.4"],
-  station: "Family inbox · reply check",
+  station: "Light table · reply check",
   speaker: "Jordan Chen",
   opening: "We sent last year’s deadline to a family. Claude has drafted the next three replies; nothing goes out until it’s checked.",
   task: "Write the check the office applies to Claude’s drafts: every claim, its source, a verdict and the fix.",

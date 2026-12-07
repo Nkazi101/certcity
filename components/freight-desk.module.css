@@ -1,0 +1,12 @@
+/* Jefferson Market Hall's loading dock. Every stage uses the shared conversation box along the bottom (app/globals.css
+   places it and sets its background), so the truck, the returns conveyor and the archive shelves stay in view above it.
+   Only the box's frame is set here, and the one line of its own the dock adds (what's new today). Every selector is
+   scoped to a class of this module. */
+.desk {
+  position: absolute; z-index: 6; display: flex; flex-direction: column; border-radius: var(--r-lg);
+  box-shadow: 0 20px 50px #0000004d; overflow: hidden;
+}
+.desk[data-dock="talk"] { border: 1px solid var(--stone-6); color: var(--stone-12); font-size: var(--fs-2); }
+
+/* The day a kind is new: one plain line under the evidence, gone once the kind has been met. */
+.fresh { margin: 6px 0 0; color: var(--stone-11); font-size: var(--fs-1); line-height: 1.45; }

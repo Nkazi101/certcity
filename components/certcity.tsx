@@ -1,24 +1,28 @@
 "use client";
 
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight,
-  CircleHelp, ClipboardList, GraduationCap, Map, MapPin, MessagesSquare, ScanLine, X, Wrench,
+  ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronRight,
+  CircleHelp, ClipboardList, GraduationCap, Map, MapPin, MessagesSquare, X, Wrench,
 } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { dispatchName, places, stations } from "../lib/world";
 import { defaultDistrict, districts } from "../lib/scene/districts";
 import type { DistrictId } from "../lib/scene/districts";
 import type { MissionRoomReplay } from "../lib/scene/renderer";
 import type { PlaceId, StationId } from "../lib/world";
-import { baselineShift, dispatchProgressKey, initialRoutes, meetsDispatchGoal, readDispatch, runShift, saveDispatch, timeoutsReadAsNoMatch } from "../lib/shift";
-import type { Condition, Contract, DispatchPolicy, Route, Routes, ShiftResult } from "../lib/shift";
+import { baselineShift, dispatchProgressKey, meetsDispatchGoal, readDispatch, runShift } from "../lib/shift";
+import type { DispatchPolicy } from "../lib/shift";
+import { dispatchRulesKey, passedPeak, readRulesState } from "../lib/shifts/dispatch-rules-storage";
+import { rulesComplete } from "../lib/shifts/dispatch-rules";
+import type { DispatchRules } from "../lib/shifts/dispatch-rules";
+import { savePeakRun } from "../lib/supabase/dispatch";
 import { WorldScene } from "./world-scene";
 import { useWorldProgress } from "./use-world-progress";
-import { DispatchBrief, focusTicketRule, ShiftSummary, SystemBoard, SystemControls } from "./system-view";
 import { ExamLens } from "./dialogs";
-import { ModuleProgressButton, useCertificationProgress } from "./certification-progress-hook";
+import { ModuleProgressButton, ModuleProgressCard, useCertificationProgress } from "./certification-progress-hook";
 import { dispatchPreparationSteps, followupAt } from "../lib/certification-progress";
 import type { CertificationPage } from "./certification-dialog";
 import { CityImpact } from "./city-impact";
@@ -27,17 +31,15 @@ import type { Track } from "../lib/claude/blueprints";
 import { assignments as cityCases, isCityAssignment } from "../lib/claude/assignments";
 import type { CityAssignmentId } from "../lib/claude/assignments";
 import { activeAssignmentKey, readActiveAssignment, readCityAssignment, saveActiveAssignment, saveCityAssignment } from "../lib/claude/city-progress";
-import { progressScope, subscribeToProgress } from "../lib/progress-storage";
+import { subscribeToProgress } from "../lib/progress-storage";
 import { recordPracticeMilestone } from "../lib/practice-measurement";
-import { openDispatchAttempt, saveDispatchRun } from "../lib/supabase/dispatch";
-import type { DispatchCommand } from "../lib/supabase/dispatch";
 import { AccountButton, useAccount } from "./account";
-import { DispatchConversation, PlaceConversation } from "./city-visits";
+import { PlaceConversation } from "./city-visits";
 import { CityCertificationDialog, MissionJournal } from "./academy/city-certifications";
 import type { BuildingStation } from "./academy/building-assignment";
 import { lensForMission } from "../lib/claude/assignment-lens";
 import { assignmentOutcome, assignmentStations, hasAssignmentWork } from "../lib/claude/assignment-work";
-import { missingExpertise, missionCompleted, missionPreparationSteps, missionsFor, readPortfolio, recordMissionLens, unmetMissions } from "../lib/claude/pathway";
+import { missingExpertise, missionBriefed, missionCompleted, missionPreparationSteps, missionsFor, readPortfolio, recordMissionLens, unmetMissions } from "../lib/claude/pathway";
 import type { PortfolioRecords } from "../lib/claude/pathway";
 import { replayMission } from "../lib/claude/missions";
 import type { Mission } from "../lib/claude/missions";
@@ -45,13 +47,24 @@ import { missionExperiences } from "../lib/claude/mission-experiences";
 import { citySigns } from "../lib/city-signs";
 import { caseworkFor } from "../lib/claude/cases";
 import { workLayout } from "../lib/claude/cases/layouts";
-import { roomCaseOutcome, roomFirstAction, stationName } from "../lib/claude/cases/presentation";
+import { roomCaseOutcome, roomFirstAction, stationName, stationPlace } from "../lib/claude/cases/presentation";
 import { labFor } from "../lib/labs";
 import { decemberBlueprint, decemberVersion } from "../lib/claude/december-blueprints";
 import { missionGuideCases } from "../lib/claude/curriculum/city-guide";
 import { readReadiness, readinessKey } from "../lib/claude/readiness";
 import { FirstRunSetup, firstRunDone, markFirstRunDone } from "./first-run-setup";
-import { DispatchShift } from "./dispatch-shift";
+import { DispatchDesk } from "./dispatch-desk";
+import { MissionDesk } from "./mission-desk";
+import { NightDesk } from "./night-desk";
+import { CommandMapDesk } from "./command-map-desk";
+import { ToolCribDesk } from "./tool-crib-desk";
+import { EvidenceWallDesk } from "./evidence-wall-desk";
+import { FileShelfDesk } from "./file-shelf-desk";
+import { MarketLanesDesk } from "./market-lanes-desk";
+import { BookingPipelineDesk } from "./booking-pipeline-desk";
+import { missionDesks } from "./missions/desks";
+import { missionPacks, packForMission } from "../lib/missions/packs";
+import { heldDay, missionRulesKey, readMissionState } from "../lib/missions/storage";
 import { useRestoreGate } from "./restore-gate";
 import { CityWelcome } from "./city-welcome";
 import { TodayWork } from "./today/today-work";
@@ -61,6 +74,14 @@ import { ExamDatePrompt } from "./today/exam-date-prompt";
 import type { TodayItem } from "../lib/today/plan";
 import type { RoomReaction } from "../lib/scene/room-reactions";
 import { FrontOfficeShift } from "./front-office-shift";
+import { Glossed } from "./glossary/peek";
+import { missionStagesOf } from "../lib/missions/progress";
+import { heardBriefings, stageNow } from "../lib/missions/briefed";
+import { BriefingProvider } from "./missions/briefing";
+import { shiftStorageKey } from "../lib/shifts/storage";
+import type { MissionStages } from "../lib/missions/progress";
+import { IllustratedPortrait } from "./illustrated-portrait";
+import { previewConversations } from "../lib/city-dialogue";
 
 type View = "city" | "depot" | "mission";
 
@@ -145,9 +166,7 @@ function CityInspector({ selected, district, onSelect, onMission, onTalk, onDist
       {place ? (
         <div className="inspector-body place-detail" aria-live="polite">
           <div className="person">
-            <span className="place-icon person-icon" data-color={place.color}>
-              <place.icon size={22} aria-hidden="true" />
-            </span>
+            <IllustratedPortrait className="person-portrait" id={previewConversations[place.id as keyof typeof previewConversations]?.portrait} name={place.person} />
             <div>
               <h3>{place.person}</h3>
               <p>{place.role}</p>
@@ -223,15 +242,12 @@ function CityInspector({ selected, district, onSelect, onMission, onTalk, onDist
   );
 }
 
-function DepotInspector({ selected, onSelect, onSystem, onTalk, onShift, result, lookupRepaired }: {
+function DepotInspector({ selected, onSelect, onShift, lookupRepaired }: {
   onShift: () => void;
-  /** Until the order lookup is repaired, Nia's T-17 customer waits on the callback bench. */
+  /** Until the counter's rules hold a peak day, Nia's T-17 customer waits on the callback bench. */
   lookupRepaired: boolean;
   selected: StationId;
-  result: ShiftResult | null;
   onSelect: (id: StationId) => void;
-  onSystem: () => void;
-  onTalk: () => void;
 }) {
   const station = stations.find(({ id }) => id === selected) ?? stations[0];
 
@@ -259,33 +275,27 @@ function DepotInspector({ selected, onSelect, onSystem, onTalk, onShift, result,
           <div><h3>{station.person}</h3><p>{station.role}</p></div>
         </div>
         <blockquote className="stakeholder-quote">{station.quote}</blockquote>
-        <div className="evidence-card">
-          <span className="small-label">Mission evidence</span>
-          <p>{station.evidence}</p>
-        </div>
-        {result && station.id === "support" && (
-          <div className="evidence-card" role="status">
-            <span className="small-label">Follow-up workload</span>
-            <p>{result.staffHours} staff hours per simulated week</p>
-          </div>
-        )}
-        {!lookupRepaired && <p className="body-copy">The T-17 customer is on the callback bench until the order lookup can tell a timeout from an empty search.</p>}
+        {!lookupRepaired && <p className="body-copy">The T-17 customer is on the callback bench until the counter can tell a timeout from an empty search, even on a peak day.</p>}
         <button className="button button-primary" type="button" onClick={onShift}>
-          Start today's shift <ArrowRight size={16} aria-hidden="true" />
-        </button>
-        <button className="button button-outline" type="button" onClick={onTalk}>
-          Talk to Nia <ArrowRight size={16} aria-hidden="true" />
-        </button>
-        <button className="button button-text" type="button" onClick={onSystem}>
-          <ScanLine size={16} aria-hidden="true" /> Open order lookup
+          Work the counter <ArrowRight size={16} aria-hidden="true" />
         </button>
       </div>
     </aside>
   );
 }
 
+/** A big day's name as it reads after "Hold": "the exhibit opening", "a quiet weekend", "Devon's night", "the Saturday
+ *  close", "the March volume". Names, weekdays and months keep their capitals; "The"/"A" lead-ins aren't doubled. */
+function dayPhrase(name: string) {
+  const [first, ...rest] = name.split(" ");
+  if (/^(The|A|An)$/.test(first)) return [first.toLowerCase(), ...rest].join(" ");
+  if (/['’]s$/.test(first)) return name;
+  const proper = /^((Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|January|February|March|April|May|June|July|August|September|October|November|December)$/.test(first);
+  return `the ${proper ? name : name.replace(/^./, (letter) => letter.toLowerCase())}`;
+}
+
 export function CertCity() {
-  const { ready, user, sync } = useAccount();
+  const { ready, user } = useAccount();
   const [view, setView] = useState<View>("city");
   const [selectedPlace, setSelectedPlace] = useState<PlaceId | null>(null);
   const [districtVisit, setDistrictVisit] = useState(0);
@@ -298,20 +308,15 @@ export function CertCity() {
   // depot's T-17 customer doesn't walk out on every visit while saves load).
   const [frontOfficeOpen, setFrontOfficeOpen] = useState(false);
   const [schoolScene, setSchoolScene] = useState<RoomReaction | null>(null);
+  // A building mission (lib/missions): its panel, the room's reaction, and which buildings' big days are held.
+  const [missionDeskOpen, setMissionDeskOpen] = useState(false);
+  const [missionScene, setMissionScene] = useState<RoomReaction | null>(null);
+  const [heldMissions, setHeldMissions] = useState<ReadonlySet<string>>(new Set());
   const [dispatchChecked, setDispatchChecked] = useState(false);
   const [district, setDistrict] = useState<DistrictId>(defaultDistrict);
   const [districtMenu, setDistrictMenu] = useState(false);
-  const [contract, setContract] = useState<Contract>("baseline");
-  const [routes, setRoutes] = useState<Routes>(initialRoutes);
-  const [step, setStep] = useState(0);
-  const [result, setResult] = useState<ShiftResult | null>(null);
   const [savedPolicy, setSavedPolicy] = useState<DispatchPolicy | null>(null);
-  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "unavailable" | null>(null);
-  const [shiftError, setShiftError] = useState<string | null>(null);
-  const dispatchCommand = useRef<DispatchCommand | null>(null);
-  const dispatchAttempt = useRef<ReturnType<typeof openDispatchAttempt> | null>(null);
-  const savingShift = useRef(false);
-  const [playing, setPlaying] = useState(false);
+  const [peakHeld, setPeakHeld] = useState(false);
   const [cityAssignment, setCityAssignment] = useState<Track | null>(null);
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
   const [records, setRecords] = useState<PortfolioRecords>({});
@@ -324,13 +329,19 @@ export function CertCity() {
   useRestoreGate("progress", loaded);
   useRestoreGate("route", loaded);
   const [placeVisit, setPlaceVisit] = useState<PlaceId | null>(null);
-  const [dispatchVisit, setDispatchVisit] = useState(false);
   const [taskConversationOpen, setTaskConversationOpen] = useState(false);
   const [buildingStation, setBuildingStation] = useState<BuildingStation | null>(null);
   // The latest judged lab run: the person at the work station shows ✓ or ! in the room.
   const [labResult, setLabResult] = useState<boolean | null>(null);
   const [roomReplay, setRoomReplay] = useState<{ replay: MissionRoomReplay; preview: HTMLCanvasElement | null } | null>(null);
   const [currentGuide, setCurrentGuide] = useState(false);
+  const pinnedGuides = useRef<Partial<Record<Track["id"], boolean>>>({});
+  /** Sets the session's exam guide for a track (see the pinning effect below). */
+  function pinGuide(track: Track, december: boolean) {
+    const current = !!decemberBlueprint(track) && december;
+    pinnedGuides.current[track.id] = current;
+    setCurrentGuide(current);
+  }
   const [guideObjective, setGuideObjective] = useState<string>();
   const [completedAssignments, setCompletedAssignments] = useState<Partial<Record<CityAssignmentId, boolean>>>({});
   const [selectedCertification, setSelectedCertification] = useState<Track | null>(null);
@@ -351,16 +362,14 @@ export function CertCity() {
   const fromLibrarySteps = useRef(false);
   const cityAssignmentDialog = useRef<HTMLDialogElement>(null);
   const visitDialog = useRef<HTMLDialogElement>(null);
-  const dispatchDialog = useRef<HTMLDialogElement>(null);
   const examLens = useRef<HTMLDialogElement>(null);
-  const workflow = useRef<HTMLDialogElement>(null);
   const certificationDialog = useRef<HTMLDialogElement>(null);
   const impactDialog = useRef<HTMLDialogElement>(null);
   const savedResult = savedPolicy && runShift(savedPolicy.contract, savedPolicy.routes);
-  const effectiveResult = result ?? savedResult;
-  const shiftComplete = !!savedResult && meetsDispatchGoal(savedResult);
+  // City Dispatch is done when Claude's counter rules hold the peak day (or, for older saves, the lookup policy met its goal).
+  const shiftComplete = peakHeld || (!!savedResult && meetsDispatchGoal(savedResult));
   // The depot's room reaction: the daily shift's line and callbacks, plus Nia's T-17 customer on the callback bench
-  // until the order lookup is repaired (then they get a ✓ and leave).
+  // until Claude's counter rules hold the peak day (then they get a ✓ and leave).
   const heldCustomer = !dispatchChecked ? null : shiftComplete ? "resolved" as const : "waiting" as const;
   const depotReaction = useMemo<RoomReaction>(() => ({ waiting: 0, callbacks: 0, event: null, ...shiftScene, held: heldCustomer }), [shiftScene, heldCustomer]);
   const certification = useCertificationProgress(shiftComplete);
@@ -381,17 +390,17 @@ export function CertCity() {
   // One name for the station everywhere: this button, its 3D marker, and the heading of the station it opens.
   const workLabel = (interiorMission && stationName(interiorMission.id)) ?? (workId ? assignmentStations[workId] : "Work station");
   const interiorLab = interiorMission ? labFor(interiorMission.id) : undefined;
-  const missionFileCount = interiorLab?.documents.length ?? exercise?.references.length ?? null;
+  const workStarted = !!(caseRecord?.lab || caseRecord?.caseDraft || caseRecord?.casework || caseRecord?.workDraft || caseRecord?.work);
   const firstName = (name: string) => name.split(" ")[0];
   const buildingMarkers = interiorMission && interior ? [
     { id: "stakeholder-0" as const, name: `Talk to ${firstName(interior.interviews[0].name)}`, icon: MessagesSquare, color: "blue" },
     { id: "stakeholder-1" as const, name: `Talk to ${firstName(interior.interviews[1].name)}`, icon: MessagesSquare, color: "blue" },
-    { id: "evidence" as const, name: "Mission file", icon: ClipboardList, color: "blue" },
     { id: "work" as const, name: workLabel, icon: Wrench, color: "gold", assignment: true },
   ] : [];
   const activeSave = cityAssignment ? readCityAssignment(cityAssignment) : null;
   const visitorPlace = placeVisit ? places.find(({ id }) => id === placeVisit) : null;
   const legacy = new Set([
+    ...heldMissions,
     ...(shiftComplete ? ["dispatch-lookup"] : []),
     ...(completedAssignments["associate-foundations"] ? ["enrollment-replies"] : []),
     ...(completedAssignments["developer-foundations"] ? ["supplier-invoices"] : []),
@@ -402,6 +411,21 @@ export function CertCity() {
   const missionComplete = !!certificationMission && missionCompleted(certificationMission, records, legacy);
   const moduleSteps = certificationMission ? missionPreparationSteps(missionComplete, missionRecord)
     : view === "depot" ? dispatchPreparationSteps(certification.progress, shiftComplete) : null;
+  // City Dispatch's path to the exam, as its shift panel shows it: each step and the page that opens it. Index-matched to
+  // modulePreparationSteps' flags; the debrief entry (debriefStepIndex) is shown as a plain link, never as the next step.
+  const dispatchSteps: readonly { label: string; page: CertificationPage | null }[] = [
+    { label: "Hold the peak day with Claude's rules", page: null },
+    { label: "What changed, in exam terms", page: "debrief" },
+    { label: "Answer the practice questions", page: "first" },
+    { label: "Come back for the 7-day review", page: "pathway" },
+  ];
+  /** A building mission's path to the exam, as its panel shows it (index-matched the same way). */
+  const missionSteps = (dayName: string): readonly { label: string; page: CertificationPage | null }[] => [
+    { label: `Hold ${dayPhrase(dayName)} with Claude's rules`, page: null },
+    { label: "What changed, in exam terms", page: "mission-debrief" },
+    { label: "Answer the practice questions", page: "mission-check" },
+    { label: "Come back for the 7-day review", page: "pathway" },
+  ];
   const moduleProgress = moduleSteps && <ModuleProgressButton completed={moduleSteps} onOpen={() => openCertification("pathway")} />;
   const available = missions.filter((mission) => !unmetMissions(mission, records, legacy).length && !missingExpertise(mission, records).length && !missionCompleted(mission, records, legacy));
   const draftMission = available.find(({ id }) => {
@@ -459,6 +483,13 @@ export function CertCity() {
     return count ? [[place.id, `${count} ${count === 1 ? "mission" : "missions"} open`]] : missions.some((mission) =>
       mission.place === place.id && missionCompleted(mission, records, legacy)) ? [[place.id, "Mission done"]] : [];
   }));
+  // Completed missions that model their workload: the deployed setup against the learner's, for the city impact totals.
+  const impactMissions = tracks.flatMap(({ id }) => missionsFor(id)).flatMap((mission) => {
+    const choices = records[mission.id]?.choices;
+    if (!mission.simulate || !choices || !missionCompleted(mission, records, new Set())) return [];
+    return [{ id: mission.id, place: places.find(({ id }) => id === mission.place)!.name, title: mission.title,
+      before: mission.simulate({}), after: mission.simulate(choices) }];
+  });
   const savedCityOutcomes = [
     ...tracks.flatMap((track) =>
       isCityAssignment(track.id) && completedAssignments[track.id] &&
@@ -489,27 +520,21 @@ export function CertCity() {
     setRecords(readPortfolio(committedDispatchCheck));
   }
 
+  // Whether Claude's counter rules have held City Dispatch's peak day (components/dispatch-desk.tsx).
+  useEffect(() => {
+    if (!ready) return;
+    const read = () => setPeakHeld(!!passedPeak(readRulesState()));
+    read();
+    return subscribeToProgress((key) => { if (key === null || key === dispatchRulesKey) read(); });
+  }, [ready]);
+
   useEffect(() => {
     if (!ready) return;
     const saved = readDispatch();
     setDispatchChecked(true);
     if (!saved) return;
     setSavedPolicy(saved);
-    setContract(saved.contract);
-    setRoutes(saved.routes);
-    setResult(runShift(saved.contract, saved.routes));
-    setSaveStatus("saved");
-    setStep(3);
   }, [ready]);
-
-  useEffect(() => {
-    if (view !== "depot" || !user || dispatchAttempt.current) return;
-    const request = openDispatchAttempt();
-    dispatchAttempt.current = request;
-    void request.catch(() => {
-      if (dispatchAttempt.current === request) dispatchAttempt.current = null;
-    });
-  }, [view, user]);
 
   useEffect(() => {
     if (!ready) return;
@@ -535,19 +560,27 @@ export function CertCity() {
     });
   }, [ready, committedDispatchCheck]);
 
+  // The exam guide is pinned for the session, per track: worked out once when the track first loads, then changed only
+  // by the learner choosing a guide or exam date in this tab. Another tab (or a cloud sync) writing the saved choice
+  // must not flip skill codes (4.2 vs 4.4) under a mission that's already open.
   useEffect(() => {
     if (!ready || !selectedCertification) return;
-    function refresh() {
-      if (!selectedCertification) return;
+    const track = selectedCertification;
+    let seen = readReadiness(track)?.version;
+    const pinned = pinnedGuides.current[track.id];
+    if (pinned !== undefined) setCurrentGuide(pinned);
+    else {
       const linked = new URLSearchParams(window.location.search).get("guide");
-      const preference = readReadiness(selectedCertification)?.version;
-      const version = linked === decemberVersion || linked === "july-2026" ? linked : preference;
-      setCurrentGuide(!!decemberBlueprint(selectedCertification) && (version === decemberVersion ||
-        (!version && Date.now() >= decemberGuideStart)));
+      const version = linked === decemberVersion || linked === "july-2026" ? linked : seen;
+      pinGuide(track, version === decemberVersion || (!version && Date.now() >= decemberGuideStart));
     }
-    refresh();
     return subscribeToProgress((key, local) => {
-      if (!local && (key === readinessKey(selectedCertification) || key === null)) refresh();
+      // Only this tab's own writes count, and only when the saved guide itself changed (not a practice answer).
+      if (!local || key !== readinessKey(track)) return;
+      const version = readReadiness(track)?.version;
+      if (!version || version === seen) return;
+      seen = version;
+      pinGuide(track, version === decemberVersion);
     });
   }, [ready, selectedCertification]);
 
@@ -572,7 +605,7 @@ export function CertCity() {
       const restored = readPortfolio(committedDispatchCheck);
       const saved = readDispatch();
       const legacy = new Set([
-        ...(saved && meetsDispatchGoal(runShift(saved.contract, saved.routes)) ? ["dispatch-lookup"] : []),
+        ...((saved && meetsDispatchGoal(runShift(saved.contract, saved.routes))) || passedPeak(readRulesState()) ? ["dispatch-lookup"] : []),
         ...(isCityAssignment(track.id) && readCityAssignment(track)
           ? missionsFor(track.id).filter(({ kind }) => kind === "original").map(({ id }) => id) : []),
       ]);
@@ -610,6 +643,17 @@ export function CertCity() {
     if (ready && new URL(window.location.href).searchParams.get("shift") === "front-office") openFrontOffice();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+  // ?shift=<building mission id> walks into that building with its mission panel open.
+  useEffect(() => {
+    if (!ready) return;
+    const pack = missionPacks.find(({ id }) => id === new URL(window.location.href).searchParams.get("shift"));
+    const track = pack && tracks.find(({ id }) => id === pack.track);
+    const mission = pack && track && missionsFor(track.id).find(({ id }) => id === pack.missionId);
+    if (!pack || !track || !mission) return;
+    enterMission(mission, track, undefined, undefined, true);
+    setMissionDeskOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
   useEffect(() => {
     if (!ready || new URL(window.location.href).searchParams.get("shift") !== "dispatch") return;
     setDistrict("maplewood");
@@ -623,6 +667,37 @@ export function CertCity() {
   }, [view]);
 
   const inSchoolRoom = view === "mission" && interior?.kind === "school";
+  const interiorPack = view === "mission" ? packForMission(interiorMission?.id) : undefined;
+  useEffect(() => {
+    if (!interiorPack) setMissionDeskOpen(false);
+  }, [interiorPack]);
+  // Which buildings' big days the learner's rules have held: those missions count as done.
+  useEffect(() => {
+    if (!ready) return;
+    const read = () => setHeldMissions(new Set(missionPacks.filter((pack) => heldDay(readMissionState(pack))).map(({ missionId }) => missionId)));
+    read();
+    const keys = new Set(missionPacks.map(missionRulesKey));
+    return subscribeToProgress((key) => { if (key === null || keys.has(key)) read(); });
+  }, [ready]);
+  // How far the open building's mission has got (a day by hand, the setup, the big day), for its progress card.
+  const [missionStages, setMissionStages] = useState<MissionStages | null>(null);
+  // Past the first stage, the entry bar names the stage you're on (stage 2 or 3), not the first stage's desk.
+  const stageAhead = (() => {
+    const now = interiorPack?.guide && missionStages ? stageNow(missionStages) : null;
+    if (!now || now === "hand" || !interiorPack?.guide) return null;
+    return { name: interiorPack.guide[now].name, number: now === "setup" ? 2 : 3 };
+  })();
+  // The entry bar's "Hear the briefing": the desk opens with its stage's briefing showing.
+  const [briefingReplay, setBriefingReplay] = useState(false);
+  const briefingScope = useMemo(() => interiorPack ? { packId: interiorPack.id, replay: briefingReplay, onReplayed: () => setBriefingReplay(false) } : null,
+    [interiorPack, briefingReplay]);
+  useEffect(() => {
+    if (!ready || !interiorPack) { setMissionStages(null); return; }
+    const read = () => setMissionStages(missionStagesOf(interiorPack));
+    read();
+    const keys = new Set([missionRulesKey(interiorPack), shiftStorageKey(interiorPack.id)]);
+    return subscribeToProgress((key) => { if (key === null || keys.has(key)) read(); });
+  }, [ready, interiorPack]);
   useEffect(() => {
     if (!inSchoolRoom) setFrontOfficeOpen(false);
   }, [inSchoolRoom]);
@@ -632,16 +707,6 @@ export function CertCity() {
     restoreStationFocus.current = false;
     stationOpener.current?.focus({ preventScroll: true });
   }, [view, buildingStation]);
-
-  useEffect(() => {
-    if (!playing) return;
-    if (step >= 3) {
-      setPlaying(false);
-      return;
-    }
-    const timer = window.setTimeout(() => setStep((current) => current + 1), 620);
-    return () => window.clearTimeout(timer);
-  }, [playing, step]);
 
   useEffect(() => {
     if (!loaded || !selectedCertification || !focusQuest.current) return;
@@ -670,6 +735,8 @@ export function CertCity() {
     if (!inSchool) enterMission(room, track, undefined, undefined, true);
     setBuildingStation(null);
     setTaskConversationOpen(false);
+    // One panel drives the room at a time: the front office closes the building mission's desk.
+    setMissionDeskOpen(false);
     setFrontOfficeOpen(true);
   }
 
@@ -739,8 +806,8 @@ export function CertCity() {
     setLabResult(null);
     if (mission.kind === "dispatch") {
       enterDepot();
-      setDispatchVisit(!study);
       if (study) openCertification(study === "check" ? "first" : "followup");
+      else openShift();
       return;
     }
     const place = places.find(({ id }) => id === mission.place)!;
@@ -750,16 +817,34 @@ export function CertCity() {
     setDistrictMenu(false);
     setActiveMission(mission.kind === "workbench" ? mission : null);
     setCityAssignment(mission.kind === "original" ? track : null);
-    const roomHasStations = hasAssignmentWork(mission.id) || !!caseworkFor(mission.id);
+    const roomHasStations = hasAssignmentWork(mission.id) || !!caseworkFor(mission.id) || !!labFor(mission.id);
     setTaskConversationOpen(!study && requestedObjective === undefined && !roomHasStations);
     setGuideObjective(missionGuideCases(track.id, mission.id).some(([id]) => id === requestedObjective) ? requestedObjective! : undefined);
-    if (requestedObjective !== undefined) setCurrentGuide(true);
-    setBuildingStation(requestedObjective === undefined ? null : "guide");
+    if (requestedObjective !== undefined) pinGuide(track, true);
+    // Walking into a room for the first time, someone is already talking: the briefing opens on arrival. Read the saved
+    // record directly, since a deep link can arrive before the portfolio state has loaded.
+    const saved = readPortfolio(committedDispatchCheck);
+    const brief = !study && !forShift && requestedObjective === undefined && roomHasStations && !!missionExperiences[mission.id]
+      && !missionBriefed(mission, saved[mission.id]) && !missionCompleted(mission, saved, legacy);
+    // Choosing a building mission is the intention to do it, so its desk opens on arrival: one click from the city to the
+    // person who needs you (design-direction.md, rule 2). An unheard stage's briefing opens with it; after that the desk
+    // offers it again. Closing the desk leaves the entry bar in the room for coming back to the work.
+    const pack = packForMission(mission.id);
+    setMissionDeskOpen(!!pack && !study && requestedObjective === undefined);
+    setBuildingStation(pack ? (requestedObjective !== undefined ? "guide" : null) : requestedObjective !== undefined ? "guide" : brief ? "briefing" : null);
+    if (pack) setTaskConversationOpen(false);
     goTo("mission");
     if (study) openCertification(study === "check" ? "mission-check" : "mission-followup");
   }
 
   function selectBuildingStation(station: BuildingStation | null) {
+    // A building mission's work station is its mission panel.
+    if (station === "work" && packForMission(interiorMission?.id)) {
+      setBuildingStation(null);
+      setFrontOfficeOpen(false);
+      setMissionDeskOpen(true);
+      return;
+    }
     if (station && !buildingStation && document.activeElement instanceof HTMLButtonElement) stationOpener.current = document.activeElement;
     setBuildingStation(station);
     if (station === "guide") setGuideObjective(undefined);
@@ -842,109 +927,26 @@ export function CertCity() {
     document.getElementById("district-toggle")?.focus();
   }
 
-  function changeContract(value: Contract) {
-    if (savingShift.current) return;
-    setContract(value);
-    setPlaying(false);
-    setStep(2);
-    setResult(null);
-    setSaveStatus(null);
+  /** A held peak day goes to the server, which replays the rules and, if they hold, opens the scored check there. */
+  async function recordPeak(rules: Required<DispatchRules>) {
+    if (!user) return null;
+    const saved = await savePeakRun(rules);
+    if (saved.passed) certification.retryStudy();
+    return saved.error ? `${saved.error} The result is saved in this browser.` : null;
   }
 
-  function changeRoute(condition: Condition, route: Route) {
-    if (savingShift.current) return;
-    setRoutes((current) => ({ ...current, [condition]: route }));
-    setPlaying(false);
-    setStep(2);
-    setResult(null);
-    setSaveStatus(null);
-  }
-
-  function compareShift() {
-    if (savingShift.current) return;
-    recordPracticeMilestone("started", libraryTrack.id, "city");
-    setPlaying(false);
-    setResult(runShift(contract, routes));
-    setSaveStatus(null);
-    setStep(3);
-    requestAnimationFrame(() => document.getElementById("shift-heading")?.focus());
-  }
-
-  async function commitShift() {
-    if (savingShift.current) return;
-    const policy = { contract, routes };
-    setShiftError(null);
-    if (user) {
-      const scope = progressScope();
-      savingShift.current = true;
-      setSaveStatus("saving");
-      try {
-        const attempt = await (dispatchAttempt.current ??= openDispatchAttempt());
-        if (progressScope() !== scope) return;
-        const previous = dispatchCommand.current;
-        const command = previous && JSON.stringify(previous.policy) === JSON.stringify(policy)
-          ? previous : { attempt, id: crypto.randomUUID(), policy };
-        dispatchCommand.current = command;
-        const response = await saveDispatchRun(command);
-        if (progressScope() !== scope) return;
-        if (response.error) {
-          if (response.conflict) {
-            dispatchCommand.current = null;
-            dispatchAttempt.current = null;
-          }
-          setShiftError(response.error);
-          setSaveStatus("unavailable");
-          return;
-        }
-        dispatchAttempt.current = Promise.resolve({ id: command.attempt.id, revision: command.attempt.revision + 1 });
-        dispatchCommand.current = null;
-        setSaveStatus("saved");
-        if (!savedPolicy || (result && meetsDispatchGoal(result))) setSavedPolicy(policy);
-        certification.retryStudy();
-        sync();
-      } catch {
-        if (progressScope() !== scope) return;
-        dispatchAttempt.current = null;
-        setShiftError("Could not connect to your saved shift. Try again.");
-        setSaveStatus("unavailable");
-        return;
-      } finally {
-        savingShift.current = false;
-      }
-      if (result && meetsDispatchGoal(result)) {
-        recordPracticeMilestone("completed", libraryTrack.id, "city");
-        workflow.current?.close();
-        openCertification("pathway");
-      }
-      return;
-    }
-    const stored = saveDispatch(policy);
-    setSaveStatus(stored ? "saved" : "unavailable");
-    if (stored) {
-      setSavedPolicy(policy);
-      if (result && meetsDispatchGoal(result)) {
-        recordPracticeMilestone("completed", libraryTrack.id, "city");
-        workflow.current?.close();
-        openCertification("pathway");
-      }
-    }
-  }
+  // A peak day held before the server could accept one (or on another device while signed out) is sent once.
+  const sentPeak = useRef(false);
+  useEffect(() => {
+    if (!user || !peakHeld || certification.eligible !== false || sentPeak.current) return;
+    const { rules } = readRulesState();
+    if (!rulesComplete(rules)) return;
+    sentPeak.current = true;
+    void savePeakRun(rules).then(({ passed }) => { if (passed) certification.retryStudy(); });
+  }, [user, peakHeld, certification]);
 
   function openCertification(page: CertificationPage) {
     setCertificationPage(page);
-  }
-
-  function openLookup() {
-    if (workflow.current) {
-      workflow.current.showModal();
-      workflow.current.scrollTop = 0;
-      document.getElementById("workflow-title")?.focus({ preventScroll: true });
-    }
-  }
-
-  function replayTicket() {
-    setStep(0);
-    setPlaying(true);
   }
 
   const districtLabel = districts.find(({ id }) => id === district)?.name;
@@ -1014,7 +1016,7 @@ export function CertCity() {
               <button className="nav-button certification-nav" type="button" aria-haspopup="dialog"
                 aria-label={selectedCertification ? `${selectedCertification.code} progress` : "Choose your exam"}
                 onClick={() => moduleSteps ? openCertification("pathway") : selectedCertification ? openJournal(true) : certificationMenu.current?.showModal()}>
-                <GraduationCap size={18} aria-hidden="true" /> <span>{selectedCertification?.code ?? "Exams"}</span>
+                <GraduationCap size={18} aria-hidden="true" /> <span>{selectedCertification ? "Progress" : "Choose exam"}</span>
               </button>
             </div>
             <div className="city-utility-actions">
@@ -1051,7 +1053,7 @@ export function CertCity() {
               key="depot"
               kind="depot"
               panelOpen={inspecting}
-              staffHours={shiftHours ?? effectiveResult?.staffHours ?? baselineShift.staffHours}
+              staffHours={shiftHours ?? (peakHeld ? 0 : savedResult?.staffHours ?? baselineShift.staffHours)}
               roomReaction={depotReaction}
               description="City Dispatch 3D cutaway with a support counter, order lookup terminal, and dispatch bench."
               markers={stations}
@@ -1066,7 +1068,7 @@ export function CertCity() {
               assignmentComplete={missionComplete}
               roomReplay={roomReplay}
               stationOutcomes={labResult === null ? undefined : { work: labResult ? "passed" : "failed" }}
-              roomReaction={inSchoolRoom ? schoolScene : null}
+              roomReaction={inSchoolRoom && frontOfficeOpen ? schoolScene : interiorPack ? missionScene : inSchoolRoom ? schoolScene : null}
               panelOpen={buildingStation === "work" || buildingStation === "evidence" || buildingStation === "guide"}
               description={`${interior?.room ?? "Mission room"} interior for ${interiorMission?.title ?? "the assignment"}.`}
               markers={buildingMarkers}
@@ -1076,50 +1078,70 @@ export function CertCity() {
             />
           )}
 
-          {(savedResult || savedCityOutcomes.length > 0) && <div className="city-status-hud" data-restore="progress">
-            <CityImpact savedShift={savedResult} savedAssignments={savedCityOutcomes} inRoom={view === "mission"} dialog={impactDialog} />
-          </div>}
+          {/* Always on screen: what the learner's work changed, or how to start measuring it. */}
+          <div className="city-status-hud" data-restore="progress">
+            <CityImpact savedShift={savedResult} savedAssignments={savedCityOutcomes} missions={impactMissions} inRoom={view === "mission"} dialog={impactDialog} />
+          </div>
 
-          {view === "mission" && interior && interiorMission && !frontOfficeOpen && <aside className="building-work-dock" aria-label="Inside the building">
+          {view === "mission" && interior && interiorMission && !frontOfficeOpen && !missionDeskOpen && <aside className="building-work-dock" aria-label="Inside the building">
             <div className="building-arrival">
               <header><h2>{interior.room}</h2>{missionComplete && <span>Outcome saved</span>}</header>
-              <p>{interior.arrival}</p>
-              <p className="building-first-action" data-saved={!!localOutcome || undefined}>{localOutcome ?? roomFirstAction(interiorMission.id, interior.interviews[0].opening)}</p>
+              <p className="building-first-action" data-saved={!!localOutcome || undefined}>{interiorPack
+                ? `${interiorPack.title}. ${heldMissions.has(interiorPack.missionId) ? `Your rules held the ${interiorPack.day.name.toLowerCase()}; today's mission keeps the skills fresh.` : stageAhead ? `Stage ${stageAhead.number} of 3 is next: ${stageAhead.name.charAt(0).toLowerCase()}${stageAhead.name.slice(1)}.` : "Today's mission picks up where you left off."}`
+                : localOutcome ?? <Glossed text={roomFirstAction(interiorMission.id, interior.interviews[0].opening)} track={interiorMission.track} />}</p>
             </div>
+            {/* One way forward: the station. The briefing, guide practice and the school shift are quiet extras. */}
             <div className="building-station-controls">
-              {/* The station is the mission; the people and the file feed it. The labels say which is which. */}
-              <button type="button" className="button button-primary building-station-main" aria-haspopup="dialog" onClick={() => selectBuildingStation("work")}>
-                <span><small>Work station</small>{workLabel}</span><ArrowRight size={16} aria-hidden="true" />
+              <button type="button" className="button button-primary" aria-haspopup="dialog" onClick={() => selectBuildingStation("work")}>
+                {interiorPack ? stageAhead ? `Continue: ${stageAhead.name}` : (interiorPack.scene.shape === "night" ? "Open the war-room wall" : interiorPack.scene.shape === "map" ? "Open the map table" : interiorPack.scene.shape === "crib" ? "Open the tool wall" : interiorPack.scene.shape === "wall" ? "Open the exhibit wall" : interiorPack.scene.shape === "shelf" ? "Open the shop's shelf" : interiorPack.scene.shape === "lanes" ? "Open the closing lanes" : interiorPack.scene.shape === "pipeline" ? "Open the booking pipeline" : missionDesks[interiorPack.scene.shape ?? ""]?.open ?? "Open today's mission") : <>{missionComplete ? "Return to" : workStarted ? "Continue at" : "Go to"} {stationPlace(interiorMission.id)}</>}<ArrowRight size={16} aria-hidden="true" />
               </button>
-              <div className="building-sources" role="group" aria-labelledby="building-sources-label">
-                <p id="building-sources-label">What you’ll use there</p>
-                <div>
-                  {interior.interviews.map((person, index) => {
-                    const talked = !!caseRecord?.interviewed?.includes(person.id);
-                    return <button key={person.id} type="button" className="button button-outline" aria-haspopup="dialog"
-                      aria-label={`Talk to ${person.name}, ${person.role}${talked ? ", already talked" : ""}`}
-                      data-done={talked || undefined} onClick={() => selectBuildingStation(index === 0 ? "stakeholder-0" : "stakeholder-1")}>
-                      {talked ? <Check size={15} aria-hidden="true" /> : <MessagesSquare size={15} aria-hidden="true" />}
-                      <span>Talk to {firstName(person.name)}<small>{person.role}</small></span>
-                    </button>;
-                  })}
-                  <button type="button" className="button button-outline" aria-haspopup="dialog" onClick={() => selectBuildingStation("evidence")}>
-                    <ClipboardList size={15} aria-hidden="true" />
-                    <span>Mission file<small>{missionFileCount ? `${missionFileCount} records` : "Records and notes"}</small></span>
+              <div className="building-extras">
+                {interiorPack
+                  ? <button type="button" className="button button-text" aria-haspopup="dialog" onClick={() => { setBriefingReplay(true); selectBuildingStation("work"); }}>
+                    {heardBriefings(interiorPack.id).has((missionStages && stageNow(missionStages)) ?? "hand") ? "Hear the briefing again" : "Hear the briefing"}
                   </button>
-                </div>
+                  : <button type="button" className="button button-text" aria-haspopup="dialog" onClick={() => selectBuildingStation("briefing")}>
+                    {missionBriefed(interiorMission, caseRecord) ? "Hear the briefing again" : "Hear the briefing"}
+                  </button>}
+                {guideCases.length > 0 && <button type="button" className="button button-text" aria-haspopup="dialog"
+                  onClick={() => selectBuildingStation("guide")}>Exam guide practice</button>}
+                {inSchoolRoom && <button type="button" className="button button-text" onClick={openFrontOffice}>Today's front office mission</button>}
               </div>
-              {guideCases.length > 0 && <button type="button" className="button button-outline building-guide-action" aria-haspopup="dialog"
-                onClick={() => selectBuildingStation("guide")}>Current exam guide practice</button>}
-              {inSchoolRoom && <button type="button" className="button button-outline" onClick={openFrontOffice}>Today's front office shift</button>}
             </div>
           </aside>}
           {inSchoolRoom && frontOfficeOpen && <FrontOfficeShift onClose={() => setFrontOfficeOpen(false)} onScene={setSchoolScene} />}
+          {interiorPack && missionDeskOpen && briefingScope && <BriefingProvider value={briefingScope}>{(() => {
+            // Each building plays its mission its own way: Northline's migration as a night on the war-room wall, the
+            // branch library's search on the map table, the repair shop's tools on the pegboards, Central Library's captions
+            // on the exhibit wall, the printworks' cards on the shop's shelf, Market Hall's slips down the lanes,
+            // the community center's bookings through the pipeline; the rest at a desk.
+            const props = {
+              onClose: () => setMissionDeskOpen(false), onScene: setMissionScene, currentGuide,
+              onHeld: () => setHeldMissions((current) => new Set([...current, interiorPack.missionId])),
+              progress: (bridge: ReactNode | null, skills?: ReactNode) => <ModuleProgressCard skills={skills} completed={missionPreparationSteps(missionComplete, missionRecord)} steps={missionSteps(interiorPack.day.name)}
+                pathway="pathway" onOpen={openCertification} stages={interiorPack.guide && missionStages ? ([["hand", 0], ["setup", 1], ["bigDay", 2]] as const).map(([key, index]) => ({ name: interiorPack.guide![key].name, done: missionStages[index] })) : undefined}>{bridge}</ModuleProgressCard>,
+            };
+            switch (interiorPack.scene.shape) {
+              case "night": return <NightDesk {...props} />;
+              case "map": return <CommandMapDesk {...props} />;
+              case "crib": return <ToolCribDesk {...props} />;
+              case "wall": return <EvidenceWallDesk {...props} />;
+              case "shelf": return <FileShelfDesk {...props} />;
+              case "lanes": return <MarketLanesDesk {...props} />;
+              case "pipeline": return <BookingPipelineDesk {...props} />;
+              default: {
+                const registered = missionDesks[interiorPack.scene.shape ?? ""];
+                return registered ? <registered.Desk key={interiorPack.id} {...props} /> : <MissionDesk key={interiorPack.id} pack={interiorPack} {...props} />;
+              }
+            }
+          })()}</BriefingProvider>}
 
           {datePrompt && selectedCertification && <ExamDatePrompt track={selectedCertification} person={starterPerson}
             onClose={() => setDatePrompt(false)} onDismiss={() => today?.dismissDate()} />}
-          {view === "depot" && shiftOpen && <DispatchShift onClose={() => setShiftOpen(false)} onWorkload={setShiftHours} onScene={setShiftScene}
-            note={timeoutsReadAsNoMatch(savedPolicy) ? "Your saved lookup rules still answer a carrier timeout with “no match”. Watch what that does to today's timeouts." : null} />}
+          {view === "depot" && shiftOpen && <DispatchDesk onClose={() => setShiftOpen(false)} onWorkload={setShiftHours} onScene={setShiftScene}
+            onPeakHeld={recordPeak}
+            progress={(bridge) => <ModuleProgressCard completed={dispatchPreparationSteps(certification.progress, shiftComplete)} steps={dispatchSteps}
+              pathway="pathway" onOpen={openCertification}>{bridge}</ModuleProgressCard>} />}
           {showWelcome && (
             <CityWelcome ready={loaded}
               onVisit={(place, track) => {
@@ -1161,53 +1183,15 @@ export function CertCity() {
               {inspecting && (view === "city"
                 ? <CityInspector selected={selectedPlace} district={district} onSelect={selectPlace} onMission={openMission}
                     onTalk={setPlaceVisit} onDistrict={openDistrictMenu} missions={missions} available={available} records={records} legacy={legacy} />
-                : <DepotInspector selected={station} result={effectiveResult} onSelect={selectStation} onSystem={openLookup} onTalk={() => setDispatchVisit(true)} onShift={openShift} lookupRepaired={shiftComplete} />)}
+                : <DepotInspector selected={station} onSelect={selectStation} onShift={openShift} lookupRepaired={shiftComplete} />)}
             </div>
           )}
       </main>
 
-      <dialog className="game-dialog workflow-dialog" ref={workflow} onClose={() => setPlaying(false)} aria-labelledby="workflow-title">
-        <div className="dialog-header">
-          <ScanLine size={22} aria-hidden="true" />
-          <h2 id="workflow-title" tabIndex={-1}>Order lookup</h2>
-          {view === "depot" && moduleProgress}
-          <button className="icon-button" type="button" onClick={() => workflow.current?.close()} aria-label="Close workflow">
-            <X size={20} aria-hidden="true" />
-          </button>
-        </div>
-        <div className="work-area system-area">
-          <DispatchBrief contract={contract} result={result} status={saveStatus} step={step} onReplay={() => {
-            document.getElementById("ticket-heading")?.focus();
-            replayTicket();
-          }} />
-          <SystemBoard contract={contract} routes={routes} step={step} playing={playing}
-            onReplay={replayTicket}
-            onEditRules={() => {
-              setPlaying(false);
-              setStep(2);
-              focusTicketRule(contract);
-            }}
-            onStep={() => {
-              setPlaying(false);
-              setStep((current) => (current + 1) % 4);
-            }}
-          />
-          <SystemControls
-            contract={contract} routes={routes}
-            onContract={changeContract} onRoute={changeRoute}
-            onRun={compareShift} onLens={() => {
-              setPlaying(false);
-              examLens.current?.showModal();
-            }}
-          />
-          {result && <ShiftSummary result={result} contract={contract} routes={routes} status={saveStatus}
-            signedIn={!!user} error={shiftError} onSave={() => void commitShift()} />}
-        </div>
-      </dialog>
 
       <CityCertificationDialog dialog={certificationMenu} selected={selectedCertification} onSelect={chooseTrack} />
       {setupTrack && <FirstRunSetup key={setupTrack.id} track={setupTrack} caseTitle={selectedCertification?.id === setupTrack.id ? nextMission?.title : undefined}
-        onGuide={(version) => setCurrentGuide(!!decemberBlueprint(setupTrack) && version === decemberVersion)}
+        onGuide={(version) => pinGuide(setupTrack, version === decemberVersion)}
         onFirstCase={() => {
           setSetupTrack(null);
           if (nextMission) openMission(nextMission, setupTrack);
@@ -1283,8 +1267,6 @@ export function CertCity() {
           },
         } : undefined}
         onClose={() => setPlaceVisit(null)} />}
-      {dispatchVisit && <DispatchConversation dialog={dispatchDialog} onClose={() => setDispatchVisit(false)} onSystem={openLookup}
-        moduleProgress={moduleProgress} />}
       <CertificationDialog dialog={certificationDialog} page={certificationPage} progress={certification.progress} currentGuide={currentGuide}
         shiftComplete={shiftComplete} sessionOnly={certification.sessionOnly} mission={certificationMission}
         startStudy={certification.startStudy} studyPending={certification.studyPending}
@@ -1298,9 +1280,8 @@ export function CertCity() {
         }} onNavigate={openCertification}
         onClose={() => setCertificationPage(null)} onDispatch={() => {
           certificationDialog.current?.close();
-          if (dispatchDialog.current?.open || workflow.current?.open) return;
           enterDepot();
-          setDispatchVisit(true);
+          openShift();
         }} onLens={openLens}
         onDispatchDebrief={() => certification.update({ kind: "debrief" })}
         onSubmit={async (stage, answers) => {

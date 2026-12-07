@@ -1,0 +1,185 @@
+/* Maplewood School's light table: a darkroom light box. A plum-graphite frame with a faint registration grid, a lit
+   opal surface where the papers lie, clear acetate for Claude's sheet, and grease-pencil magenta for what doubles; the
+   glow where words line up is the table's own lime. The same plum, opal and magenta as the table in the room
+   (lib/scene/light-table-room.ts). Docked on the left so the table, Felicia's desk, the enrollment office door, the
+   repairs doorway and the callback bench stay in view. Every selector carries one of this module's classes. */
+.desk {
+  --l-frame: #221b29; --l-frame-2: #2c2335; --l-panel: #362c41; --l-line: #4d405a; --l-ink: #f3eefa; --l-muted: #bdb2cc;
+  --l-lit: #f6f9ff; --l-lit-2: #dfe7f5; --l-paper-ink: #1f1a26; --l-paper-muted: #5b5168;
+  --l-magenta: #c2186a; --l-magenta-soft: #fde3f1; --l-lime: #c8ff3a; --l-lime-soft: #efffb8;
+  --l-acetate: #bedeff3d; --l-acetate-line: #8fb6e6; --l-amber: #f0b43c; --l-amber-soft: #ffe7b3; --l-good: #86e3a8; --l-bad: #ff8a99;
+  position: absolute; z-index: 6; top: 76px; left: 16px; bottom: 16px; width: min(560px, max(460px, 40vw), calc(100vw - 32px));
+  display: flex; flex-direction: column; border: 1px solid #51435f; border-radius: var(--r-lg);
+  background-color: var(--l-frame);
+  background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px),
+    radial-gradient(120% 80% at 50% 0%, #3a2e46 0%, transparent 70%);
+  background-size: 24px 24px, 24px 24px, auto;
+  color: var(--l-ink); box-shadow: 0 20px 50px #0d0a1166; overflow: hidden; font-size: 14px;
+}
+.desk :global(.module-progress-card) { color: #1d2520; }
+.desk button:focus-visible, .desk [role="radio"]:focus-visible { outline: 3px solid var(--l-lime); outline-offset: 2px; }
+.desk :global(.button-primary) { background: var(--l-magenta); border-color: var(--l-magenta); color: #fff; }
+.desk :global(.button-primary):hover { background: #a3125a; }
+.desk :global(.button-primary):disabled { background: #6d5a78; border-color: #6d5a78; color: #e8e0ef; }
+.desk :global(.button-text) { color: var(--l-ink); }
+
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; display: grid; align-content: start; gap: 12px; }
+.side { display: grid; gap: 12px; align-content: start; }
+.muted { margin: 0; color: var(--l-muted); font-size: 13px; line-height: 1.45; }
+.kicker { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--l-muted); }
+.actions { display: grid; gap: 8px; }
+.actions :global(.button) { justify-content: center; min-height: 44px; }
+.note { margin: 0; padding: 8px 10px; border-left: 3px solid var(--l-amber); background: #ffffff0d; font-size: 13px; line-height: 1.45; color: var(--l-ink); }
+
+/* The families' replies waiting on the table. */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { flex: 1 1 130px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--l-line); border-radius: 4px; background: var(--l-panel); color: var(--l-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.chip:hover { border-color: var(--l-acetate-line); }
+.chip[aria-pressed="true"] { border-color: var(--l-acetate-line); background: #44385a; box-shadow: inset 4px 0 0 var(--l-acetate-line); }
+
+.outcome { display: grid; gap: 4px; padding: 9px 11px; border: 1px solid #4f8f69; border-radius: 4px; background: #1f3329; }
+.outcome[data-correct="false"] { border-color: #a34b63; background: #3a1f2c; }
+.outcome p { margin: 0; line-height: 1.45; }
+.outcomeHead { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.outcome[data-correct="true"] .outcomeHead { color: var(--l-good); }
+.outcome[data-correct="false"] .outcomeHead { color: var(--l-bad); }
+.outcome .note { border-left-color: var(--l-magenta); }
+
+.work { display: grid; gap: 10px; }
+
+/* The family's message and Claude's sheet: clear acetate on the dark frame. */
+.sheetCard { display: grid; gap: 6px; }
+.asks { margin: 0; font-style: italic; line-height: 1.45; color: var(--l-ink); }
+.acetate { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--l-acetate-line); border-radius: 3px; background: var(--l-acetate); box-shadow: 3px 3px 0 #0d0a1133; }
+.acetateHead { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #cfe2fb; }
+.claim { margin: 0; font: 16px/1.45 Georgia, "Times New Roman", serif; }
+.value { position: relative; display: inline-block; padding: 0 2px; border-bottom: 2px solid var(--l-acetate-line); }
+
+/* The lit table, with the sheet laid on one paper. */
+.table { display: grid; gap: 8px; padding: 12px; border-radius: 4px; background: radial-gradient(circle at 50% 40%, var(--l-lit) 0%, var(--l-lit-2) 100%); color: var(--l-paper-ink); box-shadow: 0 0 0 6px var(--l-frame-2), 0 0 28px #dfe7f566; }
+.table[data-empty] { background: repeating-linear-gradient(45deg, #e6ecf6 0 10px, #eef2f9 10px 20px); }
+.tableEmpty { margin: 0; color: var(--l-paper-muted); font-size: 13px; line-height: 1.45; }
+.tableHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0; font: 700 15px Georgia, "Times New Roman", serif; }
+.stamp { padding: 1px 6px; border: 2px solid #6a3e7c; color: #6a3e7c; font: 700 11px/1.5 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; }
+.overlay { display: grid; gap: 3px; padding: 8px 10px; border-radius: 3px; background: #ffffffb3; }
+.overlay .claim { color: var(--l-paper-ink); }
+.overlay[data-overlay="same"] { background: var(--l-lime-soft); box-shadow: 0 0 18px var(--l-lime); }
+.overlay[data-overlay="same"] .value { border-bottom-color: #5c8a00; text-shadow: 0 0 10px var(--l-lime); }
+.overlay[data-overlay="different"] { background: var(--l-magenta-soft); }
+.overlay[data-overlay="different"] .value { border-bottom-color: var(--l-magenta); }
+.overlay[data-overlay="silent"] { background: #2a2633; }
+.overlay[data-overlay="silent"] .claim { color: #e9e4f1; }
+.overlay[data-overlay="silent"] .caption { color: #b9b0c8; }
+.overlay[data-overlay="rule"] { background: var(--l-amber-soft); }
+.ghost { position: absolute; left: 6px; top: 5px; white-space: nowrap; color: var(--l-magenta); opacity: .7; filter: blur(.4px); pointer-events: none; animation: double .6s ease-out; }
+.caption { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--l-paper-muted); }
+.caption q { font-style: italic; }
+
+/* The papers to lay the sheet on, and the fates. */
+.papers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.paper { display: grid; gap: 2px; align-content: start; min-height: 56px; padding: 7px 8px; border: 1px solid #c7cfdd; border-radius: 3px; background: var(--l-lit); color: var(--l-paper-ink); font: inherit; text-align: left; cursor: pointer; }
+.paper strong { font: 700 12.5px/1.25 Georgia, "Times New Roman", serif; }
+.paper small { font-size: 10.5px; line-height: 1.3; color: var(--l-paper-muted); }
+.paper:hover { box-shadow: 0 0 0 2px var(--l-acetate-line); }
+.paper[data-tried] { background: #e7eefb; }
+.paper[data-tried]::after { content: "laid"; justify-self: start; margin-top: 2px; padding: 0 5px; border-radius: 2px; background: #cfe2fb; color: #29466e; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.paper[aria-pressed="true"] { box-shadow: 0 0 0 3px #7b5bd6; }
+.fates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.fate { display: grid; gap: 2px; align-content: start; min-height: 54px; padding: 8px 10px; border: 1px solid var(--l-line); border-radius: 4px; background: var(--l-panel); color: var(--l-ink); font: inherit; text-align: left; cursor: pointer; }
+.fate strong { font-size: 13.5px; line-height: 1.25; }
+.fate small { font-size: 11.5px; line-height: 1.3; color: var(--l-muted); }
+.fate:hover:not(:disabled) { border-color: var(--l-magenta); box-shadow: inset 0 -3px 0 var(--l-magenta); }
+.fate:disabled { cursor: not-allowed; opacity: .5; }
+
+/* Where the families are, mirroring the room. */
+.tally { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 0; }
+.tally div { display: flex; flex-direction: column-reverse; padding: 6px 8px; border: 1px solid var(--l-line); border-radius: 3px; background: var(--l-frame-2); }
+.tally dt { font-size: 11px; color: var(--l-muted); }
+.tally dd { margin: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tally div[data-bad] { border-color: #a34b63; background: #3a1f2c; }
+.tally div[data-bad] dd { color: var(--l-bad); }
+
+.summary, .meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.meters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.summary div, .meters div { display: flex; flex-direction: column-reverse; padding: 8px 10px; border: 1px solid var(--l-line); border-radius: 4px; background: var(--l-panel); }
+.summary dt, .meters dt { font-size: 11.5px; color: var(--l-muted); }
+.summary dd, .meters dd { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.meters div[data-bad] { border-color: #a34b63; background: #3a1f2c; }
+.meters div[data-bad] dd { color: var(--l-bad); }
+
+/* Stage 2: the send checklist, a sheet on the lit table. */
+.checklist { display: grid; gap: 10px; padding: 12px; border-radius: 4px; background: var(--l-lit); color: var(--l-paper-ink); box-shadow: 0 0 0 6px var(--l-frame-2); }
+.checklistTitle { margin: 0; padding-bottom: 5px; border-bottom: 3px solid var(--l-magenta); font: 700 18px Georgia, "Times New Roman", serif; }
+.checklistTitle small { display: block; font: 400 12px system-ui, sans-serif; color: var(--l-paper-muted); }
+.row { margin: 0; padding: 0 0 10px; border: 0; border-bottom: 1px dashed #c7cfdd; }
+.row legend { display: grid; gap: 1px; float: left; width: 100%; padding: 0; }
+.row legend strong { font: 700 14px Georgia, "Times New Roman", serif; }
+.row legend small { font-size: 11.5px; color: var(--l-paper-muted); }
+.example { clear: both; margin: 4px 0 6px; padding: 4px 8px; border-left: 3px solid var(--l-acetate-line); background: #e9f1fd; font: italic 12.5px/1.4 Georgia, serif; color: #2f3a52; }
+.options { display: flex; flex-wrap: wrap; gap: 5px; }
+.options button { min-height: 36px; padding: 5px 9px; border: 1px solid #b9c2d3; border-radius: 3px; background: #fff; color: var(--l-paper-ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.options button:hover { border-color: var(--l-magenta); }
+.options button[aria-checked="true"] { border-color: var(--l-magenta); background: var(--l-magenta); color: #fff; }
+.ruleSummary { margin: 0; padding: 8px 10px; list-style: none; display: grid; gap: 5px; border: 1px solid var(--l-line); border-radius: 4px; background: var(--l-panel); font-size: 13px; line-height: 1.4; }
+.ruleSummary small { display: block; font-size: 11px; color: var(--l-muted); }
+
+/* Days played on the checklist. */
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.step { padding: 8px 10px; border: 1px solid #4f8f69; border-radius: 4px; background: #1f3329; font-size: 13px; animation: drop .3s ease-out; }
+.step[data-correct="false"] { border-color: #a34b63; background: #3a1f2c; }
+.step p { margin: 3px 0 0; line-height: 1.45; }
+.step details { margin-top: 4px; }
+.step summary { cursor: pointer; font-weight: 700; color: var(--l-amber); }
+.goals { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
+.goals[data-judged] { padding-left: 0; list-style: none; }
+.goals li[data-passed="true"] { color: var(--l-good); }
+.goals li[data-passed="false"] { color: var(--l-bad); }
+.compare { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.compare caption { margin-bottom: 4px; text-align: left; font-weight: 700; }
+.compare th, .compare td { padding: 5px 6px; border-bottom: 1px solid var(--l-line); text-align: left; }
+.compare thead th { color: var(--l-muted); font-weight: 600; }
+
+@keyframes drop { from { transform: translateY(-6px); opacity: 0; } }
+@keyframes double { from { transform: translate(-6px, -5px); opacity: 0; } }
+
+@media (max-width: 700px) {
+  .desk { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 72vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .papers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fates { grid-template-columns: minmax(0, 1fr); }
+  .tally, .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step, .ghost { animation: none; }
+  .overlay[data-overlay="same"] { box-shadow: none; }
+}
+
+/* Layout A (the conversation box over the room): the row of papers to slide the reply onto, above the answers, and the
+   examples on a checklist page for a kind not met yet. The box is light stone, so these use the shared tokens. */
+/* One row at desktop width, so the box keeps its answers in view when a hint or a second lay adds a line. */
+.slide { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
+.slideLabel { margin-right: 2px; color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.slidePaper { position: relative; min-height: 30px; padding: 2px 7px; white-space: nowrap; border: 1px solid var(--stone-7); border-radius: var(--r-sm); background: var(--stone-1); color: var(--stone-12); font: inherit; font-size: var(--fs-1); cursor: pointer; }
+.slidePaper:hover { border-color: var(--green-9); background: var(--green-3); }
+.slidePaper[data-tried] { background: var(--stone-3); }
+.slidePaper[data-tried]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--stone-9); vertical-align: middle; }
+.slidePaper[aria-pressed="true"] { border-color: var(--stone-12); background: var(--stone-12); color: var(--stone-1); }
+.slidePaper[aria-pressed="true"]::before { background: var(--stone-1); }
+.rowExample { margin: 0; color: var(--stone-11); font-size: var(--fs-1); line-height: 1.4; }
+/* On a phone the papers stay one row that scrolls sideways, so the answers aren't pushed off the first screen. */
+@media (max-width: 700px) {
+  .slide { flex-wrap: nowrap; gap: 4px; overflow-x: auto; margin-right: calc(-1 * var(--sp-4)); padding-right: var(--sp-4); scrollbar-width: none; }
+  .slide::-webkit-scrollbar { display: none; }
+  .slideLabel { flex: none; }
+  .slidePaper { flex: none; padding: 2px 8px; }
+}
+/* After a fixed outdated line: the old paper is still in the Project, and the learner picks the step that stops the
+   repeat. Quiet, under the result; the pick shows its answer in place. */
+.followUp { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--stone-6); }
+.followAsk { margin: 0; color: var(--stone-12); font-size: var(--fs-2); font-weight: var(--fw-strong); line-height: 1.4; }
+.followChoices { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.followChoices button { min-height: 36px; padding: 4px 12px; border: 1px solid var(--stone-7); border-radius: var(--r-sm); background: var(--stone-1); color: var(--stone-12); font: inherit; font-size: var(--fs-1); cursor: pointer; }
+.followChoices button:hover { border-color: var(--green-9); background: var(--green-3); }
+.followResult { margin: 0; color: var(--stone-11); font-size: var(--fs-1); line-height: 1.45; }
+.followResult[data-correct="true"] { color: var(--green-11); }
+.followResult[data-correct="false"] { color: var(--red-11); }

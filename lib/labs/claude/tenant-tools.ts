@@ -221,7 +221,7 @@ export const tenantToolsLab: LabMission<unknown, GatewayInput, GatewayOut> = {
   provider: "anthropic",
   track: "architect-professional",
   objectives: ["3.1", "3.2", "3.7", "3.8"],
-  station: "Service identity matrix",
+  station: "Key bench",
   speaker: "Sam Okafor",
   opening: "Last week a caller changed a tenant field and got another shop’s job. Triage can see payroll, and an agent now reads the nightly parts files.",
   task: "Write the gateway’s authz.json and replay Tuesday’s traffic against a model that does whatever it reads.",

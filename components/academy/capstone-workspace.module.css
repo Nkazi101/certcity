@@ -39,7 +39,7 @@
   gap: 7px;
   color: #405849;
   font-size: .84rem;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .editor {
@@ -142,7 +142,7 @@
 .brief p:first-child {
   color: var(--case-detail);
   font-size: .8rem;
-  font-weight: 720;
+  font-weight: 700;
 }
 
 .sceneIcon {
@@ -180,7 +180,7 @@
 .results h4 {
   color: var(--case-accent);
   font-size: 1rem;
-  font-weight: 760;
+  font-weight: 700;
 }
 
 .source h4 {
@@ -202,7 +202,7 @@
   padding: 11px 3px;
   color: var(--case-accent);
   cursor: pointer;
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -281,7 +281,7 @@
   padding: 0 5px;
   color: var(--case-accent);
   font-size: .85rem;
-  font-weight: 760;
+  font-weight: 700;
 }
 
 .fields fieldset > div {
@@ -293,7 +293,7 @@
 .fields label > span,
 .field > label {
   color: var(--case-accent);
-  font-weight: 690;
+  font-weight: 700;
 }
 
 .field > label.fileName {
@@ -378,7 +378,7 @@
   width: fit-content;
   color: var(--case-accent);
   cursor: pointer;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .example pre {
@@ -434,12 +434,12 @@
   width: 100%;
   gap: 4px;
   color: var(--case-accent);
-  font-weight: 690;
+  font-weight: 700;
 }
 
 .error {
   color: #842e1c;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .preview,
@@ -457,7 +457,7 @@
 .preview h5 {
   color: var(--case-accent);
   font-size: .86rem;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .console {
@@ -547,7 +547,7 @@
 
 .meter[data-over="true"] {
   color: #842e1c;
-  font-weight: 680;
+  font-weight: 700;
 }
 
 .meter meter {
@@ -597,7 +597,7 @@
 
 .results li span {
   font-size: .79rem;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .history {
@@ -610,7 +610,7 @@
 .history summary {
   color: var(--case-accent);
   cursor: pointer;
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.5;
 }
 
@@ -624,7 +624,7 @@
   margin-inline-start: 8px;
   color: var(--case-detail);
   font-size: .82rem;
-  font-weight: 550;
+  font-weight: 600;
 }
 
 .history .results {
@@ -652,7 +652,7 @@
 }
 
 .archivedArtifact dt {
-  font-weight: 680;
+  font-weight: 700;
 }
 
 @media (max-width: 760px) {

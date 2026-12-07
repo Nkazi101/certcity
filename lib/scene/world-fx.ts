@@ -49,7 +49,10 @@ export function createWorldFx() {
     if (patched.has(material)) return;
     patched.add(material);
     material.defines = { ...material.defines, FX_MODE: mode(material) };
-    material.onBeforeCompile = (shader) => {
+    // Keep a material's own shader patch (e.g. the clothes on dressed people) and layer the world effects on top.
+    const own = material.onBeforeCompile.bind(material);
+    material.onBeforeCompile = (shader, renderer) => {
+      own(shader, renderer);
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", `#include <common>

@@ -247,6 +247,23 @@ export function buildDepot(kit: ModelKit, scene: THREE.Scene, onArtState: (state
     return tray;
   });
   const indicator = kit.box(queue, [.403, -.052, .043], [.144, .11, .122], kit.material("#d9a443"), true);
+
+  // Parcels whose owners were told "no order found" although the order exists. They pile up by the packing bench, each
+  // with a red tag, for as long as the shift owes those customers a call. Kept out of the batched room so they can show.
+  const strandedSpots: readonly [number, number, number][] = [[6.55, 0, .55], [6.55, 0, -.25], [6.55, .56, .15], [5.75, 0, .2], [5.75, .56, .2], [6.55, 1.12, .15]];
+  const strandedTag = kit.material("#c2412d");
+  const stranded = strandedSpots.map(([x, y, z], index) => {
+    const box = kit.group(scene, [x, .31 + y, z], index % 2 ? .12 : -.08);
+    parcel(kit, box, 0, 0, 0, .9, "#c9a074");
+    kit.box(box, [.2, .5, .29], [.24, .16, .02], strandedTag);
+    box.visible = false;
+    return box;
+  });
+  // Turned toward the default camera (which looks in from +x/+z) so its text reads.
+  const strandedSign = kit.group(scene, [6.0, .31, 1.3], Math.PI / 4);
+  kit.box(strandedSign, [0, .55, 0], [.06, 1.1, .06], kit.material("#7a5a46"), true);
+  kit.sign(strandedSign, "TOLD “NO ORDER”", [0, 1.2, .04], 1.5, ["#8f2d1f", "#fbe7d6"]);
+  strandedSign.visible = false;
   const normalStatus = kit.material("#66ab84");
   const busyStatus = kit.material("#d9a443");
   const idleStatus = kit.material("#658382");
@@ -267,6 +284,9 @@ export function buildDepot(kit: ModelKit, scene: THREE.Scene, onArtState: (state
     },
     setRoomReaction(state, immediate) {
       shiftActors.set(state, immediate);
+      const count = Math.min(state?.stranded ?? 0, stranded.length);
+      stranded.forEach((box, index) => { box.visible = index < count; });
+      strandedSign.visible = count > 0;
     },
     setStationOutcome: shiftActors.stations.set,
     reactionFocus: shiftActors.focus,

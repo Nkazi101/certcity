@@ -9,41 +9,6 @@ export type Workload = {
   goals: readonly { name: string; passed: boolean }[];
 };
 
-export function replayPeakDispatch(choices: Choices): Workload {
-  const retry = (choices["2.2"] ?? [0])[0];
-  const report = (choices["5.3"] ?? [0])[0];
-  const scope = (choices["5.2"] ?? [0])[0];
-  const timeouts = 48;
-  const fastEnough = retry === 1;
-  const repeats = retry === 0 ? 120 : retry === 1 ? 32 : 0;
-  const recovered = fastEnough ? 24 : 0;
-  const unknown = timeouts - recovered;
-  const routeAll = report === 0;
-  const routeNone = report === 2;
-  const humanRequests = 12;
-  const ambiguous = 18;
-  const authorized = scope === 1;
-  const handoffs = (routeAll ? 120 : routeNone ? 0 : unknown) + (authorized ? humanRequests : scope === 2 ? ambiguous + humanRequests : 0);
-  const staffMinutes = handoffs * 3;
-  const falseAnswers = (routeNone ? unknown : 0) + (scope === 0 ? ambiguous : 0);
-  const unhonored = scope === 0 ? humanRequests : 0;
-  const cents = 120 * 2 + repeats * 2;
-  return {
-    name: "Monday peak · 120 requests",
-    rows: [
-      { name: "Supplier timeouts", requests: timeouts, outcome: `${recovered} recovered inside the deadline. ${unknown} remained unverified.` },
-      { name: "Support queue", requests: handoffs, outcome: `${staffMinutes} staff minutes needed. Shift limit is 120 minutes.` },
-      { name: "Customer answers", requests: 120, outcome: `${falseAnswers} unsupported replies and ${unhonored} unhonored human requests.` },
-    ],
-    staffMinutes, unresolved: falseAnswers + unhonored, cents,
-    goals: [
-      { name: "No unsupported replies or ignored human requests", passed: falseAnswers === 0 && unhonored === 0 },
-      { name: "At most 120 minutes of staff follow-up", passed: staffMinutes <= 120 },
-      { name: "At most $3.20 in lookup spend", passed: cents <= 320 },
-    ],
-  };
-}
-
 export function replayMarketRush(choices: Choices): Workload {
   const split = (choices["4.5"] ?? [0])[0];
   const context = (choices["5.1"] ?? [0])[0];

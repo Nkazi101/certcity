@@ -164,8 +164,9 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
   }
 
   function upgradeWalker(root: THREE.Object3D, name: string, phase = 0, district?: DistrictId) {
-    // Lean tier keeps the one-draw stand-in figure; the walker models cost five skinned draws each.
-    if (kit.lean) return;
+    // Lean tier keeps the one-draw stand-in figure; full tier dresses the stand-in instead (people.ts), so these older
+    // walker models only load if dressed people are unavailable.
+    if (kit.lean || kit.people) return;
     void load(name).then(({ scene: model, animations }) => {
       if (disposed) return;
       const person = cloneSkeleton(model);

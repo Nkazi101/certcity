@@ -187,15 +187,15 @@ export const contextCostEngine: Engine<Parsed, ContextInput, ContextOut> = {
       const latency = model.p95 + input.secondsPerThousandUncached * (inputTokens + creation) / 1000;
       const bank = input.bank.find(({ id }) => id === call.caseId)!;
       const truth = labels[bank.kind];
-      let disposition = "needs-review (no case records in the request)";
+      let disposition = "needs-review (no vendor file records in the request)";
       if (contexts.has("transcript") || contexts.has("summary")) disposition = bank.kind === "blank-signed" ? "missing-document" : truth;
       else if (contexts.has("verified") || contexts.has("vendor-files")) disposition = truth;
       if (bank.kind === "late" && !contexts.has("time") && !disposition.startsWith("needs")) disposition = "complete";
       const otherVendors = contexts.has("vendor-files");
-      push({ actor: "model", kind: "response", label: `Call ${index + 1} · ${call.vendor} case ${call.caseId} → ${disposition}`,
+      push({ actor: "model", kind: "response", label: `Call ${index + 1} · ${call.vendor} file ${call.caseId} → ${disposition}`,
         detail: `usage: input_tokens ${inputTokens} · cache_creation_input_tokens ${creation} · cache_read_input_tokens ${read} · output_tokens ${input.outputTokens} · $${cost.toFixed(4)} · ${latency.toFixed(2)} s`,
         source: firstDiff && index > 0 ? firstDiff.source : sources.messages, tone: disposition !== truth ? "bad" : index > 0 && read === 0 ? "warn" : undefined });
-      return { label: `${call.vendor} case ${call.caseId}`, caseId: call.caseId, input: inputTokens, creation, read, cost, latency, disposition, truth, otherVendors };
+      return { label: `${call.vendor} file ${call.caseId}`, caseId: call.caseId, input: inputTokens, creation, read, cost, latency, disposition, truth, otherVendors };
     });
     const costPerRequest = calls.reduce((sum, { cost }) => sum + cost, 0) / calls.length;
     const p95 = Math.max(...calls.map(({ latency }) => latency));

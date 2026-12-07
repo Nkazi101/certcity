@@ -360,7 +360,7 @@ export function roomSavedArt(kit: ModelKit, incoming: THREE.Group, finished: THR
     kit.cylinder(finished, [2.39, 2.185, -3.696], .17, .045, kit.material("#8cb38b")).rotation.x = Math.PI / 2;
     return true;
   }
-  if (mission === "supplier-invoices" || mission === "kitchen-extract") {
+  if (mission === "kitchen-extract") {
     paper(kit, incoming, x + .68, height + .045, z + .125, -.47, "#eed6ae", "#b96341");
     paper(kit, finished, x + 1.41, height + .103, z + .25, -.034, "#f4d3ac", "#a96745");
     paper(kit, finished, x + 1.41, height + .137, z + .25, .085, "#f4e4c3", "#527061");

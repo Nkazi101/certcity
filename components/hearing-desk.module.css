@@ -1,0 +1,20 @@
+/* The Old Courthouse hearing. All three stages sit in the shared conversation box (data-dock="talk",
+   components/missions/work-layouts.tsx), which globals.css places over the room; the bench, the brief board, the stand,
+   the hold tray, the signing desk and the rollout map answer in the room (lib/scene/hearing-room.ts). This module only
+   gives the section its base frame, in the design tokens. Every selector is scoped under one of this module's classes. */
+.desk {
+  position: absolute; z-index: 6; top: 76px; left: 16px; bottom: 16px; width: min(560px, max(460px, 40vw), calc(100vw - 32px));
+  display: flex; flex-direction: column; border: 1px solid var(--stone-5); border-radius: var(--r-lg);
+  background: var(--stone-1); color: var(--stone-12); box-shadow: var(--lift-2); overflow: hidden; font-size: 14px;
+}
+.desk :global(.module-progress-card) { color: var(--stone-12); }
+.desk button:focus-visible, .desk label:focus-within { outline: 3px solid var(--signal-9, currentColor); outline-offset: 2px; }
+@media (max-width: 700px) {
+  .desk { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 72vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+}
+/* The board line a result wrote, mirrored under the result (the board itself is small in the room). */
+.boardRow { margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--green-9); border-radius: 6px; background: var(--stone-2); color: var(--stone-12); line-height: 1.4; }
+.boardRow span { display: block; color: var(--stone-11); font-size: 12px; font-weight: 600; }
+.boardRow em { font-style: normal; font-weight: 600; color: var(--green-11); }
+.boardRow[data-struck] { border-left-color: var(--red-11); }
+.boardRow[data-struck] em { color: var(--red-11); }

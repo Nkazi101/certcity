@@ -10,6 +10,7 @@ import type {
 } from "../../lib/claude/assignment-work";
 import type { ReactNode } from "react";
 import styles from "./station-workbench.module.css";
+import { GlossTree } from "../glossary/gloss-tree";
 
 type WorkProps<T extends AssignmentWork> = {
   value: T;
@@ -82,7 +83,7 @@ function KitchenCounter({ value, change, ...actions }: WorkProps<KitchenWork>) {
     change({ ...value, examples });
   }
 
-  return <section className={`assignment-work kitchen-counter ${styles.kitchenCounter}`} aria-labelledby="kitchen-work-title">
+  return <GlossTree><section className={`assignment-work kitchen-counter ${styles.kitchenCounter}`} aria-labelledby="kitchen-work-title">
     <header className="assignment-work-heading">
       <h3 id="kitchen-work-title">Receiving counter</h3>
     </header>
@@ -163,7 +164,7 @@ function KitchenCounter({ value, change, ...actions }: WorkProps<KitchenWork>) {
       </div>}
     </div>
     <WorkActions {...actions} ready={!!batch?.passes.every(Boolean)} message={batch ? "Review the batch results above." : "Run the batch to check your changes."} />
-  </section>;
+  </section></GlossTree>;
 }
 
 type PrintFile = "instructions" | "skill" | "rule" | "example";
@@ -181,9 +182,9 @@ function PrintworksRepository({ value, change, ...actions }: WorkProps<PrintWork
     : "";
   const teamExample = "examples/approved-proof.md";
 
-  return <section className="assignment-work print-repository" aria-labelledby="print-work-title">
+  return <GlossTree><section className="assignment-work print-repository" aria-labelledby="print-work-title">
     <header className="assignment-work-heading">
-      <h3 id="print-work-title">Proof workstation</h3>
+      <h3 id="print-work-title">Shop's shelf</h3>
       <p>Give both shifts the same release procedure. Keep the paper-size rule out of billing.</p>
     </header>
     <div className="print-ide">
@@ -266,7 +267,7 @@ function PrintworksRepository({ value, change, ...actions }: WorkProps<PrintWork
       </div>}
     </section>
     <WorkActions {...actions} ready={showCheckout && result.passes.every(Boolean)} message={showCheckout ? "Check the evening shift results above." : "Run a clean checkout to check your changes."} />
-  </section>;
+  </section></GlossTree>;
 }
 
 function ArchiveTable({ value, change, ...actions }: WorkProps<ArchiveWork>) {
@@ -280,9 +281,9 @@ function ArchiveTable({ value, change, ...actions }: WorkProps<ArchiveWork>) {
   const sameDispatch = !!dispatched && dispatched.south === value.south && dispatched.keepRegister === value.keepRegister
     && dispatched.parallel === value.parallel && dispatched.access === value.access && dispatched.packets === value.packets;
 
-  return <section className="assignment-work archive-table" aria-labelledby="archive-work-title">
+  return <GlossTree><section className="assignment-work archive-table" aria-labelledby="archive-work-title">
     <header className="assignment-work-heading">
-      <h3 id="archive-work-title">Research table</h3>
+      <h3 id="archive-work-title">Map table</h3>
       <p>The editor needs the verified records today. Keep completed work, assign the missing search, and account for any gaps.</p>
     </header>
     <div className="archive-desks">
@@ -345,7 +346,7 @@ function ArchiveTable({ value, change, ...actions }: WorkProps<ArchiveWork>) {
       </section>
     </div>
     <WorkActions {...actions} ready={brief === value && !!sameDispatch && result.passes.every(Boolean)} />
-  </section>;
+  </section></GlossTree>;
 }
 
 export function AssignmentWorkArea({ id, draft, savedWork, busy, change, save }: {

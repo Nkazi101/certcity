@@ -94,9 +94,6 @@ const layouts: Record<string, WorkLayout> = {
   "market-close": { kind: "lanes", sections: [
     section("Service queues", "live", "batch"), section("Confirmed order record", "date"), section("Audit slots", "hand", "other"),
   ] },
-  "dispatch-monday-peak": { kind: "lanes", sections: [
-    section("Temporary failures", "retry", "unknown"), section("Staff queue", "human"), section("Similar shipment labels", "ambiguity"),
-  ] },
   "market-rush": { kind: "lanes", sections: [
     section("Live counter and overnight archive", "live"), section("Order provenance", "state"), section("Inspection table", "hand", "sample"),
   ] },

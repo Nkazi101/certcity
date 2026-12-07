@@ -193,7 +193,7 @@ export const releaseReviewLab: LabMission<unknown, InvestigationInput, Investiga
   provider: "anthropic",
   track: "architect-foundations",
   objectives: ["1.6", "1.7", "3.4", "3.5", "5.4"],
-  station: "Migration dependency desk",
+  station: "War-room wall",
   speaker: "Priya Shah",
   opening: "The label fix is ready. The identifier change passed its own folder’s test and broke the nightly import.",
   task: "Write the runbook for today’s sessions, the expected-results table that decides which repair ships, and the handoff note for after compaction.",

@@ -3,7 +3,7 @@ import type { Casework } from "../casework";
 
 export const associateCases = {
   "enrollment-replies": {
-    station: "Family inbox", view: "document",
+    station: "Light table", view: "document",
     opening: "We sent last year’s deadline to a family. Can you get the next three replies ready before we open?",
     task: "Use the papers on Jordan’s desk to edit the deadline line and decide how the office should handle dates it cannot confirm.",
     brief: {
@@ -74,7 +74,7 @@ export const associateCases = {
     objectives: ["2.3", "2.4"],
   },
   "market-bulletin": {
-    station: "Bulletin editor", view: "document",
+    station: "Composing bench", view: "document",
     opening: "The Friday draft tells vendors to arrive at the wrong time. I have their forms and the sheet I signed.",
     task: "Set the lines for the vendor and staff drafts and decide where they go next.",
     brief: {
@@ -162,7 +162,7 @@ export const associateCases = {
     objectives: ["1.1", "1.2", "2.1", "2.5", "4.4"],
   },
   "school-notice-pilot": {
-    station: "Notice and intake desk", view: "document",
+    station: "Pilot scoreboard", view: "document",
     opening: "The friendly rewrite lost the document checklist. Families now have to call us to find out what’s missing.",
     task: "Repair the outgoing notice and intake form, then compare the trial effort using the office log.",
     brief: {
@@ -246,7 +246,7 @@ export const associateCases = {
     objectives: ["1.3", "2.2", "4.1", "4.3", "4.5"],
   },
   "library-activity-kit": {
-    station: "Program kit table", view: "document",
+    station: "Prep table", view: "document",
     opening: "Last time the catalog imported an idea that the board hadn’t approved. Can you put the summer kit and import together?",
     task: "Assemble the staff kit. Keep the approved activities, optional ideas and machine import in their own places.",
     brief: {
@@ -257,7 +257,7 @@ export const associateCases = {
     },
     prebrief: {
       concept: "Match the output to its consumer and the model to the measured workload: people need editable documents, programs need exact formats, and a fresh chat only knows what you give it.",
-      terms: [["Something staff can edit", "Artifact"], ["A list a program can read", "Structured JSON output"],
+      terms: [["Something staff can edit", "Shared doc Artifact"], ["A list a program can read", "Structured JSON output"],
         ["Faster model when it’s good enough", "Model tier choice (speed, cost, capability)"], ["What the new chat knows", "Context window and memory across chats"]],
       contrast: {
         good: "A school sends parents a readable newsletter and sends the district database a CSV of enrollment counts.",
@@ -268,17 +268,17 @@ export const associateCases = {
       ["Signed minutes · June 4", "Paper Bridges P-18 and Shadow Theater S-26 approved. Rain plan pending."],
       ["Ideas whiteboard", "Rooftop astronomy R-31 proposed after the vote. The youth team asked for an indoor alternative."],
       ["Catalog contract", "The importer reads a JSON array of program ID strings and rejects any other shape. It compares each ID with the signed minutes."],
-      ["Model trial", "Quick labeled 18/20 routine forms in 12 s. Deep labeled 18/20 in 24 s. On conflicting minutes, Quick got 4/10 and Deep got 9/10. Minimums: 18 routine, 8 conflicting."],
-      ["Handoff note", "Next week’s team opens a new chat with no access to this one. Parents will ask them when each event runs."],
+      ["Model trial", "Two Claude model tiers were tried: Quick (smaller and faster) and Deep (more capable, slower). Quick labeled 18/20 routine forms in 12 s. Deep labeled 18/20 in 24 s. On conflicting minutes, Quick got 4/10 and Deep got 9/10. Minimums: 18 routine, 8 conflicting."],
+      ["Handoff note", "Next week’s team opens a new chat with no access to this one. Parents will ask them which events are confirmed."],
     ],
     fields: [
       f("kit", "Editable staff kit contains", "2.6", [
-        answer("Bridges + Theater", "An editable document with the two voted programs and their instructions.", "Artifact (editable output for people)"),
+        answer("Bridges + Theater", "A doc librarians can edit, with the two voted programs and their instructions.", "Shared doc Artifact (editable output for people)"),
         o("All three ideas", "Mixes a proposal with voted programs.", "Every idea discussed is approved"),
         o("Rooftop astronomy", "Gives staff only the unvoted proposal.", "The newest idea is the priority"),
         o("Approved IDs list", "Gives people a machine list they cannot use to run an activity.", "One output format serves every consumer", "Structured output"),
       ], h("Librarians can’t run an activity from what they received. Reread the Signed minutes and ask what a person needs in hand to lead a session.",
-        "Choosing an output format starts with the consumer. People who will revise and use content need an editable document — in Claude.ai, an Artifact they can iterate on — containing only approved material. A bare ID list or a mixed set of ideas fails that reader even if it is accurate.",
+        "Choosing an output format starts with the consumer. People who will revise and use content need a document they can edit themselves, containing only approved material — in Claude.ai, a doc Artifact shared with them as editors, or a Word file. An Artifact Claude builds in chat without a template changes only when someone asks Claude, and every Artifact starts private to its maker. A bare ID list or a mixed set of ideas fails that reader even if it is accurate.",
         "A kitchen manager asks for the approved spring menu as an editable document chefs can annotate, and keeps the list of dish codes for the point-of-sale system separate.")),
       f("ideas", "Rooftop astronomy goes in", "1.4", [
         o("Approved kit", "Presents an unvoted idea as an approved program.", "Brainstormed output is decided output"),
@@ -336,7 +336,7 @@ export const associateCases = {
     retest: r("Another staff member starts the handoff", "They cannot see your earlier chat or its brainstorming.", ["handoff"],
       "The new chat answers a parent with a guess, or repeats a rejected idea as a plan.",
       "The fresh context received too little verified information or too much unrelated material.",
-      "The new kit preview starts with the verified event dates and links to their records."),
+      "The new kit preview starts with the two programs approved in the signed June 4 minutes and links to that record."),
     output: ({ kit, ideas, import: payload, handoff }) => [
       ["Staff kit", (kit === "Bridges + Theater" ? "Paper Bridges\nBuild a span between two tables and test how many counters it holds.\n\nShadow Theater\nPair children up to tell a story with paper silhouettes." : String(kit)) + `\n\nRooftop astronomy → ${ideas}\nHandoff → ${handoff}`],
       ["Catalog payload", String(payload)],
@@ -345,7 +345,7 @@ export const associateCases = {
     objectives: ["1.4", "2.6", "3.2", "3.4"],
   },
   "kitchen-billing-audit": {
-    station: "Refund ledger", view: "document",
+    station: "Kitchen pass", view: "document",
     opening: "A refund from last week appears as a new sale. The supplier changed the export Tuesday.",
     task: "Compare the same order in both files, change the rule and verify the next summary.",
     brief: {
@@ -432,7 +432,7 @@ export const associateCases = {
     objectives: ["3.3", "7.1", "7.2", "7.3"],
   },
   "community-policy": {
-    station: "Application sorting desk", view: "document",
+    station: "Outgoing tray", view: "document",
     opening: "Applications are waiting for dates. I can share themes with the analysis team if we keep personal details here.",
     task: "Prepare a safe outgoing packet and decide what a staff member still needs to do.",
     brief: {

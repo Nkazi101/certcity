@@ -215,7 +215,7 @@ export const vendorBatchLab: LabMission<unknown, BatchInput, BatchOut> = {
   provider: "anthropic",
   track: "developer-foundations",
   objectives: ["2.3", "2.4", "5.4", "6.2"],
-  station: "Archive batch terminal",
+  station: "Loading dock",
   speaker: "Dev Shah",
   opening: "Last night’s archive import wrote one order’s data into another’s row, imported two orders twice, and never once read the handbook from cache.",
   task: "Write tonight’s batch, the shared system prompt, and the import plan. Then run the night.",

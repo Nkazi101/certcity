@@ -6,8 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "typecheck": "tsc --noEmit",
-    "check:claude": "node scripts/check-claude-content.cjs && node scripts/check-claude-capstones.cjs && node scripts/check-claude-evidence.cjs && node scripts/check-labs.cjs && node scripts/check-glossary.cjs",
-    "check:city": "node scripts/check-city-routes.cjs && node scripts/check-dispatch-shift.cjs && node scripts/check-shifts.cjs && node scripts/check-today.cjs",
+    "check:claude": "node scripts/check-claude-content.cjs && node scripts/check-claude-capstones.cjs && node scripts/check-claude-evidence.cjs && node scripts/check-labs.cjs && node scripts/check-focus.cjs && node scripts/check-orientation.cjs && node scripts/check-glossary.cjs",
+    "check:city": "node scripts/check-city-routes.cjs && node scripts/check-dispatch-shift.cjs && node scripts/check-dispatch-rules.cjs && node scripts/check-missions.cjs && node scripts/check-night.cjs && node scripts/check-map.cjs && node scripts/check-crib.cjs && node scripts/check-wall.cjs && node scripts/check-shelf.cjs && node scripts/check-lanes.cjs && node scripts/check-pipeline.cjs && node scripts/check-bulletin.cjs && node scripts/check-recipe.cjs && node scripts/check-redaction.cjs && node scripts/check-kit-table.cjs && node scripts/check-scoreboard.cjs && node scripts/check-reference-project.cjs && node scripts/check-ticker.cjs && node scripts/check-forms.cjs && node scripts/check-release-yard.cjs && node scripts/check-breakers.cjs && node scripts/check-hearing.cjs && node scripts/check-catalog.cjs && node scripts/check-binder.cjs && node scripts/check-glassware.cjs && node scripts/check-audit.cjs && node scripts/check-night-watch.cjs && node scripts/check-tubes.cjs && node scripts/check-keys.cjs && node scripts/check-freight.cjs && node scripts/check-scales.cjs && node scripts/check-engine.cjs && node scripts/check-console.cjs && node scripts/check-race.cjs && node scripts/check-seats.cjs && node scripts/check-till.cjs && node scripts/check-light-table.cjs && node scripts/check-shifts.cjs && node scripts/check-proof-overlap.cjs && node scripts/check-city-impact.cjs && node scripts/check-today.cjs",
     "check:recovery": "node scripts/check-progress-recovery.cjs",
     "check:notifications": "node scripts/check-notifications.cjs",
     "check:seo": "node scripts/check-seo.cjs",
@@ -17,8 +17,9 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "5.3.0",
-    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@fontsource-variable/fraunces": "5.3.0",
+    "@fontsource-variable/public-sans": "5.3.0",
+    "@fontsource/commit-mono": "5.3.0",
     "@supabase/supabase-js": "2.119.0",
     "@vercel/analytics": "2.0.1",
     "@vercel/speed-insights": "2.1.0",

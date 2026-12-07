@@ -1,15 +1,15 @@
 import { decision as step, workbench } from "./missions";
 import type { Mission } from "./missions";
-import { replayMarketRush, replayPeakDispatch } from "./workload";
+import { replayMarketRush } from "./workload";
 
 const track = "architect-foundations";
 
 export const architectMissions: readonly Mission[] = [
   {
-    id: "dispatch-lookup", track, kind: "dispatch", place: "dispatch", title: "Repair the order lookup",
+    id: "dispatch-lookup", track, kind: "dispatch", place: "dispatch", title: "Run the order counter",
     brief: "Customers are getting ‘order not found’ replies during supplier timeouts.",
-    specialist: "Follow T-17 from the lookup gateway to the customer reply.",
-    workload: "1,000 support requests in one simulated week", measure: "Dispatch service targets",
+    specialist: "Work the counter by hand, set the rules Claude follows, then hold them through the Monday peak.",
+    workload: "A normal day and a 30-customer peak day", measure: "Peak day limits",
     objectives: ["2.2"], itemIds: ["two-failure-layers"],
   },
   workbench({
@@ -80,7 +80,7 @@ export const architectMissions: readonly Mission[] = [
       ["Replace both failed fields with null", "The ledger loses legible evidence and staff never see the discrepancy."]),
   ]),
   workbench({
-    id: "community-handoff", track, place: "community", title: "Fix room-booking handoffs",
+    id: "community-handoff", track, place: "community", title: "Fix handoffs on the booking floor",
     brief: "The booking agent changed a room after its approval was withdrawn, and a resident who asked for a person reached staff with nothing but a chat log.",
     specialist: "Malik pulled the Saturday choir session log, the notes on both hook scripts, and the desk handoff tool’s template fields.",
     workload: "Three room-booking acceptance cases", measure: "Booking checks passed",
@@ -162,7 +162,7 @@ export const architectMissions: readonly Mission[] = [
       ["Paste every file read into each new turn", "Context grows while the unresolved question is buried."]),
   ]),
   workbench({
-    id: "repair-shop-tools", track, place: "shop", title: "Give the repair desk the right tools",
+    id: "repair-shop-tools", track, place: "shop", title: "Give the repair shop the right tools",
     brief: "Sam’s assistant can edit jobs when it only needs a status check. The shared connector also disappears on a fresh workstation.",
     specialist: "The desk laid out the server notes, Gail’s ~/.claude.json and note, the triage session log, and Sam’s rules on who may do what.",
     workload: "Three tool and configuration acceptance cases", measure: "Tool checks passed",
@@ -231,29 +231,6 @@ export const architectMissions: readonly Mission[] = [
       ["Raise the threshold without looking at labels", "High-confidence handwritten errors still post."],
       ["Route risky handwriting to review and audit a sample of accepted records by form type", "Staff see the known weak segment and monitor silent errors among accepted records."],
       ["Review the lowest-confidence records across all forms", "The concentrated high-confidence handwriting errors escape the review queue."]),
-  ]),
-  workbench({
-    id: "dispatch-monday-peak", track, place: "dispatch", title: "Keep the peak shift within capacity",
-    brief: "A supplier outage hits the depot during a busy shift. Staff have two hours for follow-up and the lookup budget is $3.20.",
-    specialist: "Nia and the supplier team measured 48 timeouts. Thirty-two have time for one retry, which recovered 24 in this replay.",
-    workload: "120 requests in one simulated peak shift", measure: "Peak shift service targets",
-    requires: ["dispatch-lookup", "community-handoff", "archive-coordination"], verify: ["2.2", "5.3"], simulate: replayPeakDispatch,
-  }, [
-    step("2.2", "completed-or-disconnected", "Set the retry boundary",
-      "Each lookup attempt costs 2¢. Of 48 timeouts, 32 have deadline headroom. The fixture recovers 24 of those on retry.",
-      ["Retry every request once", "120 extra calls cost $2.40. Requests with no time left still miss their deadline."],
-      ["Retry once only with enough deadline headroom", "32 extra calls cost 64¢. The retry recovers 24 lookups."],
-      ["Skip all retries", "No extra lookup spend. All 48 timeouts need disposition."]),
-    step("5.3", "coverage-shift", "Route the remaining unknowns",
-      "A completed empty lookup proves the search found nothing. A timeout without a result proves nothing about availability. Every staffed handoff takes three minutes.",
-      ["Send all requests to staff", "The queue receives 120 cases before explicit escalation requests are considered."],
-      ["Keep verified results and hand off only unresolved lookups", "The support queue receives outstanding failures with attempt history."],
-      ["Treat unresolved lookups as empty", "Customers receive unsupported no-match replies for unverified requests."]),
-    step("5.2", "peak-human-request", "Handle escalation and ambiguous records",
-      "Twelve requests explicitly ask for staff. Eighteen other requests have two possible order matches and can be clarified. Neither group overlaps the timeouts.",
-      ["Continue automatically on both groups", "Twelve requests for a person go unhonored and eighteen orders risk false identification."],
-      ["Send the twelve explicit requests to staff and ask the others for a distinguishing detail", "Human requests are honored and ambiguous orders stay uncommitted."],
-      ["Send both groups to the staffed queue", "The queue needs ninety staff minutes before supplier failures."]),
   ]),
   workbench({
     id: "market-rush", track, place: "market-hall", title: "Run the vendor rush without missing a deadline",

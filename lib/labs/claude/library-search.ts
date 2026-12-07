@@ -295,7 +295,7 @@ export const librarySearchLab: LabMission<unknown, LoopInput, LoopOut> = {
   provider: "anthropic",
   track: "architect-foundations",
   objectives: ["1.1", "2.1", "5.6"],
-  station: "Catalog response and label",
+  station: "Reference desk · catalog search",
   speaker: "Nolan Price",
   opening: "The assistant said it would check the catalog for IMG-311, then stopped. The panel beside the photo prints a number no record contains.",
   task: "Write the request that continues the catalog lookup, the two catalog tool definitions it offers, and the panel’s source table.",

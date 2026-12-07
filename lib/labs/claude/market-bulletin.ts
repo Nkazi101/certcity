@@ -295,7 +295,7 @@ const checks: C[] = [
   {
     id: "steps-traced", objective: "1.2", title: "Every change shows its form, and unsigned forms stay visible but undecided",
     diagnosis: "Breaking the work into steps (prompt chaining) gives each step one job: pull each change with its ID, compare it with the signatures, then write from the checked list. An unsigned change is caught before any prose exists, and each line in the draft can be traced to its form. One pass over twenty forms hides both.",
-    hints: hints("Read the work-order line in the trace and find the forms with an empty approval box. Where do they end up, and can Inez tell which form each change came from?",
+    hints: hints("Read the trace line that says how the tray of forms was handled (“One pass over the tray”), then find the forms with an empty approval box. Where do they end up, and can Inez tell which form each change came from?",
       "Prompt chaining: ask for the intermediate result first (each change with its form ID), then a check of that list against signatures, then the draft. Unsigned items surface as a list Inez can see instead of disappearing or slipping in.",
       "A tax preparer lists every receipt with its number, matches the list to bank statements, and only then fills in the return. An unmatched receipt is flagged on the list before it reaches the form."),
     reveal: "1. List every change with its form ID. 2. Check each for a signature; mark unsigned ones pending. 3. Draft from the checked list.",
@@ -370,7 +370,7 @@ export const marketBulletinLab: LabMission<{ text: string }, BulletinInput, Bull
   provider: "anthropic",
   track: "associate-foundations",
   objectives: ["1.1", "1.2", "2.1", "2.5", "4.4"],
-  station: "Bulletin editor · request to Claude",
+  station: "Composing bench · request to Claude",
   speaker: "Inez Vega",
   opening: "The Friday draft tells vendors to arrive at the wrong time. Here’s the request we send Claude, and the sheet I signed.",
   task: "Rewrite the request the market sends Claude for the Friday bulletin, run it, and read both drafts before anything goes out.",

@@ -236,7 +236,7 @@ export const developerReleaseLab: LabMission<unknown, ReleaseInput, ReleaseOut> 
   provider: "anthropic",
   track: "developer-foundations",
   objectives: ["2.2", "2.6", "5.1", "5.3"],
-  station: "Release test bench",
+  station: "Rail yard",
   speaker: "Priya Shah",
   opening: "The new prompt passed the demo. It keeps picking the wrong address when customers send a correction.",
   task: "Write the release eval config and the live routing config, then run the week: Monday’s eval, Thursday’s rerun, the cohort and a day of traffic.",

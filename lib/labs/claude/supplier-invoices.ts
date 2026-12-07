@@ -169,7 +169,7 @@ export const supplierInvoicesLab: LabMission<unknown, InvoiceInput, InvoiceOut> 
   provider: "anthropic",
   track: "developer-foundations",
   objectives: ["6.3"],
-  station: "Invoice terminal",
+  station: "Adding machine",
   speaker: "Lina Ortiz",
   opening: "The importer accepted invoice 303. The printed total is valid JSON and still charges us ten dollars too much.",
   task: "Write the extraction’s output_config and the importer’s posting rule, then run this week’s supplier copies.",

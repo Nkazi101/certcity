@@ -113,7 +113,7 @@ while True:
     {
       objective: "1.2",
       title: "Coordinate specialist agents through a hub",
-      takeaway: "Put one coordinator at the center: it decomposes the request, picks only the subagents the query needs, gives each a distinct slice of scope, and loops synthesis back to targeted re-delegation until coverage criteria are met. Subagents never talk to each other directly.",
+      takeaway: "Put one coordinator at the center: it decomposes the request, picks only the subagents the query needs, gives each a distinct slice of scope, and loops synthesis back to targeted re-delegation until coverage criteria are met. Keep subagents from talking to each other directly: they can, but routing through the hub keeps logging, errors and context in one place.",
       minutes: 4,
       blocks: [
         text("In a hub-and-spoke system, the coordinator is the only agent that sees the whole task. It breaks the request into pieces, decides which specialists to call, sends each one a self-contained assignment, collects their results, checks them, and assembles the answer. Each subagent runs in its own isolated context. It does not inherit the coordinator's conversation, and it does not see what sibling agents found unless the coordinator passes that along. Isolation is a feature: a web searcher that reads forty pages does not flood the coordinator's context, because only its final report comes back."),
@@ -147,16 +147,16 @@ report = generate_report(draft)`),
     {
       objective: "1.3",
       title: "Spawn subagents with explicit, structured context",
-      takeaway: "A subagent knows only its own definition and the prompt string you hand it, so pass complete prior findings in structured form, emit parallel spawns in one response, and describe goals and quality bars rather than step-by-step procedures.",
+      takeaway: "A named subagent knows only its own definition, the project's CLAUDE.md and the prompt string you hand it (only a fork inherits the conversation), so pass complete prior findings in structured form, emit parallel spawns in one response, and describe goals and quality bars rather than step-by-step procedures.",
       minutes: 3,
       blocks: [
-        text("In the Claude Agent SDK, a coordinator starts a subagent by calling the subagent tool. The exam guide calls it the Task tool. Current docs call it the Agent tool: it was renamed in Claude Code 2.1.63, `tool_use` blocks now carry the name \"Agent\", and \"Task\" still works as an alias in settings and definitions. Either way the rule is the same: the coordinator's `allowedTools` (`allowed_tools` in Python) must list that tool, or it cannot spawn workers without a permission prompt."),
+        text("In the Claude Agent SDK, a coordinator starts a subagent by calling the subagent tool. The exam guide calls it the Task tool. Current docs call it the Agent tool: it was renamed in Claude Code 2.1.63, `tool_use` blocks now carry the name \"Agent\", and \"Task\" still works as an alias in settings and definitions. Calls to it don't ask for approval in the default permission mode, so it runs without an `allowedTools` entry; `allowedTools` (`allowed_tools` in Python) only pre-approves the tools it lists and never takes the others away."),
         text("You describe each worker with an `AgentDefinition`. The `description` tells the coordinator when to use it, the `prompt` is the worker's system prompt, and `tools` restricts what it may call. Optional fields include `model` and `disallowedTools`. Keep descriptions specific, because the coordinator picks a worker by matching the task against them."),
         code("python", "Coordinator options with two scoped subagents (Claude Agent SDK, Python)", `from claude_agent_sdk import query, ClaudeAgentOptions, AgentDefinition
 
 options = ClaudeAgentOptions(
-    # The coordinator must be allowed to spawn workers. Docs name the tool
-    # "Agent"; the exam guide and older SDK versions call it "Task".
+    # Auto-approves these tools. "Agent" (called "Task" in the exam guide and
+    # older versions) doesn't ask before running, so listing it is optional.
     allowed_tools=["Agent", "Read"],
     agents={
         "web-searcher": AgentDefinition(
@@ -528,7 +528,7 @@ async def process_refund(args):
     {
       objective: "2.3",
       title: "Scope tools per agent and steer with tool_choice",
-      takeaway: "Give each agent only the handful of tools its role needs, add narrow cross-role tools for frequent needs, and use `tool_choice` to require a tool call (\"any\") or a specific first tool (`{\"type\": \"tool\", \"name\": ...}`).",
+      takeaway: "Give each agent only the handful of tools its role needs, add narrow cross-role tools for frequent needs, and use `tool_choice` to require a tool call (\"any\") or a specific first tool on models that accept forcing. Opus 5.5 and Sonnet 5.5 return a 400 for forced choices, so use \"auto\" with strict tools there.",
       minutes: 4,
       blocks: [
         text("Every tool you attach is another option Claude must weigh on every turn. An agent with 18 tools makes worse choices than one with 4 or 5, because more similar-looking options means more chances to pick the wrong one. Tools outside an agent's specialty also invite misuse: a synthesis agent that happens to have web search will start searching instead of synthesizing what it was given, which duplicates the search agent's work and breaks the coordinator's control of scope."),
@@ -564,7 +564,7 @@ async def process_refund(args):
           ["none", "Not call tools", "A turn that must be plain text"],
         ]),
         text("A forced tool applies to one request. Force `extract_metadata` on the first call, then send follow-up requests with `auto` so Claude can choose enrichment tools based on what the metadata showed. Forced tool use is not available everywhere. Claude Opus 5.5, Claude Sonnet 5.5 and the Fable and Mythos 5.1/5.2 models reject \"any\" and named-tool choices with a 400 error, and so does manual extended thinking (`thinking: {type: \"enabled\"}`); \"auto\" and \"none\" still work. On those models, use \"auto\" with strict tools or structured outputs. Where forcing is accepted, the forced call skips thinking."),
-        exam("How the exam frames it", "When an agent misuses tools outside its role, adding prompt warnings is possible, but the production-grade fix removes those tools from that agent and offers a narrow cross-role tool where a real need exists. When the model sometimes replies with text instead of calling a tool, the fix is `tool_choice: \"any\"` (or a forced tool), not more instructions."),
+        exam("How the exam frames it", "When an agent misuses tools outside its role, adding prompt warnings is possible, but the production-grade fix removes those tools from that agent and offers a narrow cross-role tool where a real need exists. When the model sometimes replies with text instead of calling a tool, the fix is `tool_choice: \"any\"` (or a forced tool) on a model that accepts forcing, not more instructions. A forced choice is never guaranteed everywhere: on Opus 5.5 and Sonnet 5.5 it returns a 400."),
         pitfall("Forcing the same tool on every turn", "Keeping `tool_choice` pinned to one tool after the first step stops the agent from ever moving on. Force the first step, then return to `auto` or `any` for the rest of the flow."),
       ],
       terms: ["tool_choice", "auto", "any", "tool", "none", "AgentDefinition", "tools", "disallowedTools", "verify_fact", "load_document", "fetch_url", "extract_metadata"],
@@ -1008,7 +1008,7 @@ pattern on purpose at job boundaries. Do not flag it.
     {
       objective: "4.3",
       title: "Guarantee structure with tool use and JSON schemas",
-      takeaway: "Define an extraction tool whose `input_schema` is your output schema, force it with `tool_choice` (\"any\" or a named tool), and read the `tool_use` input. Use nullable fields for data that may be missing and enum values plus 'other' and detail fields for open categories. Validate meaning separately.",
+      takeaway: "Define an extraction tool whose `input_schema` is your output schema, force it with `tool_choice` (\"any\" or a named tool) where the model accepts forcing (otherwise use \"auto\" with strict tools or structured outputs), and read the `tool_use` input. Use nullable fields for data that may be missing and enum values plus 'other' and detail fields for open categories. Validate meaning separately.",
       minutes: 3,
       blocks: [
         text("Asking for JSON in plain text works most of the time and fails at scale: a missing brace, a trailing comment or an extra sentence before the object. Tool use removes that class of failure. Define a tool whose `input_schema` is the structure you want, make Claude call it, and read the structured `input` from the `tool_use` block. You never parse free text. With `strict: true` on the tool definition, the API also guarantees the input conforms to your schema. The Messages API offers a second route to the same guarantee, JSON outputs through `output_config.format` with a `json_schema`, which the exam groups with this objective."),

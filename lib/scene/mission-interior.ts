@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { makePerson } from "./actors";
+import { dressedFromPortrait } from "./portrait-looks";
 import { ModelKit } from "./model-kit";
 import { landmark } from "./sites";
 import type { Environment } from "./sites";
@@ -12,6 +13,8 @@ import { roomSavedArt, roomSceneArt } from "./room-scenes";
 import type { RoomStation } from "./room-scenes";
 import { buildRoomReplay } from "./room-replay";
 import { buildRoomReactions, createStationBadges } from "./room-reactions";
+import { packForMission } from "../missions/packs";
+import { missionRooms } from "./mission-rooms";
 import type { ReactionLayout } from "./room-reactions";
 
 const palettes: Record<RoomKind, Palette> = {
@@ -279,6 +282,36 @@ const schoolReactionLayout: ReactionLayout = {
   focus: [-1.1, -1],
 };
 
+/** The sign on each building's stake board (lib/missions/packs: scene.stake). */
+const stakeBoards: Record<string, string> = {
+  "exhibit-wall": "UNTRACEABLE FIGURES", "reprint-bin": "REPRINTS", "vendor-slips": "WRONG TOTALS", "hall-door": "DOUBLE-BOOKED",
+  "archive-map": "HIDDEN GAPS", "order-shelf": "LOST ORDERS", "phone-bench": "OUT-OF-SCOPE CALLS",
+};
+
+/** A line in front of the work station, the follow-up bench to the roomier side, and the stake board beside the bench. */
+function stationReactionLayout([sx, sz]: readonly number[], stakeText: string): ReactionLayout {
+  // The bench and stake board go toward the middle of the room (the panel covers one side on screen); the line curves toward the wall.
+  const out = sx > 0 ? -1 : 1;
+  const bx = sx + out * 3.4, bz = sz - .4;
+  const lineX = sx + .15;
+  return {
+    floor: .31,
+    slots: [[lineX, sz + 1.15], [lineX, sz + 1.9], [lineX, sz + 2.65], [lineX - out * .75, sz + 3.15], [lineX - out * 1.5, sz + 3.35], [lineX - out * 2.25, sz + 3.5]],
+    deskFacing: Math.PI,
+    entrance: [lineX - out * 2.25, 6.4],
+    arrival: [[lineX - out * 2.25, sz + 4.2]],
+    exit: [[lineX + out * .95, sz + 1.4], [lineX + out * .95, 6.5]],
+    toBench: [[lineX + out * 1.2, sz + 1.3], [bx, bz + 1.4]],
+    benchExit: [[bx, bz + 1.6], [lineX + out * .95, 6.5]],
+    benchSpots: [[bx - .6, bz + .55], [bx, bz + .55], [bx + .6, bz + .55], [bx - .3, bz + 1.15], [bx + .3, bz + 1.15], [bx + .9, bz + 1.15]],
+    benchFacing: 0,
+    bench: { x: bx, z: bz, rotation: 0, width: 2 },
+    post: { x: bx - out * 1.35, z: bz - .2, rotation: 0, text: "FOLLOW-UP" },
+    stake: { x: bx + out * .2, z: bz - 1.35, rotation: 0, text: stakeText },
+    focus: [(sx + bx) / 2, sz + 1],
+  };
+}
+
 const peopleColors = [
   ["#bd864c", "#b67957", "#503932"], ["#718b88", "#c69572", "#493830"],
   ["#a76555", "#73513f", "#302d2c"], ["#938593", "#cf9a78", "#6e4a3c"],
@@ -302,14 +335,17 @@ export function buildMissionInterior(kit: ModelKit, scene: THREE.Scene, { kind, 
   kit.box(interior, [-6.0, 1.018, 3.55], [.56, .08, .39], paper, true);
   kit.box(interior, [-5.54, 1.035, 3.57], [.45, .1, .53], kit.material(palette.accent), true);
   for (const z of [3.45, 3.51, 3.57, 3.63]) kit.box(interior, [-6.01, 1.065, z], [.35, .008, .012], kit.material(palette.trim));
-  kit.sign(interior, "CASE FILE", [-5.72, .72, 4.004], 1.53, [palette.trim, "#f8edcf"]);
+  kit.sign(interior, "MISSION FILE", [-5.72, .72, 4.004], 1.53, [palette.trim, "#f8edcf"]);
   const people = new THREE.Group();
   scene.add(people);
   const residents = [0, 1].map((index) => {
     const identity = interviews?.[index]?.id ?? kind + index;
     const hash = Array.from(identity).reduce((total, letter) => Math.imul(total, 31) + letter.charCodeAt(0), 31) >>> 0;
     const colors = peopleColors[hash % peopleColors.length];
-    return makePerson(kit, people, [...colors], .96 + (hash % 5) * .026, 1 + hash % 7, .94 + hash % 4 * .055);
+    const met = interviews?.[index];
+    // Someone you interview looks in the room the way their conversation portrait draws them.
+    return makePerson(kit, people, [...colors], .96 + (hash % 5) * .026, 1 + hash % 7, .94 + hash % 4 * .055,
+      met ? dressedFromPortrait(met.portrait, met.name) : undefined);
   });
   const workstations = {
     "kitchen-extract": [-4.45, -1.75, 4.35, 1.18, 1.5],
@@ -326,8 +362,8 @@ export function buildMissionInterior(kit: ModelKit, scene: THREE.Scene, { kind, 
     market: [1.1, -1.2, 3.2, 1.35, 1.54], school: [-3.55, -1.35, 4, 1.35, 1.54],
     courthouse: [-2.1, -1.2, 4.3, 1.15, 1.96], dispatch: [0, -2.2, 3.25, 1.2, 1.61],
   };
-  const station = workId ? workstations[workId] : missionId === "supplier-invoices" ? workstations["kitchen-extract"] : roomStations[kind];
-  const stationHeight = missionId === "supplier-invoices" || workId === "kitchen-extract" || kind === "courthouse" ? 1.51 : 1.03;
+  const station = workId ? workstations[workId] : roomStations[kind];
+  const stationHeight = workId === "kitchen-extract" || kind === "courthouse" ? 1.51 : 1.03;
   if (surface && surface !== "incident") stationEquipment(kit, interior, palette, surface, station[0], stationHeight, station[1]);
   roomSceneArt(kit, interior, kind, palette, station, missionId);
   const focusLight = new THREE.PointLight(atmosphere.sky, kind === "office" ? 13 : 17, 10, 2);
@@ -340,7 +376,12 @@ export function buildMissionInterior(kit: ModelKit, scene: THREE.Scene, { kind, 
     resident.person.rotation.y = Math.atan2(station[0] - x, station[1] - z);
   }
   if (kind === "office") residents[1].sit(.67);
-  const reactions = kind === "school" ? buildRoomReactions(kit, scene, interior, schoolReactionLayout) : null;
+  // Building missions (lib/missions) bring the line, the follow-up bench and the stake board to their station.
+  const pack = packForMission(missionId);
+  // Every building mission whose room isn't a line of people registers its staging by shape (lib/scene/mission-rooms.ts).
+  const missionRoom = pack?.scene.shape && missionRooms[pack.scene.shape] ? missionRooms[pack.scene.shape](kit, scene, interior, residents) : null;
+  const reactions = kind === "school" ? buildRoomReactions(kit, scene, interior, schoolReactionLayout)
+    : pack && !missionRoom ? buildRoomReactions(kit, scene, interior, stationReactionLayout(station, stakeBoards[pack.scene.stake] ?? pack.copy.stakeLabel.toUpperCase())) : null;
   kit.batch(interior);
   const replayArt = buildRoomReplay(kit, scene, missionId, station, stationHeight);
   const points = [
@@ -408,15 +449,45 @@ export function buildMissionInterior(kit: ModelKit, scene: THREE.Scene, { kind, 
       liveReplay = replayArt.set(replay, immediate);
       showWork();
     } : undefined,
-    setRoomReaction: reactions ? (state, immediate) => reactions.set(state, immediate) : undefined,
+    // A registered mission room reads its scene under its shape's key; a room that also has its own reactions (the
+    // school's front office) keeps them for everything else.
+    setRoomReaction: missionRoom ? (state, immediate) => {
+      const key = pack?.scene.shape ?? "";
+      missionRoom.set(state ?? null);
+      const staging = missionRoom.staging?.() ?? null;
+      const staged: readonly string[] = staging === null ? [] : typeof staging === "string" ? [staging] : staging;
+      residents.forEach(({ person }, index) => {
+        const met = interviews?.[index];
+        person.visible = !met || !staged.some((who) => who === met.name || who === met.id);
+      });
+      if (reactions && (!state || state[key] === undefined)) reactions.set(state, immediate);
+    } : reactions ? (state, immediate) => reactions.set(state, immediate) : undefined,
     setStationOutcome: badges.set,
-    reactionFocus: reactions?.focus,
+    // A staged mission frames its own set pieces (where its latest move lands, when the room reports it), not the front
+    // office counter.
+    get reactionFocus() { return missionRoom ? missionRoom.focus?.() ?? undefined : reactions?.focus; },
+    followsReaction: !!missionRoom?.focus,
+    // Read each frame, so a room can change its zoom with its state (a waiting strip close, a result wider).
+    get reactionZoom() { return missionRoom?.zoom; },
+    followsResidents: !!missionRoom?.drivesResidents,
     update(time) {
       replayArt?.update();
+      missionRoom?.update(time);
       if (reactions) reactions.update(time);
       else badges.update(time);
-      residents[0].work(time * 2.3 + .2, kind === "market" || kind === "kitchen" ? "pack" : kind === "school" ? "type" : "general");
-      residents[1].work(time * 2.7 + 1.1, kind === "kitchen" ? "scan" : kind === "office" || kind === "printshop" || kind === "archive" ? "type" : "general");
+      // People who walk their rounds carry their "Talk to" label and click area with them.
+      if (missionRoom?.drivesResidents) residents.forEach(({ person }, index) => {
+        const site = points.find(({ id }) => id === `stakeholder-${index}`);
+        if (!site) return;
+        const { x, z } = person.position;
+        site.anchor.set(x, site.anchor.y, z);
+        site.bounds.min.set(x - .425, site.bounds.min.y, z - .4);
+        site.bounds.max.set(x + .425, site.bounds.max.y, z + .4);
+      });
+      if (!missionRoom?.drivesResidents) {
+        residents[0].work(time * 2.3 + .2, kind === "market" || kind === "kitchen" ? "pack" : kind === "school" ? "type" : "general");
+        residents[1].work(time * 2.7 + 1.1, kind === "kitchen" ? "scan" : kind === "office" || kind === "printshop" || kind === "archive" ? "type" : "general");
+      }
     },
   };
 }

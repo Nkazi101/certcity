@@ -259,7 +259,7 @@ export const permitAgentLab: LabMission<unknown, ToolTurnInput, ToolTurnOut> = {
   provider: "anthropic",
   track: "developer-foundations",
   objectives: ["1.1", "1.2", "2.1", "2.5"],
-  station: "Permit request trace",
+  station: "Tube room",
   speaker: "Imani Cole",
   opening: "Case P-42 stalled after ‘I’ll check.’ The three lookups finished out of order, and the console still had this morning’s session open.",
   task: "Write the request that continues P-42 after Claude asked for three lookups.",

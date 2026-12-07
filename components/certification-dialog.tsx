@@ -3,22 +3,34 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, ClipboardCheck, GraduationCap, 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { FormEvent, RefObject } from "react";
-import { progressScope, subscribeToProgress } from "../lib/progress-storage";
+import { progressScope, readProgressItem, subscribeToProgress } from "../lib/progress-storage";
 import { dispatchStudyRequest } from "../lib/supabase/study";
 import type { DispatchStudy } from "../lib/supabase/study";
 import { useAccount } from "./account";
 import { architectFoundations, lookupResults, otherErrors } from "../lib/certification";
+import { routes } from "../lib/shifts/dispatch";
+import { ruleKinds, rulesComplete, soundRules } from "../lib/shifts/dispatch-rules";
+import { passedPeak, readRulesState } from "../lib/shifts/dispatch-rules-storage";
+import { packForMission } from "../lib/missions/packs";
+import { rulesComplete as packRulesComplete, soundRules as packSoundRules } from "../lib/missions/kit";
+import type { AnyPack } from "../lib/missions/kit";
+import { heldDay, readMissionState } from "../lib/missions/storage";
+import { optionOf, rawToBrief, sections as hearingSections } from "../lib/missions/permit-hearing";
+import type { MissionRulesState } from "../lib/missions/storage";
+import type { DispatchRulesState } from "../lib/shifts/dispatch-rules-storage";
 import type { CheckStage } from "../lib/certification";
 import { checkForAttempt, skillChecks } from "../lib/exam-practice";
 import type { SkillCheck } from "../lib/exam-practice";
 import {
-  certificationKey, dispatchPreparationSteps, emptyProgress, followupAt, followupDays, gradeAttempt, isCorrect, readCertification, updateCertification,
+  certificationKey, debriefStepIndex, dispatchPreparationSteps, emptyProgress, followupAt, followupDays, gradeAttempt, isCorrect, isDoingStep,
+  nextPreparationStep, preparationProgress, readCertification, updateCertification,
 } from "../lib/certification-progress";
 import type { CertificationProgress, SkillAttempt } from "../lib/certification-progress";
 import { missionFollowupAt, missionPreparationSteps, missionQuestions, missionFollowupQuestions, saveMissionDebrief } from "../lib/claude/pathway";
 import type { MissionRecord } from "../lib/claude/pathway";
 import { lensForMission } from "../lib/claude/assignment-lens";
 import { assignmentOutcome, hasAssignmentWork, proofPaths } from "../lib/claude/assignment-work";
+import { labFor } from "../lib/labs";
 import { replayMission } from "../lib/claude/missions";
 import type { Mission } from "../lib/claude/missions";
 import { tracks, trackHref, trackTitle } from "../lib/claude/blueprints";
@@ -54,44 +66,56 @@ function checkResult(stage: CheckStage, attempt: SkillAttempt) {
 
 type ModuleStep = { title: string; description: string; action: string; open: () => void; scheduled?: boolean };
 
-function ModulePathway({ title, intro, location, steps, completed, practice, guide, href, pathwayName, onLens, history }: {
+function ModulePathway({ title, intro, location, steps, completed, practice, practiceAction = "Try an exam question on this", guide, href, pathwayName, onLens, history }: {
   title: string;
   intro: React.ReactNode;
   location: React.ReactNode;
   steps: ModuleStep[];
   completed: readonly boolean[];
   practice: string;
+  /** The optional practice button's label (default: the exam lens). */
+  practiceAction?: string;
   guide: string;
   href: string;
   pathwayName: string;
   onLens: () => void;
   history?: React.ReactNode;
 }) {
-  const count = completed.filter(Boolean).length;
-  const next = completed.findIndex((done, index) => !done && !steps[index].scheduled);
+  // Experience first: the steps are the doing ones, and the next is the first not done that can be done now. The
+  // debrief (index-matched in `steps` and `completed`) is reading, so it's a plain link under the list, never the next step.
+  const [count, total] = preparationProgress(completed);
+  const next = nextPreparationStep(completed, (index) => !!steps[index].scheduled);
+  const debrief = steps[debriefStepIndex];
   return <>
     <div className="certification-intro">
       <h3>{title}</h3><p>{intro}</p>
       <p className="certification-muted">{location}</p>
     </div>
     <div className="preparation-progress">
-      <label htmlFor="module-progress">Your progress in this module</label><strong>{count} of {steps.length} steps</strong>
-      <progress id="module-progress" max={steps.length} value={count} />
+      <label htmlFor="module-progress">This mission’s steps</label><strong>{count} of {total} steps</strong>
+      <progress id="module-progress" max={total} value={count} />
     </div>
+    {/* A task list (GOV.UK pattern): each whole row opens its step, status is words, and only the next step is emphasised. */}
     <ol className="pathway-list">
-      {steps.map(({ title, description, action, open }, index) => (
-        <li key={title} className="pathway-row" aria-current={index === next ? "step" : undefined}>
-          <span className="pathway-icon" aria-hidden="true">{completed[index] ? <Check size={17} /> : index + 1}</span>
-          <div><h4>{title}</h4><p>{completed[index] && <strong>Done. </strong>}{index === next && <strong>Next: </strong>}{description}</p></div>
-          <button className={`button ${index === next ? "button-primary" : "button-outline"}`} type="button" onClick={open}>
-            {action} <ArrowRight size={15} aria-hidden="true" />
+      {steps.map(({ title, description, action, open }, index) => isDoingStep(index) && (
+        <li key={title} className="pathway-row" aria-current={index === next ? "step" : undefined} data-done={completed[index] || undefined}>
+          <button className="pathway-button" type="button" onClick={open}>
+            <span className="pathway-icon" aria-hidden="true">{completed[index] ? <Check size={16} /> : steps.slice(0, index + 1).filter((_, at) => isDoingStep(at)).length}</span>
+            <span className="pathway-copy"><strong>{title}</strong><small>{description}</small></span>
+            <span className={index === next ? "pathway-action pathway-action-next" : "pathway-action"}>
+              {completed[index] ? "Done" : action}{!completed[index] && <ArrowRight size={15} aria-hidden="true" />}
+            </span>
           </button>
         </li>
       ))}
     </ol>
+    {debrief && <p className="preparation-debrief">
+      <button className="button button-text" type="button" onClick={debrief.open}>{debrief.title}</button>
+      {" · "}{debrief.description}{completed[debriefStepIndex] && " Read."}
+    </p>}
     <div className="preparation-extra">
       <p><strong>Optional practice</strong> · {practice}</p>
-      <button className="button button-outline" type="button" onClick={onLens}>Try an exam question on this</button>
+      <button className="button button-outline" type="button" onClick={onLens}>{practiceAction}</button>
     </div>
     {history}
     <div className="certification-sources">
@@ -113,19 +137,21 @@ function Pathway({ progress, browserStudy, completed, unlocked, onNavigate, onDi
   const [shiftComplete] = completed;
   const { first, followup } = progress;
   const steps: ModuleStep[] = [
-    { title: "Repair the City Dispatch lookup", description: shiftComplete ? "Your repaired lookup design is saved." : "Fix false ‘order not found’ replies and save an improved lookup design.", action: shiftComplete ? "Revisit mission" : "Start mission", open: onDispatch },
-    { title: "Open the technical debrief", description: "Compare MCP responses and the recovery decisions they support.", action: "Read debrief", open: () => onNavigate("debrief") },
-    { title: "Answer the practice questions", description: first ? checkResult("first", first) : "A bike-share scenario with single- and multiple-response questions.", action: first ? "Review results" : "Start practice questions", open: () => onNavigate("first") },
-    { title: "Come back for the 7-day review", description: followup ? checkResult("followup", followup) : unlocked ? "Apply the same skills in an arts center scenario."
+    { title: "Run the City Dispatch counter", description: shiftComplete ? "Claude's rules held the peak day. Daily counter missions keep coming back as review." : "Route lookups by hand, set the rules Claude follows, then hold them through the Monday peak.", action: shiftComplete ? "Back to the counter" : "Go to the counter", open: onDispatch },
+    { title: "What changed, in exam terms", description: "How your rules did, and what each parcel label means in MCP terms.", action: "See what changed", open: () => onNavigate("debrief") },
+    { title: "Answer the practice questions", description: first ? checkResult("first", first) : "Your scored check: the counter's skills in a new place, a bike-share support desk.", action: first ? "Review results" : "Start practice questions", open: () => onNavigate("first") },
+    { title: "Come back for the 7-day review", description: followup ? checkResult("followup", followup) : unlocked ? "The same skills a week later, at an arts center's equipment desk."
       : first ? `Available ${dateFormat.format(followupAt(first))}.` : `Available ${followupDays} days after the first check.`,
       action: followup ? "See 7-day review results" : unlocked ? "Start 7-day review" : "View 7-day review", open: () => onNavigate("followup"), scheduled: !unlocked },
   ];
   return <ModulePathway title={architectFoundations.title}
-    intro={<><strong>Task {architectFoundations.task}</strong> · {architectFoundations.objective}</>}
-    location={`City Dispatch assignment · Task ${architectFoundations.task}`}
+    intro={<><strong>Task {architectFoundations.task}</strong> · {architectFoundations.objective} · also 1.1 (matching parallel tool results) and 5.2 (escalation and clarifying questions)</>}
+    location={`City Dispatch counter · Tasks ${architectFoundations.task}, 1.1 and 5.2`}
     steps={steps} completed={completed}
-    practice={progress.practiced ? "Museum exercise attempted." : "Try a museum scenario with feedback."}
-    guide={architectFoundations.guide} href="/certifications/architect-foundations" pathwayName="Architect Foundations" onLens={onLens}
+    // City Dispatch's optional practice is the counter itself: each shift ends with two unscored exam-style questions.
+    practice="Two unscored exam-style questions after each counter mission, on the customers you just served."
+    practiceAction="Go to the counter"
+    guide={architectFoundations.guide} href="/certifications/architect-foundations" pathwayName="Architect Foundations" onLens={onDispatch}
     history={(progress.previousFirst || progress.previousFollowup || browserStudy?.first || browserStudy?.followup) && <details className="preparation-history">
       <summary>Earlier practice results</summary>
       {progress.previousFirst && <button type="button" className="button button-text" onClick={() => onNavigate("previous-first")}>Original practice questions: {checkResult("first", progress.previousFirst)}</button>}
@@ -157,7 +183,7 @@ function MissionPathway({ mission, record, completed, unlocked, onNavigate, onSt
   const place = places.find(({ id }) => id === mission.place)?.name ?? "Mission building";
   const steps: ModuleStep[] = [
     { title: mission.title, description: complete ? "A mission outcome is saved." : `Meet the team and complete the work in ${place}.`, action: complete ? "Revisit mission" : "Start mission", open: onStart },
-    { title: "Open the technical debrief", description: "Review the system changes and the decisions they support.", action: "Read debrief", open: () => onNavigate("mission-debrief") },
+    { title: "What changed, in exam terms", description: "How your mission went, and the exam ideas it trained.", action: "See what changed", open: () => onNavigate("mission-debrief") },
     { title: "Answer the practice questions", description: checkScore ?? `${questions.length} original ${questions.length === 1 ? "question" : "questions"} mapped to this mission.`, action: first ? "Review results" : "Start practice questions", open: () => onNavigate("mission-check") },
     { title: "Come back for the 7-day review", description: followupScore ?? (unlocked ? `Apply the same skills to ${followupQuestions.length} held-out ${followupQuestions.length === 1 ? "question" : "questions"}.` : dueAt ? `Available ${dateFormat.format(dueAt)}.` : first ? "Retake the practice questions to schedule the 7-day review." : `Available ${followupDays} days after the first check.`),
       action: followup ? "See 7-day review results" : unlocked ? "Start 7-day review" : "View 7-day review", open: () => onNavigate("mission-followup"), scheduled: !unlocked },
@@ -205,9 +231,9 @@ function WorkDebrief({ missionId, work }: { missionId: string; work?: MissionRec
       </div>;
     case "library-retrieval-architecture":
       return <div className="mission-debrief-results">
-        <h4>Trace the selected record before tuning generation</h4>
-        <p>Q-318 tests the exact-ID path while the unfolded-sheet query tests paraphrases and ambiguity. Preserve revision metadata when indexing sections, filter superseded revisions, and inspect which candidate reaches the prompt.</p>
-        <p>Reranking improves the ambiguous fixture, but reranking every query puts fixture p95 over the service limit. Compare quality by slice with end-to-end latency. Use linked timing and status fields to locate the affected stage without collecting restricted text.</p>
+        <h4>Check what reached the model before changing the model</h4>
+        <p>When an answer is wrong, look first at which passage the search handed over. Q-318 failed because search by meaning confused it with Q-381. “Reserve a seat” failed because a retired revision could still answer. Neither was the model's fault.</p>
+        <p>Reranking fixed the hard question. Switched on for every query, it pushed p95 past the 160 ms limit. Measure quality and latency for each kind of query, and use each stage's timing and status to find the slow one without logging what researchers asked.</p>
       </div>;
     case "archive-coordination":
       return <div className="mission-debrief-results">
@@ -245,7 +271,11 @@ function MissionDebrief({ mission, record, complete, currentGuide, onComplete, o
   const questions = missionQuestions(mission);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
-  const replay = mission.kind === "workbench" && record?.choices ? replayMission(mission, record.choices) : [];
+  // A lab's own files and checks are its result. Older station decisions (saved alongside a lab outcome for compatibility)
+  // describe a different version of the mission, so they are not replayed here.
+  const lab = labFor(mission.id);
+  const labSaved = !!lab && !!record?.lab?.outcome;
+  const replay = !lab && mission.kind === "workbench" && record?.choices ? replayMission(mission, record.choices) : [];
   const exercise = caseworkFor(mission.id);
   const savedExercise = exercise && record?.casework ? replayCasework(exercise, record.casework, true) : null;
   const companionCases = currentGuide ? missionGuideCases(track.id, mission.id) : [];
@@ -257,12 +287,18 @@ function MissionDebrief({ mission, record, complete, currentGuide, onComplete, o
       <h3>What the mission teaches</h3>
       {record?.work && <p>{assignmentOutcome(record.work)}</p>}
     </div>
-    {!complete && <p>Your replay results will appear here once you save an outcome.</p>}
+    {!complete && !packForMission(mission.id) && <p>Your replay results will appear here once you save an outcome.</p>}
     <DebriefLesson missionId={mission.id} />
-    {savedExercise && <div className="mission-debrief-results">
+    {packForMission(mission.id) && <BuildingRules pack={packForMission(mission.id)!} />}
+    {!packForMission(mission.id) && savedExercise && <div className="mission-debrief-results">
       {savedExercise.checks.map(({ name, evidence, effect }) => <section key={name}>
         <h4>{name}</h4><p>{evidence}</p><p><strong>What your setup did</strong> · {effect}</p>
       </section>)}
+    </div>}
+    {lab && labSaved && <div className="mission-debrief-results">
+      <h4>What your files now do</h4>
+      <ul className="mission-debrief-checks">{lab.checks.map((check) => <li key={check.id}><Check size={15} aria-hidden="true" /> {check.title}</li>)}</ul>
+      <p>{lab.debrief}</p>
     </div>}
     {hasAssignmentWork(mission.id) && <WorkDebrief missionId={mission.id} work={record?.work} />}
     {!savedExercise && !record?.work && mission.kind === "workbench" && replay.length > 0 && <div className="mission-debrief-results">
@@ -277,7 +313,7 @@ function MissionDebrief({ mission, record, complete, currentGuide, onComplete, o
         </section>;
       })}
     </div>}
-    {!exercise && !hasAssignmentWork(mission.id) && mission.kind === "workbench" && !replay.length && <div className="mission-debrief-results">
+    {!lab && !exercise && !hasAssignmentWork(mission.id) && mission.kind === "workbench" && !replay.length && <div className="mission-debrief-results">
       <h4>What to look for in the replay</h4>
       {mission.decisions.map(({ objective, station, evidence, options }) => <section key={objective}>
         <h4>{station}</h4>
@@ -290,8 +326,8 @@ function MissionDebrief({ mission, record, complete, currentGuide, onComplete, o
       <p>{examGuideLabel(track)} · The check asks you to apply these decisions to new scenarios.</p>
       <ul className="mission-mapping">{questions.map((question) => <li key={question.id}>
         <strong>{question.objective} · {objectiveTitle(track, question)}</strong>
-        {exercise && <small>{exercise.objectives.includes(question.objective) ? "Practiced in the workbench" : "Related exam skill"}</small>}
-        {hasAssignmentWork(mission.id) && mission.kind === "workbench" && <p>{mission.decisions.find(({ objective }) => objective === question.objective)?.station} → {question.scenario}</p>}
+        {exercise && <small>{exercise.objectives.includes(question.objective) ? "Practised in this mission" : "Related exam skill"}</small>}
+        {!lab && hasAssignmentWork(mission.id) && mission.kind === "workbench" && <p>{mission.decisions.find(({ objective }) => objective === question.objective)?.station} → {question.scenario}</p>}
         <p>{skillNote(track.id, question.objective)}</p>
         <cite>{sources[question.source][0]}</cite>
       </li>)}</ul>
@@ -316,13 +352,70 @@ function MissionDebrief({ mission, record, complete, currentGuide, onComplete, o
   </>;
 }
 
+/**
+ * Desks whose rules are set as a written setup rather than one answer per kind: their pack routes are kinds of answer
+ * ("What the evidence supports"), so the debrief prints the line the learner chose instead. Each returns the chosen line
+ * for a kind, or nothing (the route's label is shown then).
+ */
+const setupLines: Partial<Record<string, () => (kind: string) => string | undefined>> = {
+  // The Old Courthouse's brief, ADR-014 (saved by components/hearing-desk.tsx under this key).
+  "permit-hearing": () => {
+    const brief = rawToBrief(readProgressItem("certcity.shift.v1.permit-hearing-brief"));
+    return (kind) => {
+      const section = hearingSections.find(({ kinds }) => (kinds as readonly string[]).includes(kind));
+      return brief && section ? optionOf(section, brief[section.id])?.label : undefined;
+    };
+  },
+};
+
+/** A building mission's rules as the learner set them, each marked sound or not (without printing the right one). */
+function BuildingRules({ pack }: { pack: AnyPack }) {
+  const [state, setState] = useState<MissionRulesState | null>(null);
+  const [lineFor, setLineFor] = useState<(kind: string) => string | undefined>(() => () => undefined);
+  useEffect(() => {
+    setState(readMissionState(pack));
+    const lines = setupLines[pack.id];
+    if (lines) setLineFor(() => lines());
+  }, [pack]);
+  if (!state || !packRulesComplete(pack, state.rules)) return <p>Once you save Claude&apos;s rules at the {pack.building}, they appear here beside what each one did.</p>;
+  const sound = packSoundRules(pack);
+  return <section className="mission-debrief-results" aria-label="Your rules">
+    <h4>Your rules{heldDay(state) ? `, which held the ${pack.day.name.toLowerCase()}` : ""}</h4>
+    <ul className="mission-debrief-checks">{pack.rules.kinds.map(({ id, label }) => {
+      const held = state.rules[id] === sound[id];
+      return <li key={id}>{held ? <Check size={15} aria-label="Sound" /> : <X size={15} aria-label="Sends people the wrong way" />} {label} → {lineFor(id) ?? pack.routes.find((route) => route.id === state.rules[id])?.label}{!held && " (sends people the wrong way; change it in the building)"}</li>;
+    })}</ul>
+  </section>;
+}
+
+/** The learner's own counter rules, each marked by whether it held on the peak day (without printing the right reply). */
+function YourRules() {
+  const [state, setState] = useState<DispatchRulesState | null>(null);
+  useEffect(() => setState(readRulesState()), []);
+  const rules = state?.rules;
+  if (!rules || !rulesComplete(rules)) return <p>Once you save Claude&apos;s rules at the counter, they appear here beside what each one did.</p>;
+  const sound = soundRules();
+  const label = (id: string) => routes.find((route) => route.id === id)?.label ?? id;
+  const rows = [
+    ...ruleKinds.map(({ id, label: kind }) => ({ kind, chosen: label(rules[id]), held: rules[id] === sound[id] })),
+    { kind: "Two results come back for one customer", chosen: rules.pairing === "by-id" ? "Match by tool_use_id" : "Match in arrival order", held: rules.pairing === sound.pairing },
+  ];
+  return <section className="mission-debrief-results" aria-label="Your rules">
+    <h4>Your rules{passedPeak(state) ? ", which held the peak day" : ""}</h4>
+    <ul className="mission-debrief-checks">{rows.map(({ kind, chosen, held }) => <li key={kind}>
+      {held ? <Check size={15} aria-label="Sound" /> : <X size={15} aria-label="Sends customers the wrong way" />} {kind} → {chosen}{!held && " (sends customers the wrong way; change it at the counter)"}
+    </li>)}</ul>
+  </section>;
+}
+
 function Debrief({ onContinue, seen, saving, error }: { onContinue: () => void; seen: boolean; saving: boolean; error: boolean }) {
   return (
     <>
       <h3>City Dispatch technical debrief</h3>
-      <p><strong>CCAR-F task 2.2</strong> · Structured errors for MCP tools</p>
+      <p><strong>CCAR-F task 2.2</strong> · Structured errors for MCP tools · also 1.1 (tool_use_id pairing) and 5.2 (escalation and clarifying questions)</p>
       <DebriefLesson missionId="dispatch-lookup" />
-      <p>Compare the completed search with ticket T-17. These examples show the result body of an MCP tool call.</p>
+      <YourRules />
+      <p>Three parcel labels from the counter, written out as the MCP tool results they stand for.</p>
       <div className="result-examples">
         {lookupResults.map(({ title, action, result }) => (
           <section className="result-example" key={title}>
@@ -332,7 +425,7 @@ function Debrief({ onContinue, seen, saving, error }: { onContinue: () => void; 
           </section>
         ))}
       </div>
-      <p>Dispatch includes JSON in a text block for clients that read text. A JSON-RPC protocol error can occur when the requested tool name is unknown.</p>
+      <p>Each result repeats its JSON in a text block for clients that only read text. Separately, a JSON-RPC protocol error (not a tool result) comes back when the requested tool doesn't exist.</p>
       <dl className="error-reference">
         {otherErrors.map(({ title, example, action }) => (
           <div key={title}><dt>{title}</dt><dd>{example} {action}</dd></div>
@@ -550,7 +643,7 @@ export function CertificationDialog({ dialog, page: requestedPage, progress, shi
         <h2 id="certification-title" tabIndex={-1} ref={heading}>
           {attempt ? (earlierStage ? "Earlier practice results" : "Skill check results") : page === "mission-debrief" ? "Technical debrief"
             : page === "mission-check" ? "Practice questions" : page === "mission-followup" ? "7-day review"
-              : stage ? (stage === "first" ? "Practice questions" : "7-day review") : "Certification practice"}
+              : stage ? (stage === "first" ? "Practice questions" : "7-day review") : "Steps toward the exam"}
         </h2>
         <button className="icon-button" type="button" onClick={() => dialog.current?.close()} aria-label="Close certification practice">
           <X size={20} aria-hidden="true" />

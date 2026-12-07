@@ -81,20 +81,30 @@ function pools(track) {
   return result;
 }
 
+// Right keys as a list: bank items store a list; mission proof items store one key, or a list for "Choose two."
+const keysOf = (item) => typeof item.correct === "string" ? [item.correct] : [...item.correct];
+// A rationale per option: bank items keep them in `rationales`, mission proof items as each option's third entry.
+const rationaleOf = (item, value) => item.rationales?.[value] ?? item.options.find(([key]) => key === value)?.[2] ?? "";
+
 function evaluate(item) {
   const lengths = item.options.map(([, text]) => text.length);
   const scores = item.options.map(([, text]) => count(text, careful) - count(text, reckless));
-  const single = item.correct.length === 1;
-  const correctIndex = item.options.findIndex(([value]) => value === item.correct[0]);
+  const keys = keysOf(item);
+  const single = keys.length === 1;
+  const correctIndex = item.options.findIndex(([value]) => value === keys[0]);
   const top = Math.max(...scores);
   const leaders = scores.flatMap((score, index) => score === top ? [index] : []);
   const cue = single ? (leaders.includes(correctIndex) ? 1 / leaders.length : 0) : null;
   const longest = single ? lengths[correctIndex] === Math.max(...lengths) && lengths.filter((l) => l === Math.max(...lengths)).length === 1 : null;
-  const rationales = item.options.every(([value]) => (item.rationales?.[value] ?? "").trim().length > 0);
+  // Choose several: a guesser who takes the longest options lands on every key (reported, not in the single-answer rates).
+  const keyLengths = item.options.filter(([value]) => keys.includes(value)).map(([, text]) => text.length);
+  const otherLengths = item.options.filter(([value]) => !keys.includes(value)).map(([, text]) => text.length);
+  const longestKeys = single ? null : Math.min(...keyLengths) > Math.max(...otherLengths);
+  const rationales = item.options.every(([value]) => rationaleOf(item, value).trim().length > 0);
   return {
-    id: item.id, objective: item.objective, file: sourceIndex.get(item.id) ?? "unknown", single, cue, longest, rationales,
+    id: item.id, objective: item.objective, file: sourceIndex.get(item.id) ?? "unknown", single, cue, longest, longestKeys, rationales,
     stemWords: words(item.prompt), optionWords: item.options.reduce((sum, [, text]) => sum + words(text), 0) / item.options.length,
-    key: single ? item.correct[0] : null, explanationWords: words(item.explanation),
+    key: single ? keys[0] : null, explanationWords: words(item.explanation),
     exhibit: /[{}<>`]|\b\w+_\w+\b|--\w|\.json\b|\.md\b/.test(`${item.context ?? ""} ${item.prompt}`),
   };
 }
@@ -137,11 +147,34 @@ for (const track of tracks.filter(({ id }) => !onlyTrack || id === onlyTrack)) {
     summary.multiSelectShare > style[track.code].multiMax && `multi-select ${summary.multiSelectShare}% > ${style[track.code].multiMax}%`,
   ].filter(Boolean);
   if (breaches.length) failed = true;
-  report.push({ summary, pools: poolRows, breaches, flagged: all.filter((r) => (r.single && (r.cue === 1 || r.longest)) || !r.rationales || r.explanationWords < limits.explanationWords) });
+  report.push({ summary, pools: poolRows, breaches, flagged: all.filter((r) => (r.single && (r.cue === 1 || r.longest)) || r.longestKeys || !r.rationales || r.explanationWords < limits.explanationWords) });
   console.log(`\n${track.code} · ${all.length} unique served items`);
   console.log(`  cue guesser ${summary.cueGuesser}% · longest correct ${summary.longestCorrect}% · top key letter ${summary.keyPosition}% · rationales ${summary.rationaleCoverage}% · explanation ${summary.explanationWords} words · stem ${summary.stemWords} words · option ${summary.optionWords} words · exhibits ${summary.exhibitShare}% · multi-select ${summary.multiSelectShare}%`);
   for (const row of poolRows) console.log(`  ${row.pool.padEnd(28)} ${String(row.items).padStart(4)} items · cue ${row.cue}% · longest ${row.longest}%`);
   if (breaches.length) console.log(`  ${enforce ? "FAIL" : "WARN"}: ${breaches.join("; ")}`);
+}
+
+// Mission proof items (lib/missions/packs/*.ts, asked after a mission day): reported apart from the scored banks above,
+// so the track rates stay comparable. Malformed items always fail; length cues are reported.
+try {
+  const { missionPacks } = require(path.join(root, "lib/missions/packs/index.ts"));
+  console.log("\nMission proof items");
+  for (const track of tracks.filter(({ id }) => !onlyTrack || id === onlyTrack)) {
+    const items = missionPacks.filter((pack) => pack.track === track.id).flatMap((pack) => pack.content.proofQuestions);
+    if (!items.length) continue;
+    const results = items.map((item) => {
+      const keys = keysOf(item);
+      const malformed = !keys.length || new Set(keys).size !== keys.length || keys.some((key) => !item.options.some(([value]) => value === key))
+        || (typeof item.correct === "string" ? item.select !== undefined : keys.length < 2 || (item.select ?? keys.length) !== keys.length);
+      if (malformed) { failed = true; console.log(`  FAIL ${item.id}: right keys must be options, and select must equal their count`); }
+      return evaluate(item);
+    });
+    const single = results.filter((r) => r.single);
+    const several = results.filter((r) => !r.single);
+    console.log(`  ${track.code.padEnd(7)} ${String(items.length).padStart(4)} items · longest correct ${pct(single.filter((r) => r.longest).length, single.length)}% · choose-several ${several.length}${several.length ? ` (keys the longest in ${several.filter((r) => r.longestKeys).length})` : ""} · rationales ${pct(results.filter((r) => r.rationales).length, results.length)}%`);
+  }
+} catch (error) {
+  console.log(`\nMission proof items not checked: ${error.message.split("\n")[0]}`);
 }
 
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(report, null, 2));

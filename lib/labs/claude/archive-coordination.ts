@@ -245,7 +245,7 @@ export const archiveCoordinationLab: LabMission<unknown, ArchiveInput, ArchiveOu
   provider: "anthropic",
   track: "architect-foundations",
   objectives: ["1.2", "1.3", "5.3"],
-  station: "Research table",
+  station: "Map table",
   speaker: "Reese Park",
   opening: "The editor is waiting. The register is done and three wards’ maps are verified. The map worker used its retry on two wards and never got South at all.",
   task: "Write the map worker’s definition and the coordinator’s next round of Agent calls, then replay the round and read the editor’s brief.",

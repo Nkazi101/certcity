@@ -605,7 +605,7 @@ export function addDowntown(kit: ModelKit, scene: THREE.Scene, onArtState: (stat
     oliveTilework(kit, scene, ready ? .051 : .079);
     streetLife.setCornerArt(ready);
     onArtState(state);
-  }, models.invalidate, !kit.lean);
+  }, models.invalidate, !kit.lean && !kit.people);
   const plazaLife = plazaVisitors(kit, scene);
   const plazaRipples = waterRipples(kit, scene, [[52.02, .338, 11.12, .92], [52.26, .339, 11.05, 1.13]]);
 

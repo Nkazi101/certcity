@@ -111,7 +111,7 @@ function caseItem(mission: Mission, input: PlanInput, places: Record<string, str
   const inProgress = drafted(mission, input.records);
   return {
     key: `case:${mission.id}`, kind: "case", place: mission.place,
-    label: inProgress ? `Finish ${mission.title}` : mission.title,
+    label: inProgress ? `Continue: ${mission.title}` : mission.title,
     detail: `${places[mission.place] ?? "In the city"} · ${mission.brief}`,
     minutes: missionMinutes(mission), action: { type: "mission", missionId: mission.id }, base: steps,
   };

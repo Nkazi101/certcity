@@ -1,18 +1,11 @@
 import { answer, field as f, fixture as r, hints as h, option as o, quantity as q } from "../casework";
-import type { CaseDraft, Casework } from "../casework";
-
-/** Shared by the peak-shift preview and its prediction. */
-function peakQueue({ retry, unknown, human }: CaseDraft) {
-  const recoveries = Number(retry) ? 24 : 0;
-  const staff = (unknown === "Staff + attempts" ? 48 - recoveries : 0) + (human === "Staff + attempts" ? 12 : 0);
-  return { recoveries, staff, minutes: staff * 3, cost: 120 * 2 + Number(retry) * 32 * 2 };
-}
+import type { Casework } from "../casework";
 
 const rushSpend = (live: number) => live * 5 + (52 - live) * 2;
 
 export const architectCases = {
   "library-search": {
-    station: "Catalog response and label", view: "flow",
+    station: "Reference desk · catalog search", view: "flow",
     opening: "This caption combines the Saturday scan count with a weekend estimate. The photo lookup never finished either.",
     task: "Finish the pending call, then attach each attendance line to a source and its measurement.",
     brief: {
@@ -85,7 +78,7 @@ export const architectCases = {
     objectives: ["1.1", "2.1", "5.6"],
   },
   "community-handoff": {
-    station: "Room-change route map", view: "flow",
+    station: "Booking pipeline", view: "flow",
     opening: "The transcript says ‘verified’, yet the booking service can’t find an approval for the room change.",
     task: "Set up the checks around the tool call and route the two open requests.",
     brief: {
@@ -160,7 +153,7 @@ export const architectCases = {
     objectives: ["1.4", "1.5", "5.2"],
   },
   "release-review": {
-    station: "Migration dependency desk", view: "terminal",
+    station: "War-room wall", view: "terminal",
     opening: "The label fix is ready. The identifier change passes in its own folder and broke the next import.",
     task: "Assemble a safe investigation from the commit evidence. Set the two failing normalizer expectations and leave a handoff.",
     brief: {
@@ -399,7 +392,7 @@ export const architectCases = {
     objectives: ["3.6", "4.1", "4.6"],
   },
   "market-close": {
-    station: "Closing queue", view: "flow",
+    station: "Closing desk", view: "flow",
     opening: "One vendor is still at the counter. The overnight queue is moving and two orders carry the same surname.",
     task: "Move the work into the right lanes, then reserve audit capacity and attach the confirmed dates.",
     brief: {
@@ -477,85 +470,8 @@ export const architectCases = {
     debrief: "Choose batch processing by latency tolerance. Carry verified, source-linked state across context boundaries and allocate review by error evidence.",
     objectives: ["4.5", "5.1", "5.5"],
   },
-  "dispatch-monday-peak": {
-    station: "Peak-shift routing desk", view: "flow",
-    opening: "Forty-eight lookups timed out and I have two hours of follow-up. Some customers are asking for a person.",
-    task: "Set the retry and human handoff rules. Watch the board for cases that remain unknown.",
-    brief: {
-      problem: "Forty-eight lookups timed out and support has only two hours.",
-      move: "Start with Lookup policy, then compare the Queue card with Shift limits.",
-      success: ["0 timeouts reported to customers as ‘no match’", "Follow-up queue fits in 120 minutes", "Lookup spend stays within 320¢", "Every customer who asked for a person reaches a person"],
-    },
-    prebrief: {
-      concept: "Failures should be labelled, retried only when retrying can help and the budget allows, and anything left unresolved handed on with what was tried.",
-      terms: [["A failure with a label", "Structured error: isError, errorCategory, isRetryable"], ["Pass the failure up with context", "Error propagation with attempt history"],
-        ["Hand to a person with notes", "Escalation with a handoff summary"], ["Ask a narrowing question", "Clarifying question"]],
-      contrast: {
-        good: "A plumber who cannot fix a leak today leaves a note: valve seized, tried twice, part ordered.",
-        bad: "A plumber who writes ‘no leak found’ because the fix did not work sends the next visit in blind.",
-      },
-    },
-    references: [
-      ["Lookup policy", "Timeouts come back with isError: true, errorCategory \"transient\" and isRetryable: true. A completed lookup with no record is a final answer. Permission denials are marked not retryable."],
-      ["Queue card", "48 timeouts this morning; replay data shows half of them clear on a second attempt. Twelve customers asked for a person."],
-      ["Shift limits", "3 min of follow-up per handoff, 120 min available. Lookup spend cap 320¢: the normal pass costs 240¢ and every extra pass over the timeouts costs 64¢."],
-    ],
-    fields: [
-      q("retry", "Temporary failure retry limit", "2.2", [0, 4, "attempts"], 1,
-        h("Check the Queue card and Shift limits together. What happens to follow-up minutes with no retries, and to spend with each extra pass?",
-          "A structured tool error tells the caller what kind of failure occurred: isError marks the failure, and fields like errorCategory and isRetryable say whether retrying can help. Retry only transient, retryable failures, and bound the retries by budget: each pass costs money and time, and a timeout that fails again is better handed on than retried indefinitely.",
-          "A payment gateway marks card-network timeouts retryable and declines final. The shop retries a timeout only while the checkout’s 10-second budget allows, then shows ‘try again shortly’."),
-        { derivation: "Spend: 240¢ + 64¢ per extra pass ≤ 320¢ allows at most 1. Minutes: with no retry, (48 + 12) × 3 = 180 > 120; with 1 retry, (24 + 12) × 3 = 108 ≤ 120." }),
-      f("unknown", "Still unknown goes to", "5.3", [
-        o("Reply ‘no match’", "Turns a failed lookup into a confident, false answer.", "A failed search means nothing was found"),
-        answer("Staff + attempts", "Passes the unresolved case on with its error category and what was tried.", "Error propagation with attempt context"),
-        o("Retry until found", "Burns the budget on lookups that keep failing.", "Retrying forever eventually works"),
-        o("Drop silently", "The customer never hears back.", "Unresolved work can be discarded"),
-      ], h("Some timeouts stay unresolved after recovery. Reread Lookup policy: is an unresolved lookup the same thing as a completed lookup with no record?",
-        "When a worker cannot complete, propagate the failure to the coordinator with its context — error category, what was tried, partial results — rather than converting it into a success-shaped answer or silently dropping it. The next handler, a person or another agent, can then act without repeating the work.",
-        "A courier app that cannot get through a building’s gate passes the parcel to the depot with ‘gate closed, called at 14:05 and 14:20’ instead of marking it ‘recipient unknown’.")),
-      f("human", "Explicit request for a person", "5.2", [
-        o("Keep in chat", "Keeps the customer with the bot after they asked for someone.", "Resolving in chat is always better service"),
-        answer("Staff + attempts", "Escalates with the request, prior lookups and their outcomes.", "Escalation with a structured handoff summary"),
-        o("Staff, no notes", "Escalates, but the person has to ask the customer everything again.", "Escalation just means transferring"),
-        o("Retry the lookup", "Runs the lookup again instead of honoring the request.", "Fix the data problem first, then escalate"),
-      ], h("Twelve customers asked for a person. Reread the Queue card: what would the person picking these up need so they do not start over?",
-        "An explicit request for a human is an escalation trigger: honor it rather than continuing automated resolution. Pass a structured handoff summary — the request, prior lookups and their outcomes, current state — because the human agent cannot see the conversation.",
-        "A bank chatbot told ‘I want to speak to someone’ transfers to an agent with the account, the disputed transaction and the self-service checks already run.")),
-      f("ambiguity", "Two close matches", "5.2", [
-        o("First match", "Answers about a shipment the customer may not mean.", "Pick the likeliest match to keep things moving"),
-        answer("Ask for an ID", "Asks for the identifier that separates the two shipments.", "Clarifying question for ambiguous input"),
-        o("Send to staff", "Uses scarce follow-up minutes on something a question would settle.", "Every uncertainty needs a human"),
-        o("Reply with both", "Shows another customer’s shipment details.", "More information is always helpful"),
-      ], h("Two shipments share a short label. Could the customer’s message identify exactly which is theirs?",
-        "Ambiguity that more information can resolve calls for a clarifying question for the specific distinguishing identifier, not a guess and not an escalation. Escalate when the user requests a person or the agent cannot make progress.",
-        "A library app that finds two holds for ‘Dune’ asks which branch the patron chose rather than cancelling the newer hold.")),
-    ],
-    deployed: { retry: 3, unknown: "Reply ‘no match’", human: "Keep in chat", ambiguity: "First match" },
-    cases: [
-      r("48 temporary timeouts", "Half of the timeouts recover on a second attempt. Unrecovered cases take 3 minutes each.", ["retry", "unknown"],
-        "Customers whose lookups timed out were told ‘no match’, the follow-up queue ran past 120 minutes, or spend went over the cap.",
-        "Retryable failures were not retried within budget, or unresolved failures were not propagated with their context.",
-        "24 recover. The remaining 24 enter the staffed queue with their attempts."),
-      r("Twelve explicit handoffs", "Each takes three minutes when the attempt history is attached.", ["human"],
-        "Customers who asked for a person are still in chat, or the person picking them up had to start from scratch.",
-        "An explicit escalation request was not honored with a structured handoff.",
-        "Twelve requests are routed to staff. Together with the unresolved timeouts, the queue needs 108 minutes."),
-    ],
-    retest: r("Two shipments use the same short label", "Neither can be confirmed without another identifier.", ["ambiguity"],
-      "The reply named the wrong shipment or showed someone else’s, or a person was paged for something a question would settle.",
-      "Resolvable ambiguity needs a clarifying question for the distinguishing identifier.",
-      "The customer receives a request for a distinguishing identifier."),
-    output: (draft) => {
-      const { recoveries, staff, minutes, cost } = peakQueue(draft);
-      return [["Peak queue", `${recoveries} recovered automatically\n${staff} routed to staff · ${minutes} of 120 minutes\n${cost}¢ projected lookup cost`]];
-    },
-    prediction: { prompt: "How many follow-up minutes will the staffed queue need?", unit: "min", actual: (draft) => peakQueue(draft).minutes },
-    debrief: "Budget bounded retries for temporary errors, then propagate remaining uncertainty along with attempt history. Honor explicit escalation and ask a targeted question when more evidence can resolve ambiguity.",
-    objectives: ["2.2", "5.3", "5.2"],
-  },
   "market-rush": {
-    station: "Rush dispatch and inspection", view: "flow",
+    station: "Rush desk", view: "flow",
     opening: "The counter line is out the door, a vendor says her signed docket shows a different date, and we have sixty minutes for inspection.",
     task: "Route the requests and set the review mix. Keep the signed pickup date with each live order.",
     brief: {

@@ -213,7 +213,7 @@ export const repairDeskSafetyLab: LabMission<unknown, DeskInput, DeskOut> = {
   provider: "anthropic",
   track: "developer-foundations",
   objectives: ["7.1", "7.2", "7.3", "7.4", "8.1"],
-  station: "Service policy tester",
+  station: "Floor plan",
   speaker: "Sam Okafor",
   opening: "A cancellation never reached the approval desk. Staff also saw ‘out of stock’ during a supplier outage.",
   task: "Write the desk sessions’ settings, the repair server’s checks and results, and the environment secrets, then replay the day.",

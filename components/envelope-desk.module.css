@@ -1,0 +1,144 @@
+/* The support pilot's review table: lilac engineering graph paper ruled in pale violet, dark violet ink, teal for the
+   agreed box and vermilion for stop lines, the same marks the envelope chart in the room carries. Asks arrive as cream
+   index cards; options are white cards edged in violet. Docked on the left so the chart, the dispute desk and the review
+   table (lib/scene/envelope-room.ts) stay in view in the room's middle and right. */
+.desk {
+  --v-paper: #f3f0fa; --v-paper-2: #e8e2f5; --v-grid: #d9d1ee; --v-card: #ffffff; --v-index: #fffaf0;
+  --v-ink: #241d45; --v-muted: #5d5680; --v-line: #c9bfe6; --v-violet: #4b3a9a; --v-violet-2: #3a2c80; --v-violet-soft: #e3ddf6;
+  --v-teal: #1f8a80; --v-teal-soft: #dcf1ee; --v-stop: #c8382a; --v-stop-soft: #fbe4e0; --v-note: #ffe27a; --v-amber: #9a6a12;
+  --v-mono: "IBM Plex Mono", "JetBrains Mono", var(--mono, ui-monospace), Menlo, monospace;
+  position: absolute; z-index: 6; top: 76px; left: 16px; bottom: 16px; width: min(560px, max(460px, 40vw), calc(100vw - 32px));
+  display: flex; flex-direction: column; border: 2px solid var(--v-violet); border-radius: var(--r-lg); overflow: hidden;
+  background-color: var(--v-paper);
+  background-image:
+    linear-gradient(var(--v-grid) 1px, transparent 1px), linear-gradient(90deg, var(--v-grid) 1px, transparent 1px),
+    linear-gradient(#ffffff80 1px, transparent 1px), linear-gradient(90deg, #ffffff80 1px, transparent 1px);
+  background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
+  color: var(--v-ink); box-shadow: 0 22px 54px #1a123d55; font-size: 14px;
+}
+.desk :global(.module-progress-card) { color: #1d2520; }
+.desk :global(.button-primary) { background: var(--v-violet); border-color: var(--v-violet); color: #ffffff; font-weight: 700; }
+.desk :global(.button-primary):hover:not(:disabled) { background: var(--v-violet-2); }
+.desk :global(.button-primary):disabled { opacity: .45; }
+.desk :global(.button-text) { color: var(--v-violet); }
+.desk :global(.button-outline) { background: var(--v-card); border-color: var(--v-violet); color: var(--v-violet); }
+.desk button:focus-visible, .desk label:focus-within { outline: 3px solid var(--v-teal); outline-offset: 2px; }
+
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 18px; display: grid; align-content: start; gap: 12px; }
+.side, .work { display: grid; gap: 12px; align-content: start; }
+.muted { margin: 0; color: var(--v-muted); font-size: 13px; line-height: 1.45; }
+.kicker { margin: 0; font: 700 11px var(--v-mono); text-transform: uppercase; letter-spacing: .12em; color: var(--v-violet); }
+.note { margin: 0; padding: 8px 10px; border-left: 4px solid var(--v-teal); background: var(--v-teal-soft); font-size: 13px; line-height: 1.45; }
+.actions { display: grid; gap: 8px; }
+.actions :global(.button) { justify-content: center; min-height: 44px; }
+
+/* Today's asks and the ask at the table: a cream index card with the three papers clipped under it. */
+.docket { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; overflow-x: auto; }
+.docket li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--v-line); border-radius: 999px; background: var(--v-card); font-size: 12.5px; color: var(--v-muted); white-space: nowrap; }
+.docket li span { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--v-paper-2); font: 700 10.5px var(--v-mono); }
+.docket li[data-done] { color: var(--v-ink); }
+.docket li[data-done] span { background: var(--v-violet-soft); }
+.docket li[data-at] { border-color: var(--v-violet); color: var(--v-violet); font-weight: 700; }
+.docket li[data-at] span { background: var(--v-violet); color: #ffffff; }
+.card { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid #e6d9b8; border-radius: 4px; background: var(--v-index);
+  background-image: linear-gradient(transparent 31px, #e9e3f7 31px, #e9e3f7 32px); background-size: 100% 32px; box-shadow: 0 2px 0 #e6d9b8; }
+.who { margin: 0; }
+.who strong { font-size: 16px; }
+.who small { color: var(--v-muted); }
+.quote { margin: 0; padding: 2px 0 2px 12px; border-left: 4px solid var(--v-violet); font: italic 15px/1.5 Georgia, "Times New Roman", serif; }
+.facts { display: grid; gap: 3px; margin: 0; font-size: 12.5px; }
+.facts div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+.facts dt { color: var(--v-muted); }
+.facts dd { margin: 0; font-weight: 700; }
+.papers { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 13px; line-height: 1.45; }
+.papers li { padding: 7px 9px; border: 1px solid var(--v-line); border-radius: 3px; background: var(--v-card); }
+.papers strong { font: 700 12px var(--v-mono); text-transform: uppercase; letter-spacing: .04em; color: var(--v-violet); }
+
+/* What each ask can become: white cards edged in violet. */
+.options { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.option { display: grid; gap: 2px; width: 100%; min-height: 50px; padding: 8px 12px; border: 1px solid var(--v-violet); border-radius: 4px; background: var(--v-card); color: var(--v-ink); font: inherit; text-align: left; cursor: pointer; }
+.option strong { font-size: 14px; }
+.option small { font-size: 12px; color: var(--v-muted); line-height: 1.35; }
+.option:hover:not(:disabled) { background: var(--v-violet-soft); box-shadow: inset 4px 0 0 var(--v-violet); }
+.option:disabled { cursor: default; opacity: .55; }
+.option[aria-pressed="true"] { opacity: 1; box-shadow: inset 4px 0 0 var(--v-violet); }
+.option[data-result="true"] { border-color: var(--v-teal); background: var(--v-teal-soft); }
+.option[data-result="false"] { border-color: var(--v-stop); background: var(--v-stop-soft); }
+.outcome { display: grid; gap: 6px; padding: 9px 11px; border-radius: 4px; border: 1px solid var(--v-teal); background: var(--v-teal-soft); line-height: 1.45; animation: rise .3s ease-out; }
+.outcome[data-correct="false"] { border-color: var(--v-stop); background: var(--v-stop-soft); }
+.outcome p { margin: 0; display: flex; gap: 7px; }
+.outcome p svg { flex: none; margin-top: 3px; }
+.outcome .why { display: block; padding-top: 6px; border-top: 1px solid #241d4522; font-size: 13px; }
+.why strong { color: var(--v-violet); }
+
+/* The chart at a glance: a plotter's legend. */
+.chart { display: grid; gap: 0; margin: 0; padding: 8px 10px; border: 1px dashed var(--v-violet); border-radius: 4px; background: #ffffffcc; font-size: 12.5px; }
+.chart div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--v-paper-2); }
+.chart div:last-child { border-bottom: 0; }
+.chart dt { font: 700 10.5px var(--v-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--v-muted); padding-top: 2px; }
+.chart dd { margin: 0; line-height: 1.4; }
+.chart .room dd { color: var(--v-amber); font-weight: 700; }
+
+.summary, .meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.meters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.summary div, .meters div { display: flex; flex-direction: column-reverse; padding: 8px 10px; border: 1px solid var(--v-line); border-radius: 4px; background: var(--v-card); }
+.summary dt, .meters dt { font-size: 11.5px; color: var(--v-muted); }
+.summary dd, .meters dd { margin: 0; font: 700 18px var(--v-mono); color: var(--v-violet); font-variant-numeric: tabular-nums; }
+.meters div[data-bad] { border-color: var(--v-stop); background: var(--v-stop-soft); }
+.meters div[data-bad] dd { color: var(--v-stop); }
+
+/* Stage 2: the agreement, one situation at a time, and the document as written. */
+.clauseTabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.clauseTabs button { min-height: 32px; padding: 3px 10px; border: 1px solid var(--v-line); border-radius: 3px; background: var(--v-card); color: var(--v-muted); font-size: 12.5px; cursor: pointer; }
+.clauseTabs button[data-written] { color: var(--v-ink); border-color: var(--v-violet-soft); background: var(--v-violet-soft); }
+.clauseTabs button[aria-current="step"] { border-color: var(--v-violet); color: var(--v-violet); font-weight: 700; }
+.clause { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border: 1px solid var(--v-violet); border-radius: 4px; background: var(--v-card); min-width: 0; }
+.clause legend { padding: 0 4px; }
+.clause label { display: flex; gap: 9px; align-items: flex-start; min-height: 44px; padding: 8px 10px; border: 1px solid var(--v-line); border-radius: 4px; cursor: pointer; line-height: 1.4; }
+.clause label span { display: grid; gap: 2px; }
+.clause label small { color: var(--v-muted); font-size: 12px; }
+.clause label[data-picked] { border-color: var(--v-violet); background: var(--v-violet-soft); box-shadow: inset 4px 0 0 var(--v-violet); }
+.clause input { margin-top: 3px; accent-color: var(--v-violet); }
+.pager { display: flex; justify-content: space-between; gap: 8px; }
+.doc { display: grid; gap: 3px; padding: 12px 14px; border: 1px solid var(--v-line); border-radius: 3px; background: var(--v-card); font-size: 13px; line-height: 1.45; }
+.doc p { margin: 0; }
+.doc div[data-empty] p:last-child { color: #9a93b8; }
+.docTitle { font: 700 13px var(--v-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--v-violet); }
+.docHeading { margin-top: 5px !important; font-weight: 700; }
+
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.step { padding: 8px 10px; border: 1px solid var(--v-teal); border-radius: 4px; background: var(--v-teal-soft); font-size: 13px; animation: rise .3s ease-out; }
+.step[data-correct="false"] { border-color: var(--v-stop); background: var(--v-stop-soft); }
+.step > strong { color: var(--v-violet); }
+.step p { margin: 3px 0 0; line-height: 1.45; }
+.asked { font-style: italic; }
+.step details { margin-top: 4px; }
+.step summary { cursor: pointer; font-weight: 700; color: var(--v-violet); }
+.goals { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
+.goals[data-judged] { padding-left: 0; list-style: none; }
+.goals li[data-passed="true"] { color: var(--v-teal); font-weight: 700; }
+.goals li[data-passed="false"] { color: var(--v-stop); font-weight: 700; }
+
+/* Stage 3: the month's weeks and the month side by side. */
+.weeks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.weeks li { display: grid; gap: 1px; padding: 6px 8px; border: 1px solid var(--v-line); border-radius: 4px; background: var(--v-card); color: var(--v-muted); font-size: 12px; }
+.weeks li strong { font: 700 12px var(--v-mono); }
+.weeks li[data-reached] { color: var(--v-ink); border-color: var(--v-violet); }
+.weeks li[data-breach] { border-color: var(--v-stop); background: var(--v-stop-soft); }
+.compare { width: 100%; border-collapse: collapse; font-size: 12.5px; background: var(--v-card); border: 1px solid var(--v-violet); }
+.compare caption { padding: 0 0 6px; text-align: left; font: 700 12px var(--v-mono); text-transform: uppercase; letter-spacing: .05em; color: var(--v-violet); }
+.compare th, .compare td { padding: 6px 8px; border-bottom: 1px solid var(--v-paper-2); text-align: left; vertical-align: top; }
+.compare thead th { color: var(--v-violet); }
+.compare tbody th { font-weight: 400; color: var(--v-muted); }
+
+@keyframes rise { from { transform: translateY(-5px); opacity: 0; } }
+
+@media (max-width: 700px) {
+  .desk { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 72vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .summary { grid-template-columns: minmax(0, 1fr); }
+  .meters, .weeks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts div, .chart div { grid-template-columns: 88px minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .outcome, .step { animation: none; }
+}

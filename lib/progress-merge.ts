@@ -1,5 +1,5 @@
 const collectionFields = new Set(["attempts", "capstones", "checkHistory", "guide", "seen", "interviewed", "lensItems", "reviewed", "studied", "days", "shifts"]);
-const achievementFields = new Set(["assignment", "workshop", "legacyVerified", "debriefSeen", "practiced"]);
+const achievementFields = new Set(["assignment", "workshop", "legacyVerified", "debriefSeen", "practiced", "briefed"]);
 const mapFields = new Set(["answers", "rehearsalArchives", "lensExposure", "reviews", "concepts"]);
 const incompatible = Symbol("conflicting changes");
 

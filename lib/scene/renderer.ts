@@ -41,6 +41,8 @@ export type WorldControls = {
   setAssignmentComplete: (complete: boolean) => void;
   setMissionReplay: (replay: MissionRoomReplay | null, preview?: HTMLCanvasElement | null) => void;
   refreshMarkers: () => void;
+  /** Re-frame a framed move for what the work box now covers (the scene's `data-covered`, set by world-scene.tsx). */
+  refit: () => void;
   select: (id: string | null, fromMarker?: boolean) => void;
   /** City only: reflect saved learner progress on buildings and the skyline. */
   setProgress: (progress: SceneProgress) => void;
@@ -133,6 +135,10 @@ export function mountWorld(
   const kit = new ModelKit(city);
   // Phones and low-power machines build a leaner city: fewer crowds and small props, stand-in figures, no wheel rigs.
   kit.lean = lowPower;
+  // Dressed people depend on the kind of device, not the reported core count: Brave and other privacy browsers
+  // randomise that, which would flip the same desktop between dressed people and block figures from tab to tab.
+  kit.dressPeople = !window.matchMedia("(pointer: coarse)").matches && window.innerWidth >= 700;
+  if (kit.people) kit.people.onReady = () => invalidate();
   if (city) {
     // All moving actors' contact shadows share one instanced draw, re-placed after world matrices update.
     scene.add(kit.actorShadowLayer);
@@ -367,22 +373,48 @@ export function mountWorld(
   let reactionFramed = false;
   function frameReaction() {
     const focus = environment.reactionFocus;
-    reactionFramed = reactionFrame && !!focus && width <= 700;
+    const world = host.closest<HTMLElement>(".game-world");
+    // A phone is the screen's width, not the canvas's: a mission's canvas runs on past the screen's right edge.
+    const phone = kind === "mission" ? (world?.clientWidth ?? window.innerWidth) <= 700 : width <= 700;
+    // Wider screens follow the move only in rooms that report where each one lands (the work sits beside the room there;
+    // the canvas is widened so its centre is the middle of the free space, globals.css "Mission workspace").
+    const follow = kind === "mission" && !!environment.followsReaction && !phone;
+    reactionFramed = reactionFrame && !!focus && (phone || follow);
     if (!reactionFramed || !focus) return false;
-    desiredZoom = kind === "mission" ? 1.85 : 1.95;
+    if (follow) {
+      desiredZoom = environment.reactionZoom ?? 1.55;
+      target.copy(focus);
+      invalidate();
+      return true;
+    }
     // Centre the focus in the strip between the top controls and the sheet (which can take up to 62% of the screen).
     // While a shift is open the depot's scene is taller than the screen and lifted above the sheet (globals.css);
     // read that from layout sizes, since the lift animates as a transform.
-    const screen = host.closest<HTMLElement>(".game-world")?.clientHeight ?? window.innerHeight;
+    const screen = world?.clientHeight ?? window.innerHeight;
     const lifted = Math.max(0, height - screen);
     const stripTop = 120;
-    const stripBottom = Math.max(stripTop, screen * .38);
-    const focusY = (stripTop + stripBottom) / 2 + lifted;
-    const vertical = (height / 2 - focusY) * verticalSpan / height / desiredZoom;
+    // A mission's work box says how much of the screen it covers right now (world-scene.tsx `data-covered`): after a
+    // move it lowers to one line, and the room takes the space it frees, framed closer.
+    const covered = kind === "mission" ? Number(host.parentElement?.dataset.covered) : NaN;
+    const measured = Number.isFinite(covered) && covered > 0;
+    const stripBottom = measured ? Math.max(stripTop + 96, screen - covered - 8) : Math.max(stripTop, screen * .38);
+    // The usual strip (the box at its tallest) is about 190px; a taller one (the box lowered) frames closer, up to a third again.
+    desiredZoom = kind !== "mission" ? 1.95 : measured
+      ? 1.85 * Math.min(1.35, Math.max(1, Math.sqrt((stripBottom - stripTop) / 190)))
+      : 1.85;
+    // A measured strip holds the focus a little below its middle: people and props stand up from the point framed.
+    const focusY = stripTop + (stripBottom - stripTop) * (measured ? .55 : .5) + lifted;
+    const units = verticalSpan / height / desiredZoom;
+    const vertical = (height / 2 - focusY) * units;
+    // The canvas may run on past the screen's edge (the mission canvas does): centre on the screen, not the canvas.
+    const hostBox = host.getBoundingClientRect();
+    const worldBox = world?.getBoundingClientRect();
+    const horizontal = kind === "mission" && worldBox
+      ? (hostBox.left + width / 2 - (worldBox.left + worldBox.width / 2)) * units : 0;
     target.copy(focus);
-    target.x += Math.sin(angle) * Math.sin(pitch) * vertical;
+    target.x += Math.cos(angle) * horizontal + Math.sin(angle) * Math.sin(pitch) * vertical;
     target.y -= Math.cos(pitch) * vertical;
-    target.z += Math.cos(angle) * Math.sin(pitch) * vertical;
+    target.z += -Math.sin(angle) * horizontal + Math.cos(angle) * Math.sin(pitch) * vertical;
     invalidate();
     return true;
   }
@@ -507,7 +539,27 @@ export function mountWorld(
     return facingStreet && zoom >= .83 && streetAnchor ? streetAnchor : anchor;
   }
 
+  /**
+   * Places a panel has pinned to the room (`data-world-at="x,y,z"` inside the scene's marker layer, e.g. the cutting
+   * table's places you take things to): each is moved to where its point is on screen, and hidden when it's off it.
+   */
+  function positionWorldSpots() {
+    const spots = host.parentElement?.querySelectorAll<HTMLElement>("[data-world-at]");
+    if (!spots?.length) return;
+    for (const spot of spots) {
+      const [x, y, z] = (spot.dataset.worldAt ?? "").split(",").map(Number);
+      if (![x, y, z].every(Number.isFinite)) continue;
+      projected.set(x, y, z).project(camera);
+      const left = (projected.x + 1) * .5 * width, top = (1 - projected.y) * .5 * height;
+      spot.style.setProperty("--spot-x", `${left}px`);
+      spot.style.setProperty("--spot-y", `${top}px`);
+      const off = projected.z > 1 || left < 0 || left > width || top < 0 || top > height;
+      if (spot.dataset.off !== String(off)) spot.dataset.off = String(off);
+    }
+  }
+
   function positionMarkers() {
+    positionWorldSpots();
     const elements = getMarkers();
     const compact = city && (width <= 700 || (height <= 500 && coarsePointer.matches));
     const origin = host.getBoundingClientRect();
@@ -609,6 +661,7 @@ export function mountWorld(
     if (updateSky(now, delta)) dirty = true;
     if (animate) {
       environment.update(elapsed);
+      kit.tickPeople(elapsed);
       fxTime += Math.min(now - lastActorTick, 100) / 1000;
       fx.uniforms.fxTime.value = fxTime;
       markers?.update(fxTime);
@@ -630,7 +683,7 @@ export function mountWorld(
       if (cameraChanged) {
         pointCamera();
         positionMarkers();
-      }
+      } else if (animate && environment.followsResidents) positionMarkers();
       dirty = false;
       canvasRenderer.render(scene, camera);
       captureReplay(cameraChanged, now);
@@ -888,6 +941,11 @@ export function mountWorld(
   function applyRoomReaction(state: import("./room-reactions").RoomReaction | null) {
     environment.setRoomReaction?.(state, reducedMotion.matches);
     const frame = !!state?.frame;
+    // A room that reports where each move lands is re-framed on every move, not only when framing starts.
+    if (frame && frame === reactionFrame && environment.followsReaction) {
+      const wasFramed = reactionFramed;
+      if (!frameReaction() && wasFramed && kind === "mission") frameMissionStation();
+    }
     if (frame !== reactionFrame) {
       const wasFramed = reactionFramed;
       reactionFrame = frame;
@@ -967,6 +1025,9 @@ export function mountWorld(
         environment.setMissionReplay(replay, reducedMotion.matches);
       }
       invalidate(true);
+    },
+    refit() {
+      if (kind === "mission" && reactionFramed && !frameReaction()) frameMissionStation();
     },
     refreshMarkers() {
       if (kind === "mission" && (selected || framing === "district")) frameMissionStation();

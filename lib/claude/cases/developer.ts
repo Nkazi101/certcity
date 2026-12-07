@@ -3,7 +3,7 @@ import type { Casework } from "../casework";
 
 export const developerCases = {
   "supplier-invoices": {
-    station: "Invoice terminal", view: "terminal",
+    station: "Adding machine", view: "terminal",
     opening: "The importer accepted invoice 303. The printed total is valid JSON and still charges us ten dollars too much.",
     task: "Repair the ledger’s acceptance rule. Compare each supplier copy’s line items with its printed total to decide which records the ledger should hold.",
     brief: {
@@ -75,7 +75,7 @@ export const developerCases = {
     objectives: ["6.3"],
   },
   "permit-agent": {
-    station: "Permit request trace", view: "terminal",
+    station: "Tube room", view: "terminal",
     opening: "Case P-42 stalled after saying ‘I’ll check.’ The results are on the clerk’s desk and the applicant is still waiting.",
     task: "Wire the returned results to their requests, decide when drafting may start once the checks run, and confirm the source of a resumed case.",
     brief: {
@@ -153,7 +153,7 @@ export const developerCases = {
     objectives: ["1.1", "1.2", "2.1", "2.5"],
   },
   "vendor-batch-api": {
-    station: "Order and import queues", view: "terminal",
+    station: "Loading dock", view: "terminal",
     opening: "A live counter order is waiting behind the archive. Last night’s retry also entered an order twice.",
     task: "Split the work by request type, repair the result join and decide exactly what to resubmit.",
     brief: {
@@ -250,7 +250,7 @@ export const developerCases = {
     objectives: ["2.3", "2.4", "5.4", "6.2"],
   },
   "library-workers": {
-    station: "Worker packets and catalog", view: "terminal",
+    station: "Drafting table", view: "terminal",
     opening: "The editor got twenty pages of logs and lost the accession that had actually been checked.",
     task: "Assemble the editor’s packet and connect each catalog entry to the MCP interface its consumer needs: a prompt, a resource, a tool or a Skill.",
     brief: {
@@ -280,7 +280,7 @@ export const developerCases = {
         o("Final answer only", "Returns the conclusion and nothing the editor could verify or cite.", "Only conclusions matter downstream"),
       ], h("Register worker lists an accession, a time and a source. Which of those would the editor lose in twenty pages of logs?",
         "Subagents don’t share the coordinator’s context, so whatever crosses between them must be passed explicitly. Compact structured claims — claim, source ID, timestamp, coverage status — survive the handoff better than raw transcripts, which bury the key fact and fill the context window.",
-        "A detective hands the prosecutor an evidence log — item, where it was found, time, officer — not the whole notebook.")),
+        "A detective hands the prosecutor an evidence log — item, where it was found, time, officer — not every page of their notes.")),
       f("coverage", "Label for MAP-4", "1.3", [
         o("Verified", "Claims maps were checked when the worker never finished.", "A started task counts as done"),
         answer("Pending", "Reports the map search as unfinished so the editor knows the gap.", "Propagate incomplete worker status to the coordinator"),
@@ -336,7 +336,7 @@ export const developerCases = {
     objectives: ["1.3", "6.1", "8.2", "8.3"],
   },
   "repair-desk-safety": {
-    station: "Service policy tester", view: "terminal",
+    station: "Floor plan", view: "terminal",
     opening: "A cancellation never reached the approval desk. Staff also saw ‘out of stock’ during a supplier outage.",
     task: "Set the acceptance rules and run the desk’s synthetic requests through them.",
     brief: {
@@ -428,7 +428,7 @@ export const developerCases = {
     objectives: ["7.1", "7.2", "7.3", "7.4", "8.1"],
   },
   "developer-release": {
-    station: "Release test bench", view: "operations",
+    station: "Rail yard", view: "operations",
     opening: "The new prompt passed the demo. It keeps picking the wrong address when customers send a correction.",
     task: "Set up a reproducible trial over the release cases and decide what to do with the candidate when the affected slice fails.",
     brief: {
@@ -437,7 +437,7 @@ export const developerCases = {
       success: ["A rerun reproduces the same setup and shows run-to-run spread", "A candidate under the bar on any slice is blocked", "A live regression ends within minutes", "Routing spend stays within budget"],
     },
     prebrief: {
-      concept: "LLM outputs vary run to run, so a fair comparison fixes everything that can change — model snapshot, prompt version, temperature — and repeats each case. Release gates look at each slice, not just the average.",
+      concept: "LLM outputs vary run to run, so a fair comparison fixes everything that can change — model snapshot, prompt version, any sampling settings the model still takes — and repeats each case, because even fixed settings vary run to run. Release gates look at each slice, not just the average.",
       terms: [["Exact model version", "Model snapshot ID (not an alias)"], ["Run it more than once", "Repeated trials for nondeterminism"],
         ["Score each kind of case separately", "Slice-level evaluation"], ["Send hard cases to a stronger model", "Model routing"], ["Go back to what worked", "Rollback to a versioned config"]],
       contrast: {

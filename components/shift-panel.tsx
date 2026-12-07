@@ -6,24 +6,32 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import type { TrackId } from "../lib/claude/blueprints";
 import { lessonHref, lessonObjectiveFor } from "../lib/claude/lessons/paths";
 import {
-  completedShifts, localDate, nextShiftNumber, planShift, proofFor, recordShift, shiftAvailableToday, streak,
+  chooseLine, completedShifts, isMultiResponse, localDate, nextShiftNumber, planShift, proofFor, proofKeys, proofReady, proofRight,
+  proofSelect, recordShift, shiftAvailableToday, streak, togglePick,
 } from "../lib/shifts/engine";
 import type { Decision, ProofQuestion, ShiftContent, ShiftPlan, ShiftRecord, ShiftState, ShiftTicket } from "../lib/shifts/engine";
-import type { ShiftId } from "../lib/shifts";
 import { readShiftState, saveShiftState } from "../lib/shifts/storage";
-import type { RoomReaction } from "../lib/scene/room-reactions";
+import type { ReactionKind, RoomReaction, StationMark } from "../lib/scene/room-reactions";
 import { QuestionReport } from "./academy/question-report";
-import { CharacterPortrait } from "./character-portrait";
+import { IllustratedPortrait } from "./illustrated-portrait";
 import styles from "./shift-panel.module.css";
+import { practiceLabel } from "./missions/practice-copy";
 import { Glossed, GlossaryScope, LessonPeekLink, TermLabel } from "./glossary/peek";
 import { defineTerm } from "../lib/glossary";
 
 export type Speaker = { name: string; role: string; portrait?: string };
-export type DeskOutcome<I> = { correct: boolean; text: string; cost: number; counts?: Record<string, number>; follow?: I };
+export type DeskOutcome<I> = {
+  correct: boolean; text: string; cost: number; counts?: Record<string, number>; follow?: I;
+  /** How the room shows this resolution (defaults from `correct`): see ReactionKind. */
+  scene?: ReactionKind;
+  /** A brief mark over a station in the room, e.g. the lookup terminal on a retry. */
+  flash?: { station: string; mark: StationMark };
+};
 
 /** How one building's shift looks and judges its work; the panel runs the shared day around it. */
 export type ShiftDesk<C extends string, I, R extends string> = {
-  id: ShiftId;
+  /** Storage id for the daily missions (lib/shifts/storage.ts). */
+  id: string;
   track: TrackId;
   content: ShiftContent<C, I>;
   building: string;
@@ -41,6 +49,9 @@ export type ShiftDesk<C extends string, I, R extends string> = {
   /** When set, items arrive after a button press (e.g. "Run the lookup"). */
   reveal?: { label: (ticket: ShiftTicket<C, I>) => string; busy: string };
   consequence: (item: I, route: R) => DeskOutcome<I>;
+  /** What the system the learner replaced would have done with an item that just arrived (retries excluded). Recorded
+   *  beside the learner's result so the city impact can say what changed. */
+  baseline?: (item: I) => DeskOutcome<I>;
   /** Pair tickets: match each item to the request it answers. */
   pair?: {
     help: string;
@@ -66,8 +77,17 @@ export type ShiftDesk<C extends string, I, R extends string> = {
 type Phase = "brief" | "work" | "proof" | "done";
 type Shown<I> = DeskOutcome<I> & { ticketId: string; reaction: string };
 
-export function ShiftPanel<C extends string, I, R extends string>({ desk, note, onClose, onScene, onProgress }: {
+export function ShiftPanel<C extends string, I, R extends string>({ desk, note, onClose, onScene, onProgress, tabs, intro, footer, onRecorded }: {
   desk: ShiftDesk<C, I, R>;
+  /** Shown under the header, e.g. a building's stages. */
+  tabs?: ReactNode;
+  /** Shown first in the brief, e.g. what this place is for a first visit. */
+  intro?: ReactNode;
+  /** Shown at the end of the brief and the summary: the module's progress. Given the optional exam-question offer after a
+   *  shift (null in the brief), so progress is where a shift connects to exam practice. */
+  footer?: (bridge: ReactNode | null) => ReactNode;
+  /** After a shift is saved. */
+  onRecorded?: (state: ShiftState<C>) => void;
   /** An extra line in the brief (for example, about the learner's own saved work). */
   note?: string | null;
   onClose: () => void;
@@ -91,12 +111,17 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   const [why, setWhy] = useState(false);
   const [proof, setProof] = useState<ProofQuestion<C>[]>([]);
   const [proofIndex, setProofIndex] = useState(0);
-  const [proofPick, setProofPick] = useState<string | null>(null);
+  const [proofPicks, setProofPicks] = useState<string[]>([]);
   const [proofChecked, setProofChecked] = useState(false);
   const [proofResults, setProofResults] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState<ShiftState<C> | null>(null);
+  const [recordId, setRecordId] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const [serial, setSerial] = useState(0);
+  const [kinds, setKinds] = useState<Record<string, ReactionKind>>({});
+  const [flash, setFlash] = useState<RoomReaction["flash"]>(null);
+  /** Items that came from a retry: the replaced system never retried, so they carry no baseline of their own. */
+  const followed = useRef(new Set<string>());
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => setState(readShiftState<C>(desk.id)), [desk.id]);
@@ -123,8 +148,14 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   useEffect(() => {
     if (!state) return;
     const waiting = phase === "brief" ? (shiftAvailableToday(state) ? previewSize : 0) : plan ? Math.max(0, plan.tickets.length - resolved) : 0;
-    onScene({ waiting, callbacks: owedTickets, event: lastResolved ? { token: serial * 100 + resolved, correct: lastCorrect } : null, frame: true });
-  }, [state, phase, plan, resolved, owedTickets, lastResolved, lastCorrect, serial, previewSize, onScene]);
+    // What the room shows: who leaves and how, the mark on each person owed a call, and parcels left stranded by a
+    // false "no order found".
+    const done = plan ? plan.tickets.slice(0, resolved) : [];
+    const benchKinds = done.filter(({ id }) => decisions.some((decision) => decision.ticketId === id && !decision.correct)).map(({ id }) => kinds[id] ?? "callback");
+    const stranded = decisions.filter(({ ticketId }) => done.some(({ id }) => id === ticketId)).reduce((sum, { counts }) => sum + (counts?.falseNotFound ?? 0), 0);
+    onScene({ waiting, callbacks: owedTickets, benchKinds, stranded, flash,
+      event: lastResolved ? { token: serial * 100 + resolved, correct: lastCorrect, kind: kinds[lastResolved.id] } : null, frame: true });
+  }, [state, phase, plan, resolved, owedTickets, lastResolved, lastCorrect, serial, previewSize, onScene, decisions, kinds, flash]);
   useEffect(() => () => onScene(null), [onScene]);
 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [phase, ticketIndex]);
@@ -143,6 +174,8 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     setSerial((value) => value + 1);
     const next = planShift(content, state, number, asPractice ? Date.now() % 100_000 : number);
     setPlan(next);
+    setKinds({});
+    followed.current = new Set();
     setTicketIndex(0);
     arrive(next.tickets[0]);
     setDecisions([]);
@@ -178,10 +211,15 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     const item = queue[0];
     if (!item) return;
     const result = desk.consequence(item, choice);
-    const decision: Decision = { ticketId: ticket.id, correct: result.correct, cost: result.cost, counts: result.counts };
+    const before = desk.baseline && !followed.current.has(desk.itemKey(item)) ? desk.baseline(item) : undefined;
+    const decision: Decision = { ticketId: ticket.id, correct: result.correct, cost: result.cost, counts: result.counts,
+      ...(before && { baseline: { cost: before.cost, counts: before.counts } }) };
     setDecisions((current) => [...current, decision]);
+    setKinds((current) => ({ ...current, [ticket.id]: result.scene ?? (result.correct ? "served" : "callback") }));
+    if (result.flash) setFlash({ token: Date.now(), ...result.flash });
     const reaction = pick(result.correct ? desk.reactions.happy : desk.reactions.unhappy, decisions.length);
     if (result.follow) {
+      followed.current.add(desk.itemKey(result.follow));
       setOutcome({ ...result, ticketId: ticket.id, reaction: "" });
       window.setTimeout(() => {
         setQueue([result.follow!]);
@@ -205,10 +243,14 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     setSelected(queue.map(desk.itemKey).find((key) => !next[key]) ?? null);
     if (Object.keys(next).length < queue.length) return;
     const wrong = queue.find((entry) => next[desk.itemKey(entry)] !== pair.slotOf(entry));
-    const pairDecisions = queue.map((entry): Decision => {
+    // The replaced system paired results by arrival order: the first result to the first call, and so on.
+    const slots = pair.slots(ticket);
+    const pairDecisions = queue.map((entry, index): Decision => {
       const correct = next[desk.itemKey(entry)] === pair.slotOf(entry);
-      return { ticketId: ticket.id, correct, cost: correct ? 0 : 3 };
+      return { ticketId: ticket.id, correct, cost: correct ? 0 : 3,
+        ...(desk.baseline && { baseline: { cost: slots[index]?.id === pair.slotOf(entry) ? 0 : 3 } }) };
     });
+    setKinds((current) => ({ ...current, [ticket.id]: pairDecisions.every(({ correct }) => correct) ? "served" : "callback" }));
     setDecisions((current) => [...current, ...pairDecisions]);
     setOutcome({
       ticketId: ticket.id, correct: !wrong, cost: owed(pairDecisions), text: pair.outcome(ticket, wrong),
@@ -229,40 +271,47 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     setQueue([]);
     const missed = [...new Set(plan.tickets.filter((entry) => decisions.some((decision) => decision.ticketId === entry.id && !decision.correct)).map(({ concept }) => concept))];
     setProof(proofFor(content, state!, plan, missed));
+    setProofResults({});
+    // The shift is recorded as soon as the last customer leaves; the exam-style questions are an optional follow-on.
+    // Re-read before saving so a shift finished on another device (or tab) today isn't counted twice.
+    const latest = readShiftState<C>(desk.id);
+    const counted = !practice && shiftAvailableToday(latest);
+    const next = recordShift(latest, plan, decisions, {}, localDate(), !counted);
+    saveShiftState(desk.id, next);
+    if (!counted) setPractice(true);
+    setRecordId(next.shifts.at(-1)!.id);
+    setSaved(next);
+    setState(next);
+    setPhase("done");
+    onRecorded?.(next);
+  }
+
+  function startProof() {
     setProofIndex(0);
-    setProofPick(null);
+    setProofPicks([]);
     setProofChecked(false);
     setProofResults({});
     setPhase("proof");
   }
 
-  // Auto-advance after a correct routing so the shift keeps its rhythm; misses wait for the learner.
-  useEffect(() => {
-    if (!outcome?.correct || outcome.follow || phase !== "work") return;
-    const timer = window.setTimeout(nextTicket, 1500);
-    return () => window.clearTimeout(timer);
-  });
-
   function checkProof() {
     const question = proof[proofIndex];
-    if (!question || !proofPick) return;
-    setProofResults((current) => ({ ...current, [question.id]: proofPick === question.correct }));
+    if (!question || !proofReady(question, proofPicks)) return;
+    setProofResults((current) => ({ ...current, [question.id]: proofRight(question, proofPicks) }));
     setProofChecked(true);
   }
 
   function nextProof() {
     if (proofIndex + 1 < proof.length) {
       setProofIndex(proofIndex + 1);
-      setProofPick(null);
+      setProofPicks([]);
       setProofChecked(false);
       return;
     }
-    // Re-read before saving so a shift finished on another device (or tab) today isn't counted twice.
+    // Add the answers to the shift's saved record.
     const latest = readShiftState<C>(desk.id);
-    const counted = !practice && shiftAvailableToday(latest);
-    const next = recordShift(latest, plan!, decisions, proofResults, localDate(), !counted);
+    const next = { ...latest, shifts: latest.shifts.map((record) => record.id === recordId ? { ...record, proof: { ...record.proof, ...proofResults } } : record) };
     saveShiftState(desk.id, next);
-    if (!counted) setPractice(true);
     setSaved(next);
     setState(next);
     setPhase("done");
@@ -295,28 +344,31 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   const terms = ticket && queue.length && desk.fieldTerms ? [...new Set(desk.fieldTerms(queue, ticket))].filter((field) => defineTerm(field)) : [];
 
   return (
-    <GlossaryScope track={desk.track}><aside className={styles.shift} aria-labelledby={titleId} data-phase={phase} data-shift-panel={desk.id}>
+    <GlossaryScope track={desk.track}><aside className={styles.shift} aria-labelledby={titleId} data-phase={phase} data-shift-panel={desk.id} data-dock="side">
       <header className={styles.header}>
         <div>
-          <p className={styles.kicker}>{desk.building} · {practice ? "Practice shift" : `Shift ${plan?.number ?? shiftNumber}`}</p>
+          <p className={styles.kicker}>{desk.building} · {practice ? "Practice mission" : `Mission ${plan?.number ?? shiftNumber}`}</p>
           <h2 id={titleId} ref={heading} tabIndex={-1}>
-            {phase === "brief" ? "Today's shift" : phase === "work" ? `${desk.copy.person} ${ticketIndex + 1} of ${plan?.tickets.length}` : phase === "proof" ? "Prove it" : "Shift done"}
+            {phase === "brief" ? "Today's mission" : phase === "work" ? `${desk.copy.person} ${ticketIndex + 1} of ${plan?.tickets.length}` : phase === "proof" ? "Exam-style questions" : "Mission done"}
           </h2>
         </div>
         {phase === "work" && <p className={styles.meter} aria-live="polite"><PhoneCall size={15} aria-hidden="true" /> {desk.copy.meter(callbackMinutes)}</p>}
-        <button className={styles.close} type="button" onClick={onClose} aria-label="Close the shift"><X size={18} aria-hidden="true" /></button>
+        <button className={styles.close} type="button" onClick={onClose} aria-label="Close the mission"><X size={18} aria-hidden="true" /></button>
       </header>
+      {tabs}
 
       {phase === "brief" && <div className={styles.body}>
+        {intro}
         <SpeakerLine speaker={desk.people.brief} text={available ? opening : desk.copy.done} />
         {available && note && <p className={styles.note}>{note}</p>}
-        {state.shifts.length > 0 && <p className={styles.streak}>{streak(state)} {streak(state) === 1 ? "day" : "days"} in a row · {completedShifts(state).length} {completedShifts(state).length === 1 ? "shift" : "shifts"} worked</p>}
+        {state.shifts.length > 0 && <p className={styles.streak}>{streak(state)} {streak(state) === 1 ? "day" : "days"} in a row · {completedShifts(state).length} {completedShifts(state).length === 1 ? "mission" : "missions"} done</p>}
         <div className={styles.actions}>
           {available
-            ? <button className="button button-primary" type="button" onClick={() => start(false)}>Start shift {shiftNumber} <ArrowRight size={16} aria-hidden="true" /></button>
-            : <button className="button button-primary" type="button" onClick={() => start(true)}><RotateCcw size={16} aria-hidden="true" /> Practice shift (doesn't count)</button>}
+            ? <button className="button button-primary" type="button" onClick={() => start(false)}>Start mission {shiftNumber} <ArrowRight size={16} aria-hidden="true" /></button>
+            : <button className="button button-primary" type="button" onClick={() => start(true)}><RotateCcw size={16} aria-hidden="true" /> {practiceLabel("mission")}</button>}
           <p className={styles.howto}>{desk.copy.howto}</p>
         </div>
+        {footer?.(null)}
       </div>}
 
       {phase === "work" && ticket && <div className={styles.body}>
@@ -375,67 +427,73 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
                   <p className={styles.term}>On the exam: {whyNote.examTerm}{lessonObjective && <> · <LessonPeekLink track={desk.track} objective={lessonObjective} href={lessonHref({ id: desk.track }, lessonObjective)}>lesson {lessonObjective}</LessonPeekLink></>}</p></div>
               </div>
             : <button className="button button-text" type="button" onClick={() => setWhy(true)}>Ask {whySpeaker.name.split(" ")[0]} why</button>)}
-          <button className="button button-primary" type="button" onClick={nextTicket}>{ticketIndex + 1 < (plan?.tickets.length ?? 0) ? `Next ${desk.copy.person.toLowerCase()}` : "Finish the shift"} <ArrowRight size={16} aria-hidden="true" /></button>
+          <button className="button button-primary" type="button" onClick={nextTicket}>{ticketIndex + 1 < (plan?.tickets.length ?? 0) ? `Next ${desk.copy.person.toLowerCase()}` : "Finish the mission"} <ArrowRight size={16} aria-hidden="true" /></button>
         </div>}
         {outcome?.follow && <p className={styles.retrying} role="status">{desk.copy.retrying}</p>}
       </div>}
 
       {phase === "proof" && proof[proofIndex] && <div className={styles.body}>
-        <p className={styles.howto}>Two exam-style questions on today's work. Question {proofIndex + 1} of {proof.length}.</p>
+        <p className={styles.howto}>The exam asks about what you just did. Question {proofIndex + 1} of {proof.length}.</p>
         <fieldset className={styles.question}>
-          <legend>{renderCode(proof[proofIndex].prompt)}</legend>
-          {proof[proofIndex].options.map(([key, text, rationale]) => {
-            const isKey = key === proof[proofIndex].correct;
-            return <label key={key} className={styles.option} data-state={proofChecked ? isKey ? "key" : proofPick === key ? "wrong" : undefined : undefined}>
-              <input type="radio" name={`proof-${desk.id}`} value={key} checked={proofPick === key} disabled={proofChecked} onChange={() => setProofPick(key)} />
-              <span>{renderCode(text)}{proofChecked && <small>{rationale}</small>}</span>
-            </label>;
-          })}
+          <legend>{renderCode(proof[proofIndex].prompt)}{chooseLine(proof[proofIndex]) && <span className={styles.choose}> {chooseLine(proof[proofIndex])}</span>}</legend>
+          <ProofChoices question={proof[proofIndex]} picks={proofPicks} checked={proofChecked} name={`proof-${desk.id}`} optionClass={styles.option} onPicks={setProofPicks} />
         </fieldset>
+        {proofChecked && isMultiResponse(proof[proofIndex]) && <p className={styles.howto}>{proofRight(proof[proofIndex], proofPicks) ? "Right: you picked every answer." : "Not quite: the green ones are the answers. It counts only with all of them."}</p>}
         {proofChecked && <p className={styles.explain}>{renderCode(proof[proofIndex].explanation)}</p>}
         {proofChecked && <QuestionReport trackId={desk.track} version="july-2026" itemId={`shift.${desk.id}.${proof[proofIndex].id}`} />}
         <div className={styles.actions}>
           {proofChecked
-            ? <button className="button button-primary" type="button" onClick={nextProof}>{proofIndex + 1 < proof.length ? "Next question" : "See today's results"} <ArrowRight size={16} aria-hidden="true" /></button>
-            : <button className="button button-primary" type="button" disabled={!proofPick} onClick={checkProof}>Check</button>}
+            ? <button className="button button-primary" type="button" onClick={nextProof}>{proofIndex + 1 < proof.length ? "Next question" : "Back to today's results"} <ArrowRight size={16} aria-hidden="true" /></button>
+            : <button className="button button-primary" type="button" disabled={!proofReady(proof[proofIndex], proofPicks)} onClick={checkProof}>Check</button>}
         </div>
       </div>}
 
-      {phase === "done" && saved && plan && <Summary desk={desk} state={saved} practice={practice} onClose={onClose} />}
+      {phase === "done" && saved && plan && <Summary desk={desk} state={saved} recordId={recordId} practice={practice} onClose={onClose} footer={footer}
+        bridge={proof.length > 0 ? <ExamBridge record={saved.shifts.find(({ id }) => id === recordId)} count={proof.length} onStart={startProof} /> : null} />}
     </aside></GlossaryScope>
   );
 }
 
-function Summary<C extends string, I, R extends string>({ desk, state, practice, onClose }: { desk: ShiftDesk<C, I, R>; state: ShiftState<C>; practice: boolean; onClose: () => void }) {
-  const record = state.shifts.at(-1)!;
-  const proofRight = Object.values(record.proof).filter(Boolean).length;
+/** The optional offer after a shift: a couple of exam-style questions on the same skills, or how they went. */
+function ExamBridge<C extends string>({ record, count, onStart }: { record: ShiftRecord<C> | undefined; count: number; onStart: () => void }) {
+  const answered = Object.values(record?.proof ?? {});
+  return <div className={styles.bridge}>
+    <span><strong>{answered.length ? `Exam-style questions: ${answered.filter(Boolean).length} of ${answered.length} right` : `${count} exam-style questions on today's work`}</strong>
+      <small>{answered.length ? "A quick review of today's customers. Your scored check is the practice questions in Progress." : "Optional, not scored: today's customers, asked the way the exam asks. Your scored check is the practice questions in Progress."}</small></span>
+    {!answered.length && <button className="button button-outline" type="button" onClick={onStart}>Try them</button>}
+  </div>;
+}
+
+function Summary<C extends string, I, R extends string>({ desk, state, recordId, practice, onClose, footer, bridge }: {
+  desk: ShiftDesk<C, I, R>; state: ShiftState<C>; recordId: string | null; practice: boolean; onClose: () => void;
+  footer?: (bridge: ReactNode | null) => ReactNode; bridge: ReactNode | null;
+}) {
+  const record = state.shifts.find(({ id }) => id === recordId) ?? state.shifts.at(-1)!;
   const returning = record.missed.map((concept) => desk.content.conceptNotes[concept].title.toLowerCase());
   return <div className={styles.body}>
     <dl className={styles.summary}>
       {desk.copy.summary(record).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-      <div><dt>Exam-style questions</dt><dd>{proofRight}/{Object.keys(record.proof).length}</dd></div>
     </dl>
     <SpeakerLine speaker={desk.people.summary} text={desk.copy.closing(record)} />
-    <p className={styles.tomorrow}>{practice ? "Practice shifts don't change tomorrow's line."
+    <p className={styles.tomorrow}>{practice ? "Practice missions don't change tomorrow's line."
       : returning.length ? `Tomorrow, people come back for ${listOf(returning)}.` : "Tomorrow brings new people. Skills you've shown stay on a slower review schedule."}</p>
+    {footer ? footer(bridge) : bridge}
     <div className={styles.actions}>
       <button className="button button-primary" type="button" onClick={onClose}>{desk.copy.back}</button>
     </div>
   </div>;
 }
 
-function SpeakerLine({ speaker, text }: { speaker: Speaker; text: string }) {
+export function SpeakerLine({ speaker, text }: { speaker: Speaker; text: string }) {
   return <div className={styles.speaker}>
     <Portrait speaker={speaker} />
     <div><strong>{speaker.name}</strong><small>{speaker.role}</small><p>{text}</p></div>
   </div>;
 }
 
-function Portrait({ speaker, small = false }: { speaker: Speaker; small?: boolean }) {
+export function Portrait({ speaker, small = false }: { speaker: Speaker; small?: boolean }) {
   const className = small ? styles.portraitSmall : styles.portrait;
-  if (speaker.portrait) return <CharacterPortrait id={speaker.portrait} className={className} width={small ? 64 : 120} height={small ? 74 : 138} />;
-  const initials = speaker.name.split(" ").map((part) => part[0]).join("").slice(0, 2);
-  return <span className={`${className} ${styles.initials}`} aria-hidden="true">{initials}</span>;
+  return <IllustratedPortrait id={speaker.portrait} name={speaker.name} className={className} />;
 }
 
 function listOf(items: string[]) {
@@ -444,6 +502,33 @@ function listOf(items: string[]) {
 
 function pick<T>(items: readonly T[], index: number) {
   return items[index % items.length];
+}
+
+/**
+ * A proof item's options: radios for a single-answer item, checkboxes for a multi-response one ("Choose two.": once
+ * that many are ticked the rest wait until one is unticked). Once checked, every option shows its rationale, the right
+ * keys are marked `data-state="key"` and wrong picks `"wrong"`. Score with `proofRight(question, picks)`.
+ */
+export function ProofChoices({ question, picks, checked, name, optionClass, onPicks }: {
+  question: ProofQuestion<string>;
+  picks: readonly string[];
+  checked: boolean;
+  /** The radio group's name (unique on the page). */
+  name: string;
+  optionClass?: string;
+  onPicks: (picks: string[]) => void;
+}) {
+  const multi = isMultiResponse(question);
+  const keys = proofKeys(question);
+  const full = picks.length >= proofSelect(question);
+  return <>{question.options.map(([key, text, rationale]) => {
+    const picked = picks.includes(key);
+    return <label key={key} className={optionClass} data-state={checked ? keys.includes(key) ? "key" : picked ? "wrong" : undefined : undefined}>
+      <input type={multi ? "checkbox" : "radio"} name={name} value={key} checked={picked}
+        disabled={checked || (multi && full && !picked)} onChange={() => onPicks(togglePick(question, picks, key))} />
+      <span>{renderCode(text)}{checked && <small>{rationale}</small>}</span>
+    </label>;
+  })}</>;
 }
 
 export function renderCode(text: string) {

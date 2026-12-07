@@ -9,7 +9,6 @@ type Packet = { body: THREE.Group; sheets: THREE.Group[] };
 
 const stations: Record<string, ReplayKind> = {
   "market-bulletin": "bulletin",
-  "supplier-invoices": "receiving",
   "regional-operations": "operations",
 };
 

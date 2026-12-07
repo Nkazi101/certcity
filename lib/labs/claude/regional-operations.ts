@@ -138,7 +138,7 @@ Review steps: wiki/contract-review
 `,
 };
 
-const clockDoc: LabDocument = { id: "clock", title: "Incident clock", format: "code", text: catalog.map(({ label, minutes }) => `${String(minutes).padStart(2)} min  ${label}`).join("\n") + "\nResidents count as served once a person can take their request; the on-call rotation is the accountable owner." };
+const clockDoc: LabDocument = { id: "clock", title: "Incident clock", format: "code", text: catalog.map(({ label, minutes }) => `${String(minutes).padStart(2)} min  ${label}`).join("\n") + "\nResidents count as served once a person can take their request; the platform on-call rotation (pager: platform-oncall) is the accountable owner." };
 const standardDoc: LabDocument = { id: "standard", title: "Handoff standard · signed by Priya Shah", text: "The next shift must be able to reproduce the failure and know whom to call without asking anyone on this shift. Every claim names the source it came from, and anything that could not be checked is written down as a gap. No finished import stage runs twice. The team that inherits the service uses the same review procedure as the team that built it. One finding per defect, routed to the owner of the contract it breaks." };
 const importerDoc = (input: HandoffInput, detail: string): LabDocument => ({ id: "importer", title: "Importer restart", format: "code", text: [
   `Stages, in order: ${input.importer.stages.join(" → ")}.`, detail,
@@ -222,7 +222,7 @@ const checks: C[] = [
     diagnosis: "An operational handoff documents the system as deployed: the accountable owner, the exact release, and a failing fixture that reproduces the problem. Screenshots and chat threads describe symptoms but cannot be replayed.",
     hints: hints("Read the next shift’s first lines in the trace: whom did they call, what did they replay, and on which release?",
       "Document the architecture and implementation as deployed: owner, release identifier, and a reproducible failing case kept in the repo.",
-      "A pilot hands over with the aircraft’s tail number, the fault code and the duty engineer’s name."),
+      "An airline captain hands over with the aircraft’s tail number, the fault code and the duty engineer’s name."),
     reveal: "## Owner (on-call rotation) · ## Deployed Release: r17 · ## Reproduce Fixture: fixtures/w19-write-denied.json",
     evaluate: ({ out }, fixture) => {
       const { reproduce } = out;
@@ -310,7 +310,7 @@ export const regionalOperationsLab: LabMission<unknown, HandoffInput, HandoffOut
   provider: "anthropic",
   track: "architect-professional",
   objectives: ["1.2", "1.4", "1.5", "6.4", "6.5", "7.1", "7.2", "7.3"],
-  station: "Incident control room",
+  station: "Handover desk",
   speaker: "Priya Shah",
   opening: "I’m leaving the deployment tonight. W-19 has failed every write since r17, and Devon’s shift takes over at 18:00 with only what we write down.",
   task: "Write the first-ten-minutes runbook and the handoff packet, then let the next shift work from them alone.",
@@ -324,7 +324,7 @@ export const regionalOperationsLab: LabMission<unknown, HandoffInput, HandoffOut
     terms: [["Person who must answer now", "On-call owner"], ["Manual route while automation is down", "Fallback (graceful degradation)"],
       ["Pick up where a finished stage ended", "Checkpoint and resume"], ["Procedure an assistant can load", "Agent Skill"], ["One report per real defect", "Root-cause deduplication"]],
     contrast: {
-      good: "A pilot hands over with the aircraft’s tail number, the fault code and the duty engineer’s name.",
+      good: "An airline captain hands over with the aircraft’s tail number, the fault code and the duty engineer’s name.",
       bad: "A pilot who hands over a photo of the warning light leaves the next crew to rediscover everything.",
     },
   },

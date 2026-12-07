@@ -96,7 +96,7 @@ export const professionalCases = {
     debrief: "Combine measured performance with hard authorization constraints. Use a deterministic approval gate, a named operating owner and an observable rollback trigger.", objectives: ["6.3"],
   },
   "public-permit-discovery": {
-    station: "Service pilot plan", view: "operations",
+    station: "Planning table", view: "operations",
     opening: "The sponsor asked for a chatbot. Applicants say the longest wait starts when we ask for a missing attachment.",
     task: "Compare the service record and test costs. Assemble a pilot the counter and policy teams could approve.",
     brief: {
@@ -180,7 +180,7 @@ export const professionalCases = {
     debrief: "Begin with the binding service problem, calculate cost per resolved case, and establish data, authority and evaluation boundaries with the responsible owners.", objectives: ["1.1", "1.3", "1.6", "6.1", "6.2"],
   },
   "professional-eval-gate": {
-    station: "Evaluation and reviewer board", view: "operations",
+    station: "Lab bench", view: "operations",
     opening: "Handle time went down. The pilot is also failing more appeals and a new office is using a different attachment form.",
     task: "Build the release gate under eighty reviewer minutes. Assign coverage where the known errors appear.",
     brief: {
@@ -267,7 +267,7 @@ export const professionalCases = {
     debrief: "Use grading methods that match the evidence. Evaluate release decisions by affected slices and test canaries with comparable allocation and independent stop criteria.", objectives: ["4.1", "4.2", "4.3", "4.6", "5.5"],
   },
   "market-scale": {
-    station: "Context and cost bench", view: "operations",
+    station: "Merchant’s scales", view: "operations",
     opening: "Requests got more expensive after vendor IDs moved in front of the policy. A genuine policy waiver also comes back as a missing document.",
     task: "Reorder the request, preserve the verified case state and set up a matched cost run.",
     brief: {
@@ -349,7 +349,7 @@ export const professionalCases = {
     debrief: "Meet all operating targets, isolate the variable in matched tests, and build context around a stable shared prefix and verified active evidence.", objectives: ["2.1", "2.3", "2.4", "2.5", "4.5"],
   },
   "tenant-tools": {
-    station: "Service identity matrix", view: "operations",
+    station: "Key bench", view: "operations",
     opening: "Three assistants need one shared lookup. Triage can currently see irrelevant customer capabilities.",
     task: "Configure which records and tool families each request may reach. Replay the settings on separate tenant fixtures.",
     brief: {
@@ -431,7 +431,7 @@ export const professionalCases = {
     debrief: "Derive tenant scope from trusted identity and enforce it before retrieval. Align discovery and execution permissions, and retain deterministic interfaces when they fit the workload.", objectives: ["3.1", "3.2", "3.7", "3.8"],
   },
   "community-controls": {
-    station: "Approval and data-flow desk", view: "operations",
+    station: "Control floor", view: "operations",
     opening: "The staff draft is useful. A previous change issued a different amount from the one approved, and the case text stayed in diagnostics.",
     task: "Set controls where evidence crosses boundaries. Test a changed amount and trace where the case is retained.",
     brief: {
@@ -519,7 +519,7 @@ export const professionalCases = {
     debrief: "Verify approval against the exact action at execution. Define separate data and retention boundaries and carry an explicit unavailable state into the caller workflow.", objectives: ["2.2", "5.1", "5.2", "5.3", "5.4"],
   },
   "regional-operations": {
-    station: "Incident control room", view: "operations",
+    station: "Handover desk", view: "operations",
     opening: "The write queue is stuck. Reads still work. On-call has ten minutes to get residents onto a staffed route.",
     task: "Run a tabletop handoff. Pick the first actions, record the evidence and hand the next operator a reproducible recovery plan.",
     brief: {
@@ -532,7 +532,7 @@ export const professionalCases = {
       terms: [["Person who must answer now", "On-call owner"], ["Manual route while automation is down", "Fallback (graceful degradation)"],
         ["Pick up where a finished stage ended", "Checkpoint and resume"], ["Procedure an assistant can load", "Agent Skill"], ["One report per real defect", "Root-cause deduplication"]],
       contrast: {
-        good: "A pilot hands over with the aircraft’s tail number, the fault code and the duty engineer’s name.",
+        good: "An airline captain hands over with the aircraft’s tail number, the fault code and the duty engineer’s name.",
         bad: "A pilot who hands over a photo of the warning light leaves the next crew to rediscover everything.",
       },
     },

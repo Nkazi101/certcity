@@ -16,13 +16,13 @@ export const skillNotes: Record<TrackId, readonly (readonly string[])[]> = {
       "Open the citation and verify the relevant passage, effective date, and population before using the claim. The source may be genuine while supporting a different statement.",
       "Route disputed or missing evidence to a named decision owner. Include the case, what you verified, and the specific decision they need to make.",
       "Start both versions from the same verified claim table. Change the vocabulary, order, examples, and call to action for each reader, then compare facts between versions.",
-      "Use an editable Artifact for a distinct deliverable that staff will revise and a defined machine-readable structure for import. Validate the imported fields before running the workflow on more records.",
+      "Give staff who will revise a deliverable a format they can edit themselves, such as a doc Artifact shared with them as editors, and give an import a defined machine-readable structure. Validate the imported fields before running the workflow on more records.",
     ],
     [
-      "A Project shares durable instructions and selected knowledge across its chats. Pick a standalone chat for isolated work, Research when evidence needs to be gathered across sources, and an Artifact when the output should be revised independently of the conversation.",
+      "A Project shares durable instructions and selected knowledge across its chats. Pick a standalone chat for isolated work, Research when evidence needs to be gathered across sources, and an Artifact when the output should stand and be revised apart from the conversation (a doc, when others revise it too).",
       "Compare Haiku, Sonnet, and Opus on representative examples of the task. A speed-oriented tier may fit routine labeling and a higher-capability tier may help resolve multi-source inconsistencies. Verify each with outputs you can judge.",
       "Compare total time and cost per acceptable result. Test routine and ambiguous inputs separately so low average cost does not hide extra review and corrections.",
-      "When unrelated history interferes, begin a new chat with the verified case facts and their sources. Store durable instructions in the Project and current case details in the case itself.",
+      "When unrelated history interferes, begin a new chat with the verified facts and their sources. Store durable instructions in the Project and the current facts in the new chat.",
     ],
     [
       "Translate a proposed use into a measurable problem and an acceptance target. Keep the staff decision and the relevant constraints visible in the workflow.",

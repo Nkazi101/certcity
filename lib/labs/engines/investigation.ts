@@ -184,7 +184,7 @@ export const investigationEngine: Engine<Parsed, InvestigationInput, Investigati
         if (!session.baseline) push({ actor: "model", kind: "decision", source, tone: "bad", label: `Trial ${id} has no ${input.baseline.commit} findings: re-reads both callers and re-tests the rejected theory` });
         if (run.inherited) push({ actor: "model", kind: "decision", source, tone: "bad", label: `Trial ${id} starts with ${others.join(", ")}’s edits already in its history` });
         push({ actor: "model", kind: plan ? "response" : "tool_call", source, tone: plan ? "ok" : "bad",
-          label: plan ? `Trial ${id} (plan mode): traces every caller, including ${input.uninspected}, then proposes the patch` : `Trial ${id}: edits src/ref/normalize.ts in its first turn, before tracing ${input.uninspected}` });
+          label: plan ? `Trial ${id} (plan mode): follows every caller, including ${input.uninspected}, then proposes the patch` : `Trial ${id}: edits src/ref/normalize.ts in its first turn, before tracing ${input.uninspected}` });
         session.history.push(`trial ${id}`);
       }
     }

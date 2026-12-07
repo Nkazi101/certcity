@@ -39,7 +39,8 @@ export function CityWelcome({ ready, onVisit, onExplore, onChooseExam }: {
     <section className="city-welcome" aria-labelledby="city-welcome-title" data-restore="progress">
       <h1 id="city-welcome-title" className="city-welcome-kicker">Claude certification practice in a 3D city</h1>
       <p className="city-welcome-lead">{count[openCases.length] ?? openCases.length} people need help today.</p>
-      <p className="city-welcome-note">Pick someone to visit. Each problem is a real exam skill, and the lesson is there when you get stuck.</p>
+      {/* The premise, before any visit: who you are here and how the city teaches. */}
+      <p className="city-welcome-note">Businesses around the city use Claude, and some of their setups are going wrong. You’re the person they call to fix them. Each visit practises one real exam skill. New terms are underlined with a plain definition, and the lesson is there if you get stuck.</p>
       <ul className="city-welcome-cases">
         {openCases.map(({ track, place, ask }) => (
           <li key={track.id}>

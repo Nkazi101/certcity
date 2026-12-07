@@ -13,6 +13,7 @@ import { recordClientHealth } from "../lib/client-health";
 import { useAccount } from "./account";
 import { readTimeMode, SoundButton, TimeOfDayButton } from "./world-ambience";
 import { soundscape } from "./soundscape";
+import { useRoomLabelsInView } from "./missions/room-held";
 
 type Marker<T extends string> = {
   id: T;
@@ -56,6 +57,7 @@ export function WorldScene<T extends string>({
   const host = useRef<HTMLDivElement>(null);
   const elements = useRef(new Map<string, HTMLButtonElement>());
   const world = useRef<WorldControls>(null);
+  const sceneElement = useRef<HTMLElement>(null);
   const selection = useRef(selected);
   const districtRef = useRef(district);
   const districtVisitRef = useRef(districtVisit);
@@ -69,6 +71,8 @@ export function WorldScene<T extends string>({
   const talkCallback = useRef(onTalk);
   const healthUser = useRef(user?.id);
   const [state, setState] = useState<"loading" | "ready" | "unavailable">("loading");
+  // A mission room's "Talk to …" and station buttons stay on screen and above the work sheet, like its labels.
+  useRoomLabelsInView(kind === "mission");
   const progressRef = useRef(progress);
   const [timeMode, setTimeMode] = useState<TimeMode>("auto");
   const timeModeRef = useRef<TimeMode>("auto");
@@ -144,6 +148,50 @@ export function WorldScene<T extends string>({
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
+    };
+  }, [kind, panelOpen, state]);
+
+  // The work box over a mission room says how much of the screen it covers from the bottom (`data-covered`, in px), so
+  // a framed move centres in the room that is left: on a phone the box lowers to one line after a move, and the room
+  // takes the space it frees. A box beside the room (wider screens) covers nothing.
+  useEffect(() => {
+    const scene = sceneElement.current;
+    const screen = scene?.parentElement;
+    if (kind !== "mission" || !scene || !screen) return;
+    let panel: HTMLElement | null = null;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const bounds = screen.getBoundingClientRect();
+      const box = panel?.getBoundingClientRect();
+      const covered = box && box.height > 0 && box.bottom >= bounds.bottom - 24 && box.width >= bounds.width * .6
+        ? Math.max(0, Math.round(bounds.bottom - box.top)) : 0;
+      const value = covered ? String(covered) : undefined;
+      if (scene.dataset.covered === value) return;
+      if (value) scene.dataset.covered = value;
+      else delete scene.dataset.covered;
+      world.current?.refit();
+    };
+    const queue = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    const resize = new ResizeObserver(queue);
+    const attach = () => {
+      const next = screen.querySelector<HTMLElement>("[data-shift-panel]");
+      if (next !== panel) {
+        if (panel) resize.unobserve(panel);
+        panel = next;
+        if (panel) resize.observe(panel);
+      }
+      queue();
+    };
+    const mutations = new MutationObserver(attach);
+    mutations.observe(screen, { childList: true });
+    resize.observe(screen);
+    attach();
+    return () => {
+      mutations.disconnect();
+      resize.disconnect();
+      cancelAnimationFrame(frame);
+      delete scene.dataset.covered;
     };
   }, [kind, panelOpen, state]);
 
@@ -242,7 +290,7 @@ export function WorldScene<T extends string>({
   }, [kind, missionRoom?.kind, missionRoom?.room, missionRoom?.missionId, missionRoom?.workId, missionRoom?.surface]);
 
   return (
-    <section className="world-scene" aria-label={description} data-scene={kind} data-world-state={state} data-station-open={kind === "mission" && panelOpen || undefined}>
+    <section ref={sceneElement} className="world-scene" aria-label={description} data-scene={kind} data-world-state={state} data-station-open={kind === "mission" && panelOpen || undefined}>
       <div className="world-renderer" ref={host} />
       {state !== "ready" && (
         <p className="world-message" role="status">

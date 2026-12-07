@@ -4,10 +4,10 @@ import type { Fieldwork } from "./fieldwork";
 
 export const assignmentStations = {
   "kitchen-extract": "Receiving counter",
-  "printworks-rules": "Proof workstation",
-  "archive-coordination": "Research table",
+  "printworks-rules": "Shop's shelf",
+  "archive-coordination": "Map table",
   "library-desk": "Reference Project",
-  "printworks-stream": "Event inspector",
+  "printworks-stream": "Proof console",
   "library-retrieval-architecture": "Search bench",
 } as const;
 

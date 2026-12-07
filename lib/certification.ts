@@ -19,23 +19,30 @@ function toolResult(structuredContent: Record<string, unknown>, isError: boolean
   };
 }
 
+// The City Dispatch debrief's examples: the parcel labels from the counter, as the MCP tool results they stand for.
 export const lookupResults = [
   {
-    title: "Completed, zero matches",
-    action: "Report that the search completed and found zero orders. Return the empty list as data.",
+    title: "The search finished and found nothing",
+    action: "An answer, not a failure: tell the customer there's no such order. This is the only result that earns “no order found”.",
     result: toolResult({ orders: [] }, false),
   },
   {
-    title: "T-17, upstream timeout",
-    action: "Retry the read once in this shift. If it still fails, report unavailability and pass the attempted action to support.",
-    result: toolResult({ errorCategory: "transient", isRetryable: true, message: "The shipment lookup timed out." }, true),
+    title: "The search finished and found two look-alikes",
+    action: "Also an answer, but not one order. Ask the customer which number is theirs; a guess could show them someone else's delivery.",
+    result: toolResult({ orders: ["K-40", "K-41"], note: "2 close matches for K-4" }, false),
+  },
+  {
+    title: "The lookup timed out, first try",
+    action: "Nobody knows yet whether the order exists. A read is safe to repeat, so retry once inside the deadline. If that fails too, hand off with both attempts.",
+    result: toolResult({ errorCategory: "transient", isRetryable: true, attempt: 1, message: "The order lookup timed out." }, true),
   },
 ] as const;
 
 export const otherErrors = [
-  { title: "Validation", example: "The tracking number has an invalid format.", action: "Ask for the corrected number. Repeating the same input will fail again." },
-  { title: "Permission", example: "The caller lacks access to the order.", action: "Respect the access decision and give a safe explanation. Offer the approved access process if one exists." },
-  { title: "Business rule", example: "An authorized customer requests a cancellation after the depot cutoff.", action: "Mark it non-retryable, explain the cutoff and offer the next allowed option." },
+  { title: "Validation", example: "The order number has an invalid format.", action: "Ask for the corrected number. Repeating the same input will fail again." },
+  { title: "Permission", example: "The caller isn't the account holder.", action: "Respect the access decision: explain who can see the order and how, without revealing it." },
+  { title: "Two results, one customer", example: "Parallel lookups come back in a different order from the calls.", action: "Match each result to its call by tool_use_id, never by arrival order." },
+  { title: "A request for a person", example: "“Can I talk to a person, please?”", action: "Hand off with the request, the lookups and what they returned, whatever the lookup said." },
 ] as const;
 
 export type CheckStage = "first" | "followup";

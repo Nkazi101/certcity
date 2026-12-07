@@ -92,6 +92,11 @@ export function readProgressItem(key: string) {
 export function writeProgressItem(key: string, value: string) {
   if (!userId) {
     window.localStorage.setItem(key, value);
+    // Guests get the same in-page notice as accounts, so other parts of the page (the city impact, today's work) refresh.
+    // (Optional: the save itself must not depend on the page being able to announce it.)
+    if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent(progressEvent, { detail: { key, local: true } }));
+    }
     return true;
   }
   const previous = readAccountSave(userId, key);

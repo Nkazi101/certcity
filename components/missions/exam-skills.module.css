@@ -1,0 +1,107 @@
+/* Exam skills (components/missions/exam-skills.tsx). Green = practised at the desk; gold = an exam question right (gold is
+   for earned outcomes only, research/design-direction.md §3.2). */
+.stripWrap { display: flex; flex-wrap: nowrap; min-width: 0; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.stripLabel { color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-strong); white-space: nowrap; }
+.strip { display: flex; flex-wrap: nowrap; min-width: 0; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.strip > li { flex: none; }
+/* "+N" opened: every chip, wrapping, until "Fewer". */
+.stripWrap[data-all] .strip { flex-wrap: wrap; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 var(--sp-3);
+  border: 1px solid var(--stone-6); border-radius: 999px; background: var(--stone-1); color: var(--stone-12); font: inherit; font-size: var(--fs-1); cursor: help;
+  transition: border-color var(--dur-2) var(--ease-standard), background var(--dur-2) var(--ease-standard);
+}
+.chip:hover, .chip[aria-expanded="true"] { border-color: var(--stone-8); }
+.chip:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+.strip li[data-current] .chip { border-color: var(--stone-12); background: var(--stone-3); }
+.rule { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); background: var(--stone-2); font-family: var(--sans); font-size: var(--fs-1); line-height: 1.5; color: var(--stone-12); }
+.rule strong { font-weight: var(--fw-strong); }
+.cardMarks { display: grid; gap: var(--sp-1); font-size: var(--fs-1); font-weight: var(--fw-regular); line-height: 1.45; color: var(--stone-11); }
+.cardMarks span { display: inline-flex; align-items: center; gap: 4px; }
+.cardMarks [data-on] { color: var(--green-11); font-weight: var(--fw-strong); }
+.cardMarks [data-kind="exam"][data-on] { color: var(--gold-11); }
+.code { font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; color: var(--stone-12); }
+.marks { display: inline-flex; gap: 3px; }
+.marks i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--stone-7); transition: background var(--dur-3) var(--ease-standard), border-color var(--dur-3) var(--ease-standard); }
+.marks i[data-on] { border-color: var(--green-9); background: var(--green-9); }
+.marks i[data-kind="exam"][data-on] { border-color: var(--gold-11); background: var(--gold-9); }
+
+.list { display: grid; gap: var(--sp-2); }
+.summary { margin: 0; font-size: var(--fs-2); line-height: 1.45; }
+.summary strong { font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
+.list ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.list li {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--sp-1) var(--sp-3);
+  min-height: 36px; padding: var(--sp-1) 0; border-top: 1px solid var(--stone-5); font-size: var(--fs-2);
+}
+.list li[data-current] .name { font-weight: var(--fw-strong); }
+.name { min-width: 0; }
+.state { display: inline-flex; align-items: center; gap: 3px; color: var(--stone-8); font-size: var(--fs-1); font-weight: var(--fw-strong); white-space: nowrap; }
+.state[data-on] { color: var(--green-11); }
+.state[data-kind="exam"][data-on] { color: var(--gold-11); }
+.lesson { display: inline-flex; align-items: center; gap: 2px; color: var(--green-11); font-size: var(--fs-1); font-weight: var(--fw-strong); text-underline-offset: 3px; }
+@media (max-width: 560px) {
+  .list li { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  .list li .state { grid-column: 2; }
+}
+
+/* The optional primer on arrival and the recap at the end of a day. */
+.primer, .recap { display: grid; gap: var(--sp-3); }
+.primer > ol, .recap > ul { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.primer > ol > li, .recap > ul > li { display: grid; gap: var(--sp-1); padding-top: var(--sp-3); border-top: 1px solid var(--stone-5); }
+.primerLead { margin: 0; color: var(--stone-11); font-size: var(--fs-2); }
+.primerName { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); margin: 0; font-size: var(--fs-2); font-weight: var(--fw-strong); }
+.primerRule { margin: 0; max-width: 64ch; font-size: var(--fs-2); line-height: 1.5; color: var(--stone-12); }
+.primerLater { margin: 0; color: var(--stone-11); font-size: var(--fs-1); }
+.recap h3 { margin: 0; font-family: var(--display); font-size: var(--fs-4); font-weight: var(--fw-strong); font-variation-settings: "SOFT" 50, "WONK" 0; }
+.recapScore { margin-left: auto; font-weight: var(--fw-strong); color: var(--signal-11); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.recapScore[data-all] { color: var(--green-11); }
+.rules { display: grid; gap: var(--sp-1); margin: 0; padding-left: var(--sp-5); font-size: var(--fs-2); line-height: 1.5; color: var(--stone-12); }
+.primer > ol > li > .lesson, .recap > ul > li > .lesson { justify-self: start; }
+.lookFor { display: grid; gap: 2px; }
+.lookForLabel { margin: 0; color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.recap .primerName .lesson { font-weight: var(--fw-strong); }
+/* align-content: start, so a short skill beside a long one in the two-column recap keeps its rules under its name
+   instead of spreading the extra height between its rows. */
+.recap > ul > li { gap: 2px; padding-top: var(--sp-2); align-content: start; }
+.recap > ul { gap: var(--sp-2); }
+/* A recap row keeps the code, the score and the lesson on its first line; the name between them wraps in its own space
+   (never cut short: critics read "Detect unsupported…" as a missing skill). */
+/* (2026-12-07: a long score line squeezed "Configure MCP integrations" to a word a line.) The name keeps at least about
+   sixteen characters; when the score and the lesson don't fit beside that, they drop under it, right-aligned. */
+.recapRow { flex-wrap: wrap; row-gap: 0; min-width: 0; }
+.recapRow > * { flex: none; }
+.recapRow > .recapName { flex: 1 1 16ch; min-width: 0; overflow-wrap: break-word; hyphens: manual; }
+.recapRow .recapScore, .recapRow .lesson { white-space: nowrap; }
+/* The end of a day while its exam questions are open (work-layouts TalkDone, data-recap-strip): today's scores as one
+   compact strip under the result; the rules wait until the questions are checked. */
+[data-recap-strip] .recap { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); min-width: 0; }
+[data-recap-strip] .recap h3 { flex: none; font-family: var(--sans); font-size: var(--fs-1); font-weight: var(--fw-strong); color: var(--stone-11); }
+/* Today's skills as pills that wrap onto another row when they don't fit, each with its whole name (a long name wraps
+   inside its pill rather than being cut short). */
+[data-recap-strip] .recap > ul { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
+[data-recap-strip] .recap > ul > li { display: block; flex: 0 1 auto; min-width: 0; padding: 0; border: 0; }
+[data-recap-strip] .recap > ul > li > :not(.primerName), [data-recap-strip] .recap .lesson, [data-recap-strip] .primerLater { display: none; }
+[data-recap-strip] .recapRow > .recapName { flex: 0 1 auto; }
+[data-recap-strip] .recapRow { flex-wrap: nowrap; gap: 6px; min-height: 28px; align-items: center; padding: 3px var(--sp-2); border: 1px solid var(--stone-5); border-radius: 14px; background: var(--stone-2); font-size: var(--fs-1); font-weight: var(--fw-regular); line-height: 1.3; }
+[data-recap-strip] .recapRow > .recapName { color: var(--stone-11); }
+[data-recap-strip] .recapScore { margin-left: 2px; }
+.scoreShort { display: none; }
+/* A wide recap (work-layouts TalkDone after the questions): the skills two to a row, so five or six fit without scrolling. */
+[data-recap-wide] .recap > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-5); }
+@media (max-width: 860px) { [data-recap-wide] .recap > ul { grid-template-columns: minmax(0, 1fr); } }
+[data-recap-strip] .scoreShort { display: inline; }
+[data-recap-strip] .scoreLong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-recap-strip] .recapRow { position: relative; }
+@media (max-width: 700px) {
+  /* Phone: the strip goes under its label, a pill per skill with its whole name. */
+  [data-recap-strip] .recap { flex-wrap: wrap; gap: 2px var(--sp-2); }
+  [data-recap-strip] .recap > ul { flex: 1 0 100%; flex-wrap: wrap; }
+}
+.guideNote { color: var(--stone-11); font-family: var(--sans); font-size: var(--fs-1); font-weight: var(--fw-regular); }
+@media (max-width: 700px) {
+  /* Phone: the label and the chips on one line (chips that don't fit fold into "+N"). */
+  .stripWrap { flex-wrap: nowrap; gap: var(--sp-2); }
+  .strip { flex-wrap: nowrap; gap: 4px; }
+  .chip { height: 28px; padding: 0 8px; gap: 4px; }
+}

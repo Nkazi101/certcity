@@ -5,6 +5,7 @@ import { labFor } from "../../labs";
 import { assignmentStations } from "../assignment-work";
 import type { AssignmentWorkId } from "../assignment-work";
 import { developerProfessionalSectionSources } from "./developer-professional";
+import { focusPlanFor } from "../../labs/focus-plans";
 
 // Source indexes follow the case file. The first source in each group starts open
 // alongside its controls. The rest of the file remains accessible in the room.
@@ -27,7 +28,6 @@ const sectionSources: Record<string, readonly (readonly number[])[]> = {
   "repair-shop-tools": [[0], [1], [2]],
   "printworks-ci": [[0], [1, 2]],
   "market-close": [[0], [1], [2]],
-  "dispatch-monday-peak": [[0, 1], [1, 2], [1, 0]],
   "market-rush": [[0], [1], [2]],
   "support-pilot": [[0, 1], [1, 2], [2]],
   "public-permit-discovery": [[0, 2], [1], [2]],
@@ -85,7 +85,16 @@ export function stationName(id: string): string | undefined {
   return labFor(id)?.station.split(" · ")[0] ?? caseworkFor(id)?.station ?? (Object.hasOwn(assignmentStations, id) ? assignmentStations[id as AssignmentWorkId] : undefined);
 }
 
+/** The station as people say it in a sentence: "the receiving counter", "the reference Project". */
+export function stationPlace(id: string): string {
+  const name = stationName(id) ?? "work station";
+  return `the ${/^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name}`;
+}
+
 export function roomFirstAction(id: string, fallback: string) {
+  // A focused bench opens on its first step's failure, so the room names that step instead of the full bench's directions.
+  const plan = focusPlanFor(id);
+  if (plan) return `First up at ${stationPlace(id)}: ${plan.steps[0].title.replace(/^./, (letter) => letter.toLowerCase())}.`;
   return workstationBrief(id)?.move ?? fallback;
 }
 

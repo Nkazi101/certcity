@@ -1,32 +1,12 @@
 import { useState } from "react";
 import type { ReactNode, RefObject } from "react";
-import { dispatchConversation, previewConversations } from "../lib/city-dialogue";
+import { previewConversations } from "../lib/city-dialogue";
 import type { PlaceId } from "../lib/world";
 import { ConversationAction, ConversationFrame } from "./city-conversation";
-import { Glossed } from "./glossary/peek";
+import { Glossed, GlossaryScope } from "./glossary/peek";
+import { MissionOrientation } from "./academy/mission-orientation";
 
 type Dialog = RefObject<HTMLDialogElement | null>;
-
-export function DispatchConversation({ dialog, onClose, onSystem, moduleProgress }: {
-  dialog: Dialog;
-  onClose: () => void;
-  onSystem: () => void;
-  moduleProgress: ReactNode;
-}) {
-  const [beat, setBeat] = useState(0);
-  const speaker = dispatchConversation[beat];
-  const next = dispatchConversation[beat + 1];
-  return (
-    <ConversationFrame dialog={dialog} title="The missing shipment" {...speaker} step={beat} onClose={onClose} moduleProgress={moduleProgress}>
-      <p className="conversation-line" role="status" tabIndex={-1}><Glossed text={speaker.line} track="architect-foundations" /></p>
-      <div className="conversation-actions">
-        {beat > 0 && <ConversationAction onClick={() => setBeat(beat - 1)}>Back</ConversationAction>}
-        {next ? <ConversationAction primary onClick={() => setBeat(beat + 1)}>{next.question}</ConversationAction> :
-          <ConversationAction primary onClick={() => { dialog.current?.close(); onSystem(); }}>Open order lookup</ConversationAction>}
-      </div>
-    </ConversationFrame>
-  );
-}
 
 export function PlaceConversation({ dialog, place, onClose, library }: {
   dialog: Dialog;

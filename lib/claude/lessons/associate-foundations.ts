@@ -27,6 +27,8 @@ const models = ["Change the model, effort and thinking settings", "https://suppo
 const choosing = ["Choosing the right model", "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"] as const;
 const personalization = ["Understanding Claude's personalization features", "https://support.claude.com/en/articles/10185728"] as const;
 const artifacts = ["What are artifacts and how do I use them?", "https://support.claude.com/en/articles/9487310"] as const;
+const shareArtifacts = ["Share artifacts", "https://support.claude.com/en/articles/9547008"] as const;
+const claudeDocs = ["Get started with Claude Docs", "https://support.claude.com/en/articles/16923645"] as const;
 const contextWindow = ["Context window and automatic context management", "https://support.claude.com/en/articles/8606394"] as const;
 const aup = ["Anthropic Usage Policy", "https://www.anthropic.com/legal/aup"] as const;
 const consumerTraining = ["Model improvement privacy settings (consumer plans)", "https://privacy.claude.com/en/articles/12109829"] as const;
@@ -286,12 +288,12 @@ Record:          Keep the verified version and reviewers' approvals`),
         text("A raw Claude response is rarely the final form of a deliverable. The same analysis may need to become a three-line Slack update for an executive, a detailed table for an analyst, and a downloadable deck for a steering committee. Adaptation covers both the content (length, reading level, emphasis) and the container (format and file type)."),
         table(["Format", "Use it when", "Watch out for"], [
           ["Inline response", "Quick answers, short text you will paste elsewhere", "Long content becomes hard to revise in place"],
-          ["Artifact", "Substantial, self-contained content you will edit, reuse or share: a document, a dashboard, a small interactive tool", "Artifacts start private; sharing follows your plan and admin settings"],
+          ["Artifact", "Substantial, self-contained content you will edit, reuse or share: a document, a dashboard, a small interactive tool", "Artifacts start private. For others to revise it themselves, make it a doc and share it with them as editors"],
           ["Structured data (table, CSV, JSON)", "Output will be imported, filtered or compared", "Specify columns and allowed values, then spot-check rows"],
           ["Code-executed results", "Calculations must be exact: totals, percentages, statistics, reconciliations", "Requires the code execution and file creation capability to be enabled"],
           ["Skill-produced documents", "The deliverable is a Word document, Excel sheet, PowerPoint deck or PDF", "Review the file itself, not just the chat summary of it"],
         ]),
-        text("Two facts from Anthropic's help center shape these choices. First, Claude creates artifacts for content that is significant and self-contained — the kind you would likely edit or reuse outside the conversation — and artifacts open beside the chat where you can revise them. Second, with code execution and file creation enabled, Claude can write and run code to analyze uploaded CSV or spreadsheet files and create Excel, PowerPoint, Word and PDF files; Anthropic's built-in Skills cover those document types, and Claude selects them based on your request."),
+        text("Three facts from Anthropic's help center shape these choices. First, Claude creates artifacts for content that is significant and self-contained, the kind worth editing or reusing outside the conversation, and an artifact opens beside the chat. Second, who can change it depends on how it was made. In an artifact made from a template, such as a Claude doc, you can type changes directly, and so can anyone you share it with as an Editor, in real time; an artifact Claude builds in chat without a template changes when you ask Claude. Docs export to Word, PDF, Markdown and Google Docs. Third, with code execution and file creation enabled, Claude can write and run code to analyze uploaded CSV or spreadsheet files and create Excel, PowerPoint, Word and PDF files; Anthropic's built-in Skills cover those document types, and Claude selects them based on your request."),
         text("The exam leans hard on one distinction: computation that must be exact belongs in code-executed analysis, not in prose. When Claude writes and runs code to compute a total, the arithmetic is performed by the program over your actual data. When a total is simply written in a sentence, nothing guarantees it was calculated. For budgets, survey percentages, pay figures and reconciliations, ask Claude to compute with code and show the result table — then reconcile one figure you already trust."),
         code("markdown", "Adapting one analysis for two audiences", `<analysis>[paste Claude's full churn analysis]</analysis>
 
@@ -314,7 +316,7 @@ Do not add any figure that is not in <analysis>.
         pitfall("Trusting the file without opening it", "A generated deck or spreadsheet can differ from the chat description of it. Open the file, check the numbers and labels, and only then distribute it."),
       ],
       terms: ["Artifacts", "code execution and file creation", "Skills", "structured data", "inline response", "Discernment"],
-      sources: [guide, artifacts, files, skills],
+      sources: [guide, artifacts, shareArtifacts, claudeDocs, files, skills],
     },
     {
       objective: "3.1",
@@ -326,7 +328,7 @@ Do not add any figure that is not in <analysis>.
         table(["Capability", "Choose it when", "Not the best fit when"], [
           ["Chat", "A one-off question, draft or analysis that needs no saved setup", "You will repeat the task weekly with the same context"],
           ["Projects", "Recurring work that shares instructions and reference files across many chats", "A single quick task with no reusable context"],
-          ["Artifacts", "Substantial, self-contained output you will edit, reuse or share", "A short answer you will paste elsewhere"],
+          ["Artifacts", "Substantial, self-contained output you will edit, reuse or share; a doc shared with editors when colleagues revise it too", "A short answer you will paste elsewhere"],
           ["Research", "A question needing many searches across the web and connected tools, with cited findings", "Analyzing a spreadsheet you already have, or a quick fact"],
           ["Code-executed analysis", "Calculations, data cleaning, charts, or creating xlsx, docx, pptx and PDF files", "Opinion, tone, or judgment questions"],
           ["Skills", "A packaged, repeatable procedure or document standard Claude should apply when relevant", "Background facts (those belong in knowledge)"],
@@ -351,7 +353,7 @@ Human           Verify citations; choose the recommendation`),
         pitfall("Connecting what you could upload", "A connector earns its place when content changes or lives across many files. For a single, stable document, uploading it is simpler and keeps access narrower."),
       ],
       terms: ["Delegation", "Projects", "Artifacts", "Research", "code execution and file creation", "Skills", "connectors", "memory"],
-      sources: [guide, research, files, skills],
+      sources: [guide, research, files, skills, claudeDocs],
     },
     {
       objective: "3.2",

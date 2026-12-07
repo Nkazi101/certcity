@@ -407,7 +407,7 @@ export const communityPolicyLab: LabMission<Parsed, DeskInput, DeskOut> = {
   provider: "anthropic",
   track: "associate-foundations",
   objectives: ["4.2", "6.1", "6.2", "6.3", "6.4"],
-  station: "Application sorting desk · packet and desk rules",
+  station: "Outgoing tray · packet and desk rules",
   speaker: "Malik Reed",
   opening: "Applications are waiting for dates, and the packet for the analysis team still has people’s addresses in it. Nina has the policy.",
   task: "Redact the packet that leaves the desk, then write the desk’s rules for blank dates, the mailbox, the last slot and the routing check.",

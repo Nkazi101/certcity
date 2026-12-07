@@ -1,26 +1,69 @@
 import * as THREE from "three";
 import { makePerson } from "./actors";
 import type { ModelKit } from "./model-kit";
+// Each mechanic's scene type lives in its own room file (type-only imports, so no runtime cycle).
+import type { NightScene } from "./night-room";
+import type { MapScene } from "./map-room";
+import type { CribScene } from "./crib-room";
+import type { WallScene } from "./wall-room";
+import type { ShelfScene } from "./shelf-room";
+import type { LanesScene } from "./lanes-room";
+import type { PipelineScene } from "./pipeline-room";
 
 /**
  * What a room shows about the learner's work: a line of people waiting at a desk, people walking out with a ✓ or going
  * to a callback bench with a "!", and an amber lamp over the bench while anyone is owed a call.
+ * Rooms that know more can say *what* happened: the kind of each resolution, the marks on the bench, and a brief mark
+ * over a station (a retry at the lookup terminal, a privacy slip at the counter).
  */
 export type RoomReaction = {
   /** People waiting in line; the first one stands at the desk. */
   waiting: number;
   /** People waiting at the callback bench with a "!". */
   callbacks: number;
-  /** A new token resolves the person at the desk: ✓ and out, or "!" and to the bench. */
-  event: { token: number; correct: boolean } | null;
+  /** A new token resolves the person at the desk: ✓ and out, or "!" and to the bench. `kind` says how (default from correct). */
+  event: { token: number; correct: boolean; kind?: ReactionKind } | null;
+  /** The mark over each person on the bench, in the order they were sent there (defaults to "!"). */
+  benchKinds?: readonly ReactionKind[];
+  /** A short-lived mark over a station; a new token shows it again. */
+  flash?: { token: number; station: string; mark: StationMark } | null;
+  /** Things left behind because their owner was wrongly told they don't exist (City Dispatch: parcels). Rooms that have
+   *  somewhere to show them do; others ignore it. */
+  stranded?: number;
   /** One person whose case is still open (e.g. Nia's T-17 customer). "resolved" sends them out with a ✓. */
   held?: "waiting" | "resolved" | null;
   /** A panel is driving this room right now: phones frame the camera on the desk and bench. */
   frame?: boolean;
+  /** Building missions registered in lib/scene/mission-rooms.ts put their own scene under their own key (e.g. `tubes`);
+   *  the room reads it back with its own type, declared in its room file. The keys below are typed for the desks that
+   *  build them; a mission grows its scene by editing only its room file. */
+  [mechanic: string]: unknown;
+  /** Northline's war room (lib/scene/night-room.ts): the night's clock, each lane's rack, the order shelf. */
+  night?: NightScene;
+  /** Lucas Branch Library's coordination room: the ward map on the table and the workers at the stacks. */
+  map?: MapScene;
+  /** Sam's Repair Shop: the pegboards, the tool in use and the phones on the bench. */
+  crib?: CribScene;
+  /** Central Library's reading room: the caption frames on the exhibit wall, Claude's turn as a token, the crowd. */
+  wall?: WallScene;
+  /** Washington Avenue Printworks: the file shelf, the two presses and where the latest card reaches. */
+  shelf?: ShelfScene;
+  /** Jefferson Market Hall: the lanes on the floor, Paul's slots and clock, the ledger board. */
+  lanes?: LanesScene;
+  /** Lucas Community Center: the booking pipeline, the room calendar and the hall doors. */
+  pipeline?: PipelineScene;
 };
 
 /** A result badge over a station (or the person working it). null clears it. */
 export type StationOutcome = "passed" | "failed" | null;
+
+/**
+ * How a person at the desk was resolved. served: ✓ and out. handed-off: a blue arrow, out to someone who can help.
+ * callback: "!" to the bench. told-not-found: a red ✕ to the bench (they were told their order doesn't exist).
+ * exposed: a red lock to the bench (details went to the wrong person).
+ */
+export type ReactionKind = "served" | "handed-off" | "callback" | "told-not-found" | "exposed";
+export type StationMark = "retry" | "alert";
 
 type Point = readonly [x: number, z: number];
 
@@ -47,6 +90,8 @@ export type ReactionLayout = {
   /** A bench to build (omit when the room already has one) and the post that carries the sign and lamp. */
   bench?: { x: number; z: number; rotation: number; width: number };
   post: { x: number; z: number; rotation: number; text: string };
+  /** A building's stake board (lib/missions): one slot lights red for each signature harm (RoomReaction.stranded). */
+  stake?: { x: number; z: number; rotation: number; text: string };
 };
 
 type Person = {
@@ -64,6 +109,7 @@ const coats: [string, string, string][] = [
 ];
 
 let badgeMaterials: { passed: THREE.SpriteMaterial; failed: THREE.SpriteMaterial } | null = null;
+let kindMaterials: Record<ReactionKind | StationMark, THREE.SpriteMaterial> | null = null;
 
 function badgeTexture(symbol: string, color: string) {
   const canvas = document.createElement("canvas");
@@ -95,12 +141,51 @@ export function reactionBadges() {
   return badgeMaterials;
 }
 
+/** One badge per kind of resolution, plus the station marks. Shared by every room. */
+export function kindBadges() {
+  const base = reactionBadges();
+  kindMaterials ??= {
+    served: base.passed,
+    callback: base.failed,
+    "handed-off": new THREE.SpriteMaterial({ map: badgeTexture("→", "#3d6fa8"), depthTest: false }),
+    "told-not-found": new THREE.SpriteMaterial({ map: badgeTexture("✕", "#c2412d"), depthTest: false }),
+    exposed: new THREE.SpriteMaterial({ map: lockTexture("#c2412d"), depthTest: false }),
+    retry: new THREE.SpriteMaterial({ map: badgeTexture("↻", "#4b7f8f"), depthTest: false }),
+    alert: new THREE.SpriteMaterial({ map: lockTexture("#c2412d"), depthTest: false }),
+  };
+  return kindMaterials;
+}
+
+/** A padlock drawn with paths, so it doesn't depend on an emoji font. */
+function lockTexture(color: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = color;
+  context.beginPath();
+  context.arc(64, 64, 54, 0, Math.PI * 2);
+  context.fill();
+  context.lineWidth = 8;
+  context.strokeStyle = "#fffaf0";
+  context.stroke();
+  context.fillStyle = "#fffaf0";
+  context.fillRect(40, 60, 48, 36);
+  context.lineWidth = 9;
+  context.beginPath();
+  context.arc(64, 58, 15, Math.PI, 0);
+  context.stroke();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 const vector = ([x, z]: Point) => new THREE.Vector2(x, z);
 
 /** ✓ / "!" badges over stations: on the head of the person working one, or at a fixed point above it. */
 export function createStationBadges(scene: THREE.Scene) {
   const badges = reactionBadges();
   const entries = new Map<string, { sprite: THREE.Sprite; base: number }>();
+  const flashes = new Map<string, { until: number; material: THREE.SpriteMaterial | null }>();
   return {
     add(id: string, anchor: THREE.Object3D | THREE.Vector3) {
       const sprite = new THREE.Sprite(badges.passed);
@@ -125,7 +210,23 @@ export function createStationBadges(scene: THREE.Scene) {
       if (outcome) entry.sprite.material = outcome === "passed" ? badges.passed : badges.failed;
       return true;
     },
+    /** Shows a mark over a station until `until` (scene seconds), then puts back what was there. */
+    flash(id: string, mark: StationMark, until: number) {
+      const entry = entries.get(id);
+      if (!entry) return false;
+      flashes.set(id, { until, material: entry.sprite.visible ? entry.sprite.material : null });
+      entry.sprite.material = kindBadges()[mark];
+      entry.sprite.visible = true;
+      return true;
+    },
     update(time: number) {
+      for (const [id, { until, material }] of flashes) {
+        if (time < until) continue;
+        const entry = entries.get(id)!;
+        flashes.delete(id);
+        entry.sprite.visible = !!material;
+        if (material) entry.sprite.material = material;
+      }
       for (const [index, { sprite, base }] of [...entries.values()].entries()) {
         if (sprite.visible) sprite.position.y = base + Math.sin(time * 3 + index) * .05;
       }
@@ -162,6 +263,28 @@ export function buildRoomReactions(kit: ModelKit, scene: THREE.Scene, room: THRE
   const glow = new THREE.PointLight("#ffa43a", 0, 4.5, 2);
   glow.position.copy(lamp.position).add(new THREE.Vector3(Math.sin(layout.post.rotation) * .3, -.2, Math.cos(layout.post.rotation) * .3));
   scene.add(lamp, glow);
+
+  // The stake board: six slots that start pale and light red, one per harm (an untraceable figure, a reprint…).
+  const stakeSlots: THREE.Mesh[] = [];
+  const slotIdle = new THREE.MeshStandardMaterial({ color: "#e9dfc6", roughness: .8 });
+  const slotLit = new THREE.MeshStandardMaterial({ color: "#c8502b", emissive: "#a8331a", emissiveIntensity: .9, roughness: .5 });
+  if (layout.stake) {
+    const board = kit.group(room, [layout.stake.x, 0, layout.stake.z], layout.stake.rotation);
+    kit.box(board, [-.72, .8, 0], [.07, 1.6, .07], frame, true);
+    kit.box(board, [.72, .8, 0], [.07, 1.6, .07], frame, true);
+    kit.box(board, [0, 1.25, -.02], [1.6, .9, .05], kit.material("#5b4a3a"), true);
+    kit.sign(board, layout.stake.text, [0, 1.86, .02], 1.5, ["#7a2f1c", "#fbe7d8"]);
+    const cos = Math.cos(layout.stake.rotation), sin = Math.sin(layout.stake.rotation);
+    for (let index = 0; index < 6; index += 1) {
+      const lx = -.5 + (index % 3) * .5, ly = 1.45 - Math.floor(index / 3) * .38;
+      const slotMesh = new THREE.Mesh(new THREE.BoxGeometry(.36, .26, .04), slotIdle);
+      slotMesh.position.set(layout.stake.x + lx * cos + .04 * sin, layout.floor + ly, layout.stake.z - lx * sin + .04 * cos);
+      slotMesh.rotation.y = layout.stake.rotation;
+      scene.add(slotMesh);
+      stakeSlots.push(slotMesh);
+    }
+  }
+  const lightStake = (count: number) => stakeSlots.forEach((slot, index) => { slot.material = index < count ? slotLit : slotIdle; });
 
   const crowd = new THREE.Group();
   crowd.visible = false;
@@ -219,12 +342,14 @@ export function buildRoomReactions(kit: ModelKit, scene: THREE.Scene, room: THRE
     glow.intensity = lit ? 6 + Math.min(owed.length + Number(!!held), 4) * 2 : 0;
   }
 
-  function sendOut(entry: Person, from: readonly Point[]) {
+  function sendOut(entry: Person, from: readonly Point[], kind: ReactionKind = "served") {
     entry.mode = "leaving";
-    entry.badge.material = badges.passed;
+    entry.badge.material = kindBadges()[kind];
     entry.badge.visible = true;
     entry.path = from.map(vector);
   }
+  const benchMark = (state: RoomReaction, index: number) => kindBadges()[state.benchKinds?.[index] ?? "callback"];
+  let lastFlash = -1;
 
   const stations = createStationBadges(scene);
 
@@ -247,9 +372,11 @@ export function buildRoomReactions(kit: ModelKit, scene: THREE.Scene, room: THRE
         lastToken = -1;
         crowd.visible = false;
         lampState();
+        lightStake(0);
         return;
       }
       crowd.visible = true;
+      lightStake(state.stranded ?? 0);
       // The held person: waits on the first bench spot until their case is resolved, then leaves with a ✓.
       const nextHeld = state.held ?? null;
       if (nextHeld === "waiting" && !held) {
@@ -271,29 +398,35 @@ export function buildRoomReactions(kit: ModelKit, scene: THREE.Scene, room: THRE
       if (state.event && state.event.token !== lastToken) {
         lastToken = state.event.token;
         const front = queue.shift();
+        const kind = state.event.kind ?? (state.event.correct ? "served" : "callback");
         if (front) {
-          if (state.event.correct) sendOut(front, layout.exit);
+          if (kind === "served" || kind === "handed-off") sendOut(front, layout.exit, kind);
           else {
             front.mode = "callback";
-            front.badge.material = badges.failed;
+            front.badge.material = kindBadges()[kind];
             front.badge.visible = true;
             front.path = [...layout.toBench.map(vector), benchSpot(owed.length + benchOffset)];
             owed.push(front);
           }
         }
       }
+      if (state.flash && state.flash.token !== lastFlash) {
+        lastFlash = state.flash.token;
+        stations.flash(state.flash.station, state.flash.mark, lastTime + 2.2);
+      }
       // Reconcile with the panel's counts (for example after reopening it).
       while (owed.length > state.callbacks) retire(owed.pop()!);
       while (owed.length < state.callbacks) {
         const entry = person();
         entry.mode = "callback";
-        entry.badge.material = badges.failed;
+        entry.badge.material = benchMark(state, owed.length);
         entry.badge.visible = true;
         entry.path = [];
         place(entry, benchSpot(owed.length + benchOffset));
         entry.facing = layout.benchFacing;
         owed.push(entry);
       }
+      owed.forEach((entry, index) => { if (entry.mode === "callback" && state.benchKinds) entry.badge.material = benchMark(state, index); });
       while (queue.length > state.waiting) retire(queue.pop()!);
       while (queue.length < state.waiting) {
         const entry = person();

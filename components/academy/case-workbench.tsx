@@ -14,6 +14,7 @@ import { CaseSurface } from "./case-surface";
 import styles from "./station-workbench.module.css";
 import type { TrackId } from "../../lib/claude/blueprints";
 import { Glossed, GlossaryScope, LessonPeekLink } from "../glossary/peek";
+import { MissionOrientation } from "./mission-orientation";
 
 const appearance = {
   document: { Icon: FileText, inputs: "On the desk", edit: "Working draft", run: "Preview the work" },
@@ -134,12 +135,17 @@ function Replay({ result, judging, verdicts, onJudge, assist }: {
   </div>;
 }
 
-export function WorkstationDirections({ brief, showProblem = false, seen = false }: { brief: WorkstationBrief; showProblem?: boolean; seen?: boolean }) {
+export function WorkstationDirections({ brief, showProblem = false, seen = false, collapsed = false }: { brief: WorkstationBrief; showProblem?: boolean; seen?: boolean;
+  /** Only the "Directions" chip: the mission orientation above already says what this is, so the details wait for a tap. */
+  collapsed?: boolean }) {
   const content = <>
-    {showProblem && <p className={styles.problem}>{brief.problem}</p>}
+    {showProblem && <p className={styles.problem}><Glossed text={brief.problem} /></p>}
     <p><strong>Start here</strong> <span><Glossed text={brief.move} /></span></p>
     <div><strong>Success looks like</strong><ul className={styles.successList}>{brief.success.map((line) => <li key={line}><Glossed text={line} /></li>)}</ul></div>
   </>;
+  if (collapsed) return <details className={`${styles.directionsChip} ${styles.directionsAlways} ${showProblem ? styles.labDirections : ""}`}>
+    <summary>Directions</summary><div className={styles.directions}>{content}</div>
+  </details>;
   return <>
     <div className={`${styles.directions} ${showProblem ? styles.labDirections : ""} ${seen ? styles.directionsSeen : ""}`}>{content}</div>
     {seen && <details className={`${styles.directionsChip} ${showProblem ? styles.labDirections : ""}`}>
@@ -189,7 +195,7 @@ function ExamDebrief({ exercise, draft, mastery }: { exercise: Casework; draft: 
   </section>;
 }
 
-export function CaseWorkbench({ mission, exercise, record, speaker, onChange, onSaved, beforeClose, legacyReplay, onRoomReplay }: {
+export function CaseWorkbench({ mission, exercise, record, speaker, onChange, onSaved, beforeClose, legacyReplay, onRoomReplay, notes }: {
   mission: Mission;
   exercise: Casework;
   record?: MissionRecord;
@@ -199,6 +205,8 @@ export function CaseWorkbench({ mission, exercise, record, speaker, onChange, on
   beforeClose: (pending: Promise<unknown>) => void;
   legacyReplay?: ReactNode;
   onRoomReplay: (replay: MissionRoomReplay, preview: HTMLCanvasElement) => void;
+  /** What the people in the room told the learner, filed at the end of the mission file. */
+  notes?: ReactNode;
 }) {
   const [draft, setDraft] = useState<CaseDraft>(() => record?.caseDraft ?? record?.casework ?? startingCase(exercise));
   const [tested, setTested] = useState<CaseDraft | null>(() => !record?.caseDraft && record?.casework ? draft : null);
@@ -244,7 +252,8 @@ export function CaseWorkbench({ mission, exercise, record, speaker, onChange, on
   const brief = exercise.brief;
   const prediction = exercise.prediction ?? { prompt: `How many of the ${exercise.cases.length} sample checks will hold?`, unit: "checks",
     tolerance: 0, actual: (shown: CaseDraft) => replayCasework(exercise, shown).checks.filter(({ passed }) => passed).length };
-  const askPrediction = !sampleCurrent;
+  // Predicting is offered from the second replay on, so the first screen holds only the choices and the Run button.
+  const askPrediction = !sampleCurrent && !!tested;
   // After three failed runs on one field with no hint opened, Run asks for a hint first.
   const stuck = result ? failingFields(result).find((field) => (mastery.failures[field] ?? 0) >= 3 && !mastery.hints[field]) : undefined;
   const stuckField = stuck ? fieldsById.get(stuck) : undefined;
@@ -426,10 +435,12 @@ export function CaseWorkbench({ mission, exercise, record, speaker, onChange, on
   return <GlossaryScope track={mission.track as TrackId}><section className={`casework ${styles.workbench}`} data-workstyle={exercise.view} data-surface={layout.kind} aria-labelledby={id + "-title"}>
     <header className="casework-header">
       <span className="casework-icon"><Icon size={21} aria-hidden="true" /></span>
-      <div><h3 id={id + "-title"}>{exercise.station}</h3><p><Glossed text={brief?.problem ?? exercise.task} /></p></div>
+      <div><h3 id={id + "-title"}>{exercise.station}</h3></div>
     </header>
+    {/* Where you are first, in plain words; what broke and what success looks like sit one tap away. */}
+    <MissionOrientation missionId={mission.id} fallback={brief?.problem ?? exercise.task} />
+    {brief && <WorkstationDirections brief={brief} showProblem collapsed />}
     <Prebrief prebrief={exercise.prebrief} />
-    {brief && <WorkstationDirections brief={brief} seen={briefSeen} />}
 
     <section className="casework-panel casework-controls" aria-label={edit} ref={workbench}>
       {capacity && layout.kind !== "incident" && <Capacity value={capacity} />}
@@ -466,6 +477,7 @@ export function CaseWorkbench({ mission, exercise, record, speaker, onChange, on
     <details className="casework-file">
       <summary><ClipboardList size={17} aria-hidden="true" />{inputs} · complete mission file</summary>
       <dl>{exercise.references.map(([name, content]) => <div key={name}><dt>{name}</dt><dd>{content}</dd></div>)}</dl>
+      {notes}
       <details className="casework-before"><summary>What the deployed setup does</summary><Replay result={baseline} /></details>
     </details>
     <details className={styles.stationContext}>

@@ -48,7 +48,7 @@ function PrebriefContent({ prebrief }: { prebrief: CasePrebrief }) {
 }
 
 /** Monospace editor with line numbers. Exposes its textarea so the trace can jump to a line. */
-function CodeEditor({ id, value, language, limit, onChange, onBlur, editorRef }: {
+export function CodeEditor({ id, value, language, limit, onChange, onBlur, editorRef }: {
   id: string; value: string; language: string; limit: number;
   onChange: (value: string) => void; onBlur: () => void; editorRef: (element: HTMLTextAreaElement | null) => void;
 }) {
@@ -143,7 +143,7 @@ function checkRows(run: LabRun, checks: readonly LabCheck[]) {
   });
 }
 
-export function LabBench({ mission, lab, record, onChange, onSaved, beforeClose, legacyReplay, onRunResult }: {
+export function LabBench({ mission, lab, record, onChange, onSaved, beforeClose, legacyReplay, onRunResult, notes }: {
   /** Tells the room how the latest run went, once the learner has judged it, so the person at the station reacts. */
   onRunResult?: (passed: boolean | null) => void;
   mission: Mission;
@@ -153,6 +153,8 @@ export function LabBench({ mission, lab, record, onChange, onSaved, beforeClose,
   onSaved: () => void;
   beforeClose: (pending: Promise<unknown>) => void;
   legacyReplay?: ReactNode;
+  /** What the people in the room told the learner, filed at the end of the mission file. */
+  notes?: ReactNode;
 }) {
   const id = useId();
   const saved = record?.lab?.outcome;
@@ -459,6 +461,7 @@ export function LabBench({ mission, lab, record, onChange, onSaved, beforeClose,
           <summary>{title}</summary>
           {kind ? <pre className={styles.record} data-format={kind} tabIndex={0}><Glossed text={text} /></pre> : <p><Glossed text={text} /></p>}
         </details>)}
+        {!editingTransfer && notes}
       </section>
 
       <section className={styles.files} data-pane="files" aria-label="Your files">

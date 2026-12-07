@@ -6,7 +6,7 @@ import type { WorkLayout } from "./layouts";
 
 export const developerProfessionalCases: Record<string, Casework> = {
   "stadium-fallbacks": {
-    station: "Reliability policy desk", view: "operations",
+    station: "Breaker panel", view: "operations",
     opening: "The first inning went badly: error pages, cut-off routes, and almost three model calls for every question a fan asked.",
     task: "Set what the assistant does after each kind of failure, cap the extra calls, and choose what a fan sees when there is nothing to show.",
     brief: {
@@ -89,7 +89,7 @@ export const developerProfessionalCases: Record<string, Casework> = {
     objectives: ["2.1", "2.2"],
   },
   "venue-agent-runtime": {
-    station: "Agent runtime console", view: "flow",
+    station: "Engine room", view: "flow",
     opening: "Last event day the agent turned a timeout into a wrong answer, repeated a payment after a restart, and filled its context by the third hour.",
     task: "Set the worker contract, the restart behaviour, the will-call pattern, the context policy, the release process and the retrieval fix.",
     brief: {
@@ -265,7 +265,7 @@ export const developerProfessionalCases: Record<string, Casework> = {
     objectives: ["3.1", "3.2", "3.3", "4.1", "4.2"],
   },
   "village-quality-desk": {
-    station: "Quality and cost desk", view: "operations",
+    station: "Review table", view: "operations",
     opening: "Every prompt passes, staff are unconvinced, the bill doubled and guests wait six seconds for the first word.",
     task: "Set the release suite, the grader’s authority, the experiment rule, the cost fix and the latency fix.",
     brief: {
@@ -299,7 +299,7 @@ export const developerProfessionalCases: Record<string, Casework> = {
         "A driving test written before roundabouts were built passes every learner and says nothing about roundabouts.")),
       f("judge", "Judge’s authority now", "5.2", [
         answer("Advise until calibrated", "Its scores inform people until it meets the agreed agreement level on labeled transcripts.", "LLM-as-judge calibration"),
-        o("Gate releases today", "At 58% agreement its verdicts are close to chance.", "A model judge is accurate by default"),
+        o("Gate releases today", "58% is barely better than flipping a coin (50%).", "A model judge is accurate by default"),
         o("Swap to a larger judge model", "A different judge is just as unmeasured.", "A bigger judge agrees with people"),
         o("Lower the pass mark", "Makes an unmeasured gate more permissive.", "Threshold changes fix grader quality"),
       ], h("Evaluation data gives the judge’s agreement with staff labels. What do Service targets require before it may gate?",
@@ -322,7 +322,7 @@ export const developerProfessionalCases: Record<string, Casework> = {
         "Take the free wins first. Text that is identical on every request is reused at a fraction of the input price once nothing variable sits before the breakpoint. Work that can wait for hours runs at half price through asynchronous processing.",
         "A print shop keeps the letterhead plate mounted and swaps only the address, and prints bulk flyers overnight at the cheaper rate.")),
       f("latency", "First-word delay", "6.2", [
-        o("Low effort everywhere", "Answers may get worse while nothing appears sooner.", "Effort is the main latency lever"),
+        o("Low effort everywhere", "Answers may get worse while nothing appears sooner.", "Lower effort makes the first word appear sooner"),
         o("Raise max_tokens to 8,192", "The output limit does not move the first word.", "Output limits control start time"),
         answer("Stream and cache prefix", "Words appear as they are produced, and the cached prefix starts generation sooner.", "Streaming and time to first token"),
         o("Fast mode on every call", "Speeds output on supported models but leaves an unstreamed reply waiting to finish.", "Faster generation fixes a slow start"),
@@ -349,7 +349,7 @@ export const developerProfessionalCases: Record<string, Casework> = {
     objectives: ["5.1", "5.2", "5.3", "6.1", "6.2"],
   },
   "pageant-agent-fleet": {
-    station: "Fleet control bay", view: "terminal",
+    station: "Mixing console", view: "terminal",
     opening: "Coding agents nearly changed a production table, leaked a secret to a public gist, and open more pull requests than people can read.",
     task: "Choose a control for each fleet risk and the settings every developer machine receives.",
     brief: {

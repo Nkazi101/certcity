@@ -138,8 +138,8 @@ export const reactions = {
 
 export const openings = {
   first: "Morning. Families are at the counter, and Claude has drafted a reply for each one. Read the draft against the papers on the desk, then drop it in a tray. Only signed papers count.",
-  clean: (shift: number) => `Shift ${shift}. Nobody had to be called back yesterday.`,
-  callbacks: (shift: number, minutes: number) => `Shift ${shift}. Yesterday's replies cost us ${minutes} minutes of calls back to families. A couple of them are here again.`,
+  clean: (shift: number) => `Mission ${shift}. Nobody had to be called back yesterday.`,
+  callbacks: (shift: number, minutes: number) => `Mission ${shift}. Yesterday's replies cost us ${minutes} minutes of calls back to families. A couple of them are here again.`,
   unlock: {
     outdated: "New today: last year's reply template is still in the folder, and the newsletter draft is on the desk. Claude copied from both.",
     "draft-only": "Facilities sends hopeful emails. They aren't signed.",

@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback } from "react";
+import type { ReactNode } from "react";
 import {
-  closings, conceptNotes, consequence, depotWorkload, dispatchContent, openings, parcelFields, reactions, routes,
+  closings, conceptNotes, consequence, depotWorkload, dispatchContent, openings, parcelFields, reactions, replacedRoute, routes,
 } from "../lib/shifts/dispatch";
 import type { Concept, Lookup, Route } from "../lib/shifts/dispatch";
 import { completedShifts } from "../lib/shifts/engine";
+import type { ShiftState } from "../lib/shifts/engine";
 import type { RoomReaction } from "../lib/scene/room-reactions";
 import { ShiftPanel } from "./shift-panel";
 import type { ShiftDesk } from "./shift-panel";
@@ -35,7 +37,19 @@ const dispatchDesk: ShiftDesk<Concept, Lookup, Route> = {
   reveal: { label: (ticket) => ticket.kind === "pair" ? "Run both lookups" : "Run the lookup", busy: "Looking up…" },
   consequence(lookup, route) {
     const result = consequence(lookup, route);
-    return { correct: result.correct, text: result.text, cost: result.callbackMinutes, counts: { falseNotFound: Number(result.falseNotFound) }, follow: result.follow };
+    // What the depot shows: a status sent (✓ out), a case handed to support with context (→ out), a false "no order
+    // found" (✕ to the bench, and the real parcel tagged in the corner), details given to someone who isn't the account
+    // holder (a lock at the counter), anything else owed a call ("!" to the bench). A retry lights the lookup terminal.
+    const scene = result.correct ? route === "handoff" ? "handed-off" as const : "served" as const
+      : result.falseNotFound ? "told-not-found" as const : route === "status" && lookup.outcome === "denied" ? "exposed" as const : "callback" as const;
+    const flash = route === "retry" ? { station: "lookup", mark: "retry" as const } : scene === "exposed" ? { station: "support", mark: "alert" as const } : undefined;
+    return { correct: result.correct, text: result.text, cost: result.callbackMinutes, counts: { falseNotFound: Number(result.falseNotFound) }, follow: result.follow, scene, flash };
+  },
+  // The lookup the learner is replacing answered every result that wasn't a plain hit with "no order found"
+  // (the same single fallback as the original lookup mission's baseline in lib/shift.ts).
+  baseline(lookup) {
+    const result = consequence(lookup, replacedRoute(lookup));
+    return { correct: result.correct, text: result.text, cost: result.callbackMinutes, counts: { falseNotFound: Number(result.falseNotFound) } };
   },
   pair: {
     help: "The results came back in a different order from the calls. Pick a result, then the call it answers.",
@@ -51,7 +65,7 @@ const dispatchDesk: ShiftDesk<Concept, Lookup, Route> = {
       const base = last.callbackMinutes ? openings.callbacks(number, last.callbackMinutes) : openings.clean(number);
       return [base, ...introduces.map((concept) => openings.unlock[concept])].filter(Boolean).join(" ");
     },
-    done: "That's today's shift done. The next customers arrive tomorrow.",
+    done: "That's today's mission done. The next customers arrive tomorrow.",
     howto: "Run each customer's lookup, read the parcel's label, then drag it to a chute or tap the chute.",
     retrying: "Retrying while there's still time…",
     person: "Customer",
@@ -61,13 +75,18 @@ const dispatchDesk: ShiftDesk<Concept, Lookup, Route> = {
       ["Customers sent the right way", `${record.correct}/${record.served}`],
       ["False “no order found”", String(record.counts?.falseNotFound ?? 0)],
       ["Callbacks owed", `${record.callbackMinutes} min`],
+      ...(record.baseline ? [["The old lookup, same customers", `${record.baseline.minutes} min of callbacks · ${record.baseline.counts.falseNotFound ?? 0} false “no order found”`] as const] : []),
     ],
     closing: (record) => record.callbackMinutes ? closings.some(record.callbackMinutes) : closings.clean,
     back: "Back to the depot",
   },
 };
 
-export function DispatchShift({ onClose, onWorkload, onScene, note }: {
+export function DispatchShift({ onClose, onWorkload, onScene, note, tabs, intro, footer, onRecorded }: {
+  tabs?: ReactNode;
+  intro?: ReactNode;
+  footer?: (bridge: ReactNode | null) => ReactNode;
+  onRecorded?: (state: ShiftState<Concept>) => void;
   onClose: () => void;
   onWorkload: (hours: number | null) => void;
   /** Drives the 3D depot: the customer line, the callback bench and each routing outcome. */
@@ -77,7 +96,7 @@ export function DispatchShift({ onClose, onWorkload, onScene, note }: {
 }) {
   // The depot's trays and wall queue follow the open work: tickets left plus callbacks owed.
   const onProgress = useCallback((left: number | null, callbacks: number) => onWorkload(left === null ? null : depotWorkload(left, callbacks)), [onWorkload]);
-  return <ShiftPanel desk={dispatchDesk} note={note} onClose={onClose} onScene={onScene} onProgress={onProgress} />;
+  return <ShiftPanel desk={dispatchDesk} note={note} onClose={onClose} onScene={onScene} onProgress={onProgress} tabs={tabs} intro={intro} footer={footer} onRecorded={onRecorded} />;
 }
 
 export { conceptNotes };

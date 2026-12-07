@@ -27,8 +27,9 @@ import { labFor } from "../labs";
 import { labIndependent, runLab, transferVariants } from "../labs/run";
 import type { AnyLabMission, FixtureSet } from "../labs/types";
 import { capstoneFieldLimit } from "./capstones/model";
+import { lineup, retiredTo } from "../missions/lineup";
 
-export const portfolio: readonly Mission[] = [
+const allMissions: readonly Mission[] = [
   ...architectMissions,
   ...associateMissions,
   ...developerMissions,
@@ -49,6 +50,32 @@ export const portfolio: readonly Mission[] = [
     itemIds: ["ccdvp-p-parts-breaker", "ccdvp-p-hr-otpm"] },
   ...developerProfessionalMissions,
 ];
+
+/**
+ * The pathway after building missions (lib/missions/lineup.ts) took over: a building's kept mission inherits the decisions
+ * of the missions it replaced (so its practice questions cover every objective it now teaches) and its new title; the
+ * replaced missions leave the pathway, and anything that required them requires the building mission instead.
+ */
+function mergeBuildingMissions(missions: readonly Mission[]): Mission[] {
+  const byId = new Map(missions.map((mission) => [mission.id, mission]));
+  return missions.filter(({ id }) => !retiredTo.has(id)).map((mission) => {
+    const entry = lineup.find(({ missionId }) => missionId === mission.id);
+    const requires = mission.requires && [...new Set(mission.requires.map((id) => retiredTo.get(id) ?? id))].filter((id) => id !== mission.id);
+    if (!entry) return requires ? { ...mission, requires } : mission;
+    const merged = { ...mission, title: entry.title, ...(requires && { requires }) } as Mission;
+    if (merged.kind !== "workbench") return merged;
+    const seen = new Set(merged.decisions.map(({ objective }) => objective));
+    const inherited = entry.replaces.filter((id) => id !== mission.id).flatMap((id) => {
+      const retired = byId.get(id);
+      return retired?.kind === "workbench" ? retired.decisions.filter(({ objective }) => !seen.has(objective) && seen.add(objective)) : [];
+    });
+    return { ...merged, decisions: [...merged.decisions, ...inherited] };
+  });
+}
+
+export const portfolio: readonly Mission[] = mergeBuildingMissions(allMissions);
+/** Every mission as authored, before building missions merged them (older saves and lab checks still refer to these). */
+export const authoredMissions: readonly Mission[] = allMissions;
 
 export type MissionCheck = { answers: Record<string, string[]>; priorExposure: string[]; submittedAt?: number };
 /** Hint rungs: 1 nudge, 2 concept, 3 worked example. */
@@ -93,6 +120,8 @@ export type MissionRecord = {
   briefSeen?: boolean;
   legacyVerified?: boolean;
   interviewed?: string[];
+  /** The arrival briefing in the mission room ran or was skipped, so the room opens on the station instead. */
+  briefed?: boolean;
   debriefSeen?: boolean;
   practiced?: boolean;
   lensItems?: string[];
@@ -131,7 +160,9 @@ export function missionQuestions(mission: Mission) {
 
 /** Each module owns its delayed questions. Earlier saves retain the item set they answered. */
 export function missionFollowupQuestions(mission: Mission, answers?: Record<string, string[]>) {
-  const authored = assignmentFollowups[mission.id];
+  const replaced = lineup.find(({ missionId }) => missionId === mission.id)?.replaces ?? [mission.id];
+  const merged = replaced.flatMap((id) => assignmentFollowups[id] ?? []);
+  const authored = merged.length ? [...new Map(merged.map((question) => [question.id, question])).values()] : undefined;
   if (authored && (!answers || authored.every(({ id }) => Object.hasOwnProperty.call(answers, id)))) return authored;
   const domains = new Set(missionQuestions(mission).map((question) => Number(question.objective.split(".")[0])));
   return banks[mission.track].followup.filter((question) => domains.has(Number(question.objective.split(".")[0])));
@@ -234,6 +265,7 @@ function readRecord(mission: Mission): MissionRecord {
       ...(value.briefSeen === true && { briefSeen: true }),
       ...(Array.isArray(value.interviewed) && { interviewed: value.interviewed.filter((id: unknown) =>
         missionExperiences[mission.id]?.interviews.some((person) => person.id === id)) }),
+      ...(value.briefed === true && { briefed: true }),
       ...(value.debriefSeen === true && { debriefSeen: true }),
       ...(value.practiced === true && { practiced: true }),
       ...(Array.isArray(value.lensItems) && { lensItems: value.lensItems.filter((id: unknown) => typeof id === "string") }),
@@ -475,6 +507,16 @@ export function recordMissionLens(mission: Mission, itemId: string, attempted = 
 export function saveMissionInterview(mission: Mission, interviewId: string) {
   if (!missionExperiences[mission.id]?.interviews.some(({ id }) => id === interviewId)) return Promise.resolve(null);
   return writeRecord(mission, (current) => ({ ...current, interviewed: [...new Set([...(current.interviewed ?? []), interviewId])] }));
+}
+
+/** True once the room's arrival briefing has run (or been skipped), or the learner already heard both people. */
+export function missionBriefed(mission: Mission, record?: MissionRecord) {
+  const people = missionExperiences[mission.id]?.interviews ?? [];
+  return !!record?.briefed || (people.length > 0 && people.every(({ id }) => record?.interviewed?.includes(id)));
+}
+
+export function saveMissionBriefed(mission: Mission) {
+  return writeRecord(mission, (current) => current.briefed ? null : { ...current, briefed: true });
 }
 
 export function saveMissionDebrief(mission: Mission) {

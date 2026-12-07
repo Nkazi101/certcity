@@ -1,10 +1,14 @@
 import { claudeGlossary } from "./claude";
+import { workEntries } from "./work";
 import type { Glossary, GlossaryEntry, GlossaryPattern } from "./types";
 
 export type { Glossary, GlossaryEntry, GlossaryPattern } from "./types";
 
-/** Glossaries by provider id (see lib/certifications/providers.ts). New providers add theirs here. */
-const glossaries: Record<string, Glossary> = { anthropic: claudeGlossary };
+/**
+ * Glossaries by provider id (see lib/certifications/providers.ts). New providers add theirs here. The Anthropic one also
+ * carries the everyday-work terms missions use (./work), so a print shop's "proof" is explained where Claude terms are.
+ */
+const glossaries: Record<string, Glossary> = { anthropic: { ...claudeGlossary, entries: [...claudeGlossary.entries, ...workEntries] } };
 
 export function glossaryFor(provider = "anthropic"): Glossary | undefined {
   return glossaries[provider];
@@ -63,9 +67,10 @@ function resolve(glossary: Compiled, text: string): FoundTerm | null {
 
 /**
  * Splits text into plain strings and defined terms. Each term is marked once per call (its first appearance), so a
- * paragraph that repeats `tool_use` five times shows one definition, not five.
+ * paragraph that repeats `tool_use` five times shows one definition, not five. `skip` names entries a mission uses in
+ * another sense (the proof ticker's "slice" is a piece of a stream, not an evaluation subgroup): those stay plain text.
  */
-export function glossText(text: string, provider = "anthropic", seen: Set<string> = new Set()): GlossSegment[] {
+export function glossText(text: string, provider = "anthropic", seen: Set<string> = new Set(), skip?: ReadonlySet<string>): GlossSegment[] {
   const glossary = glossaryFor(provider);
   if (!glossary || !text) return [text];
   const compiledGlossary = compile(glossary);
@@ -73,7 +78,7 @@ export function glossText(text: string, provider = "anthropic", seen: Set<string
   let last = 0;
   for (const match of text.matchAll(compiledGlossary.pattern)) {
     const found = resolve(compiledGlossary, match[0]);
-    if (!found || seen.has(found.id)) continue;
+    if (!found || seen.has(found.id) || skip?.has(found.id)) continue;
     seen.add(found.id);
     if (match.index > last) segments.push(text.slice(last, match.index));
     segments.push(found);

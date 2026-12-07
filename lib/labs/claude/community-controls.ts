@@ -221,7 +221,7 @@ export const communityControlsLab: LabMission<unknown, ControlsInput, ControlsOu
   provider: "anthropic",
   track: "architect-professional",
   objectives: ["2.2", "5.1", "5.2", "5.3", "5.4"],
-  station: "Approval and data-flow desk",
+  station: "Control floor",
   speaker: "Nina Patel",
   opening: "A grant went out at a different amount from the one approved, case 12’s text turned up in a diagnostic export, and a timeout told a resident there was no capacity.",
   task: "Write controls.json, then replay the pilot week: four pending writes, a diagnostic event, a deletion request and two supplier lookups.",

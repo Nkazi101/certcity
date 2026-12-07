@@ -94,7 +94,7 @@ export const tracks: readonly Track[] = [
     id: "architect-foundations", provider: "anthropic", code: "CCAR-F", role: "Architect", level: "Foundations",
     description: "For people who design how agents, tools and Claude Code fit together. The first mission is City Dispatch telling customers their order doesn’t exist when the lookup timed out.",
     audience: "design",
-    count: 60, fee: 125, place: "dispatch", assignment: "Repair the order lookup",
+    count: 60, fee: 125, place: "dispatch", assignment: "Run the order counter",
     guide: `${guideRoot}/1794946250/Claude_Certified_Architect_-_Foundations_Exam_Guide.pdf`,
     prep: `${academy}/page/claude-certified-architect-foundations-prep-courses`,
     domains: [

@@ -333,7 +333,7 @@ export const schoolNoticePilotLab: LabMission<Parsed, PilotInput, PilotOut> = {
   provider: "anthropic",
   track: "associate-foundations",
   objectives: ["1.3", "2.2", "4.1", "4.3", "4.5"],
-  station: "Notice and intake desk · prompt v2 and pilot report",
+  station: "Pilot scoreboard · prompt v2 and pilot report",
   speaker: "Jordan Chen",
   opening: "The friendly rewrite lost the document checklist, and the pilot board says we saved seven minutes a reply. I don’t believe either.",
   task: "Iterate the reply prompt against the correction log, rerun the same cases, and write the pilot report the board will show.",

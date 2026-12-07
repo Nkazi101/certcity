@@ -31,8 +31,38 @@ export function followupAt(first: SkillAttempt) {
   return first.submittedAt + followupDays * 24 * 60 * 60 * 1000;
 }
 
+/**
+ * What's done toward the exam after a mission, as flags in a fixed order: [mission held, debrief read, practice
+ * questions answered, 7-day review answered]. The order stays as it was so every label array (index-matched to it) and
+ * the Today plan's progress count read saved progress the same way.
+ */
 export function modulePreparationSteps(assignmentSaved: boolean, debriefSeen: boolean, hasCheck: boolean, hasFollowup: boolean) {
   return [assignmentSaved, debriefSeen, hasCheck, hasFollowup] as const;
+}
+
+/**
+ * Where the debrief ("What changed, in exam terms") sits in the flags above. It's reading, so it is never a step on the
+ * way to the exam: it's offered beside the steps as a plain link, and the next step is always something to do.
+ */
+export const debriefStepIndex = 1;
+
+/** Whether a flag from modulePreparationSteps is a doing step (counted, and eligible to be the next one). */
+export function isDoingStep(index: number) {
+  return index !== debriefStepIndex;
+}
+
+/**
+ * The next step to do: the first doing step not yet done (never the debrief), or -1 when there is none.
+ * `skip` leaves out steps that can't be done yet (a 7-day review that isn't open).
+ */
+export function nextPreparationStep(completed: readonly boolean[], skip: (index: number) => boolean = () => false) {
+  return completed.findIndex((done, index) => !done && isDoingStep(index) && !skip(index));
+}
+
+/** The doing steps, as [done, total], for "2 of 3 done": the debrief isn't counted either way. */
+export function preparationProgress(completed: readonly boolean[]) {
+  const doing = completed.filter((_, index) => isDoingStep(index));
+  return [doing.filter(Boolean).length, doing.length] as const;
 }
 
 export function dispatchPreparationSteps(progress: CertificationProgress, shiftComplete: boolean) {

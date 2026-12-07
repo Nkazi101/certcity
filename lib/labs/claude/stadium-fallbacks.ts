@@ -294,7 +294,7 @@ export const stadiumFallbacksLab: LabMission<unknown, ReliabilityInput, Reliabil
   provider: "anthropic",
   track: "developer-professional",
   objectives: ["2.1", "2.2"],
-  station: "Guest assistant reliability policy",
+  station: "Breaker panel",
   speaker: "Alex Rivera",
   opening: "First inning on Saturday: fans at the gates got error pages and cut-off directions, and the assistant made almost three model calls per question. Ticketing hit rate limits too.",
   task: "Rewrite the reliability policy so each kind of failure gets the handling it needs, inside the shared capacity.",

@@ -14,13 +14,14 @@ require.extensions[".ts"] = (module, file) => {
 
 const root = path.join(__dirname, "..");
 const { claudeGlossary } = require(path.join(root, "lib/glossary/claude.ts"));
-const { glossText, defineTerm } = require(path.join(root, "lib/glossary/index.ts"));
+const { glossText, defineTerm, glossaryFor } = require(path.join(root, "lib/glossary/index.ts"));
+const allEntries = glossaryFor("anthropic").entries;
 const { generate, output } = require("./build-glossary-lessons.cjs");
 
 const words = (text) => text.split(/\s+/).filter(Boolean).length;
 const ids = new Set();
 const spellings = new Map();
-for (const entry of claudeGlossary.entries) {
+for (const entry of allEntries) {
   assert.ok(!ids.has(entry.id), `duplicate id ${entry.id}`);
   ids.add(entry.id);
   assert.ok(entry.forms.length > 0, `${entry.id} has no forms`);
@@ -58,6 +59,10 @@ const cases = [
   ["The description says to check skills, the context and the source.", []],
   ["Our api key and the ci build", []],
   ["Exam skills: Description of the goal.", ["description-4d"]],
+  // Everyday-work terms a newcomer meets in missions (the print shop's step title, among others) are defined in place.
+  ["Have clean checkouts name proofs the shop’s way.", ["repo-checkout", "proof-sample"]],
+  ["Where is the release checklist, and who runs prepress?", ["release-checklist", "prepress"]],
+  ["Results come back asynchronously within a day.", ["asynchronous"]],
 ];
 for (const [text, expected] of cases) assert.deepEqual(marked(text), expected, text);
 assert.deepEqual(marked("tool_use then tool_use again"), ["tool-use"], "each term is marked once per block");
@@ -73,4 +78,4 @@ const missing = required.filter((term) => !defineTerm(term));
 assert.deepEqual(missing, [], `undefined required terms: ${missing.join(", ")}`);
 
 const linked = Object.keys(require(output.replace(/\.ts$/, ".ts")).termLessons).length;
-console.log(`Glossary · ${claudeGlossary.entries.length} terms and ${claudeGlossary.patterns.length} name patterns · ${linked} linked to lessons · ${cases.length} matcher cases checked.`);
+console.log(`Glossary · ${claudeGlossary.entries.length} Claude terms, ${allEntries.length - claudeGlossary.entries.length} everyday-work terms and ${claudeGlossary.patterns.length} name patterns · ${linked} linked to lessons · ${cases.length} matcher cases checked.`);

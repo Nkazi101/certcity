@@ -332,7 +332,7 @@ export const professionalEvalGateLab: LabMission<unknown, EvalInput, EvalOut> = 
   provider: "anthropic",
   track: "architect-professional",
   objectives: ["4.1", "4.2", "4.3", "4.6", "5.5"],
-  station: "Evaluation and reviewer board",
+  station: "Lab bench",
   speaker: "Priya Shah",
   opening: "Handle time went down, so last month’s gate said ship. Appeals got worse, the new supplier form fails three ways, and small organizations are being turned away.",
   task: "Write the release gate’s eval plan, run it over Frank’s labelled corpus and last week’s canary, and fix what it misses.",

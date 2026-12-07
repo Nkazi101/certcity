@@ -1,0 +1,149 @@
+/* Jefferson Market Hall's cost-control counter: a merchant's counter in copper and brass under a slate chalkboard, with
+   chalk lettering for headings and paper tickets for what's on the counter. The same copper, brass and chalk colours as
+   the balance scale, the test tray and the price board in 3D (lib/scene/scales-room.ts). Docked on the left so the
+   counter at the front of the room and the price board on its easel stay in view. */
+.desk {
+  --m-slate: #263033; --m-slate-2: #303c3f; --m-slate-3: #3a484b; --m-chalk: #f1ede0; --m-chalk-dim: #bdc3bb;
+  --m-copper: #c0703f; --m-copper-dark: #8e4f2a; --m-brass: #d9b057; --m-brass-dark: #a9822f; --m-paper: #f6efdc; --m-ink: #2a2118;
+  --m-good: #9be29b; --m-bad: #ff8a73; --m-line: #4b5b5e;
+  --m-chalk-font: "Chalkboard SE", "Comic Sans MS", "Segoe Print", var(--font-body, sans-serif);
+  position: absolute; z-index: 6; top: 76px; left: 16px; bottom: 16px; width: min(560px, max(460px, 40vw), calc(100vw - 32px));
+  display: flex; flex-direction: column; border: 3px solid var(--m-copper-dark); border-radius: var(--r-lg);
+  background-color: var(--m-slate);
+  background-image: radial-gradient(circle at 20% 10%, #ffffff0a, transparent 40%), radial-gradient(circle at 80% 70%, #ffffff08, transparent 45%);
+  color: var(--m-chalk); box-shadow: 0 20px 50px #0f141566, inset 0 0 0 1px #ffffff10; overflow: hidden; font-size: 14px;
+}
+.desk :global(.module-progress-card) { color: #1d2520; }
+.desk:not([data-dock="talk"]) :global(.button-primary) { background: var(--m-brass); border-color: var(--m-brass); color: #1f2628; }
+.desk:not([data-dock="talk"]) :global(.button-primary):hover:not(:disabled) { background: #e6c26c; border-color: #e6c26c; }
+.desk:not([data-dock="talk"]) :global(.button-primary):disabled { opacity: .5; }
+.desk:not([data-dock="talk"]) :global(.button-text) { color: var(--m-brass); }
+.desk:not([data-dock="talk"]) :global(.mission-orientation) { background: var(--m-slate-2); color: var(--m-chalk); border-color: var(--m-line); }
+.desk:not([data-dock="talk"]) button:focus-visible, .desk:not([data-dock="talk"]) label:focus-within { outline: 3px solid var(--m-brass); outline-offset: 2px; }
+
+/* Layout A (data-dock="talk"): the shared conversation box over the room (components/missions/work-layouts.tsx, placed by
+   globals.css), on the design system's light stone. The slate theme here is the older panel's (?work=panel). */
+.desk[data-dock="talk"] {
+  border: 1px solid var(--stone-5); border-radius: var(--r-lg); background-color: var(--stone-1); background-image: none;
+  color: var(--stone-12); box-shadow: var(--lift-2); font-size: inherit;
+}
+.desk[data-dock="talk"] :global(.module-progress-card) { color: var(--stone-12); }
+.desk[data-dock="talk"] button:focus-visible, .desk[data-dock="talk"] summary:focus-visible { outline: 3px solid var(--signal-9, currentColor); outline-offset: 2px; }
+
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 4px solid var(--m-copper); background: linear-gradient(#3a2a1c, #2f2216); }
+.title { min-width: 0; flex: 1; }
+.title p { margin: 0; font-size: 12px; color: #e8c98f; letter-spacing: .02em; }
+.title h2 { margin: 1px 0 0; font: 700 21px var(--m-chalk-font); color: var(--m-chalk); }
+.title h2:focus { outline: none; }
+.tabs { display: flex; gap: 4px; width: 100%; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 4px 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #f3dcae; font: inherit; font-size: 13px; font-weight: var(--fw-strong); cursor: pointer; text-align: left; white-space: nowrap; }
+.tabs button small { display: block; font-size: 11px; font-weight: 400; color: #c9ad7e; }
+.tabs button[aria-current="step"] { border-color: var(--m-brass); background: #ffffff10; }
+.tabs button:disabled { cursor: default; color: #a89272; }
+.tabNumber { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--m-copper-dark); color: var(--m-chalk); font-size: 11px; }
+.tabs button[aria-current="step"] .tabNumber { background: var(--m-brass); color: #1f2628; }
+.iconButton { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: var(--m-chalk); cursor: pointer; }
+.iconButton:hover { background: #ffffff14; }
+
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; display: grid; align-content: start; gap: 12px; }
+.side { display: grid; gap: 12px; align-content: start; }
+.muted { margin: 0; color: var(--m-chalk-dim); font-size: 13px; line-height: 1.45; }
+.kicker { margin: 0; font: 700 13px var(--m-chalk-font); text-transform: uppercase; letter-spacing: .06em; color: var(--m-brass); }
+.note { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--m-slate-2); border-left: 4px solid var(--m-brass); font-size: 13px; line-height: 1.45; }
+.speaker { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px; border-radius: 8px; background: var(--m-slate-2); }
+.speaker p { margin: 0; line-height: 1.45; }
+.speaker small { color: var(--m-chalk-dim); }
+.portrait { width: 52px; height: 60px; border-radius: 8px; object-fit: cover; background: var(--m-slate-3); }
+.actions { display: grid; gap: 8px; }
+.actions :global(.button) { justify-content: center; min-height: 44px; }
+
+/* What's on the counter, and the ticket in hand. */
+.rail { display: flex; flex-wrap: wrap; gap: 6px; }
+.railItem { display: grid; gap: 1px; flex: 1 1 140px; padding: 7px 9px; border: 1px solid var(--m-line); border-bottom: 3px solid var(--m-copper-dark); border-radius: 6px; background: var(--m-slate-2); color: var(--m-chalk); font: inherit; text-align: left; cursor: pointer; }
+.railItem strong { font-size: 13px; overflow-wrap: anywhere; }
+.railItem span { font-size: 11.5px; color: var(--m-chalk-dim); }
+.railItem:hover { border-color: var(--m-brass); }
+.railItem[aria-pressed="true"] { border-color: var(--m-brass); box-shadow: 0 0 0 2px var(--m-brass); }
+.work { display: grid; gap: 10px; }
+.ticket { display: grid; gap: 7px; padding: 12px; border-radius: 4px; background: var(--m-paper); color: var(--m-ink); box-shadow: 0 3px 0 #0003; }
+.ticketHead { display: flex; justify-content: space-between; gap: 8px; margin: 0; font: 700 11.5px var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--m-copper-dark); }
+.ticketHead small { font: inherit; color: #6b5a44; text-transform: none; letter-spacing: 0; }
+.said { margin: 0; line-height: 1.45; }
+.facts { display: grid; gap: 3px; margin: 0; font-size: 12.5px; }
+.facts div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
+.facts dt { color: #6b5a44; }
+.facts dd { margin: 0; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.papers { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 12.5px; line-height: 1.4; }
+.papers li { padding: 6px 8px; border-radius: 4px; background: #ece2c8; }
+.papers li[data-trusted] { border-left: 4px solid var(--m-copper); }
+
+/* The places on the scale. */
+.places { display: grid; gap: 8px; }
+.placeGroup { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; padding: 8px; border-radius: 8px; background: var(--m-slate-2); border: 1px solid var(--m-line); }
+.placeLabel { grid-column: 1 / -1; font: 700 12px var(--m-chalk-font); text-transform: uppercase; letter-spacing: .06em; color: var(--m-brass); }
+.place { display: grid; gap: 2px; min-height: 52px; padding: 7px 9px; border: 1px solid var(--m-brass-dark); border-radius: 6px; background: linear-gradient(#3f3426, #33291d); color: var(--m-chalk); font: inherit; text-align: left; cursor: pointer; }
+.place strong { font-size: 13px; }
+.place small { font-size: 11.5px; line-height: 1.3; color: #d9c7a4; }
+.place:hover { background: var(--m-brass); border-color: var(--m-brass); color: #1f2628; }
+.place:hover small { color: #3a2e1a; }
+
+.outcome { display: flex; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 6px; background: #243a2c; border: 1px solid #5f9a6d; line-height: 1.45; }
+.outcome[data-correct="false"] { background: #44261f; border-color: #c86a55; }
+.outcome svg { flex: none; margin-top: 3px; }
+.outcome em { color: var(--m-chalk-dim); }
+
+/* What the scale reads, chalked. */
+.reading, .meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.meters[data-four] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.reading div, .meters div { display: flex; flex-direction: column-reverse; padding: 7px 9px; border-radius: 6px; background: var(--m-slate-2); border: 1px solid var(--m-line); }
+.reading dt, .meters dt { font-size: 11.5px; color: var(--m-chalk-dim); }
+.reading dd, .meters dd { margin: 0; font: 700 17px var(--m-chalk-font); color: var(--m-good); font-variant-numeric: tabular-nums; }
+.meters dd { color: var(--m-chalk); }
+.reading div[data-bad], .meters div[data-bad] { border-color: #c86a55; background: #44261f; }
+.reading div[data-bad] dd, .meters div[data-bad] dd { color: var(--m-bad); }
+
+/* The weights card. */
+.editor { display: grid; gap: 8px; }
+.slot { margin: 0; padding: 8px 10px; border: 1px solid var(--m-line); border-left: 6px solid var(--m-copper); border-radius: 6px; background: var(--m-slate-2); display: grid; gap: 4px; }
+.slot legend { display: grid; gap: 1px; padding: 0; float: left; width: 100%; margin-bottom: 4px; }
+.slot legend strong { font: 700 15px var(--m-chalk-font); color: var(--m-brass); }
+.slot legend small { font-size: 11.5px; color: var(--m-chalk-dim); }
+.option { clear: both; display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--m-line); border-radius: 6px; cursor: pointer; }
+.option span { display: grid; gap: 1px; }
+.option strong { font-size: 12.5px; overflow-wrap: anywhere; }
+.option small { font-size: 11.5px; color: var(--m-chalk-dim); line-height: 1.3; }
+.option[data-picked] { border-color: var(--m-brass); background: #ffffff0d; box-shadow: inset 3px 0 0 var(--m-brass); }
+.option input { margin-top: 3px; accent-color: var(--m-brass); }
+.cardView { margin: 0; padding: 10px 12px; list-style: none; display: grid; gap: 4px; border-radius: 6px; border: 2px solid var(--m-copper); background: var(--m-slate-2); }
+.cardView li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; font-size: 12.5px; }
+.cardView span { font: 700 12.5px var(--m-chalk-font); color: var(--m-brass); }
+.cardView strong { overflow-wrap: anywhere; }
+
+/* Days on the card. */
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.step { padding: 8px 10px; border-radius: 6px; border: 1px solid #5f9a6d; background: #243a2c; font-size: 13px; animation: settle .3s ease-out; }
+.step[data-correct="false"] { border-color: #c86a55; background: #44261f; }
+.step p { margin: 2px 0 0; line-height: 1.45; }
+.step details { margin-top: 4px; }
+.step summary { cursor: pointer; font-weight: 700; color: var(--m-brass); }
+.goals { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
+.goals[data-judged] { padding-left: 0; list-style: none; }
+.goals li[data-passed="true"] { color: var(--m-good); }
+.goals li[data-passed="false"] { color: var(--m-bad); }
+.compare { width: 100%; border-collapse: collapse; font-size: 13px; }
+.compare caption { text-align: left; font: 700 13px var(--m-chalk-font); text-transform: uppercase; letter-spacing: .06em; color: var(--m-brass); padding-bottom: 4px; }
+.compare th, .compare td { padding: 5px 8px; border-bottom: 1px dashed var(--m-line); text-align: left; }
+.compare thead th { color: var(--m-chalk-dim); font-weight: 600; }
+.compare td[data-bad] { color: var(--m-bad); font-weight: 700; }
+
+@keyframes settle { from { transform: translateY(-6px); opacity: 0; } }
+
+@media (max-width: 700px) {
+  .desk { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 72vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .reading, .meters, .meters[data-four] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cardView li { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step { animation: none; }
+}

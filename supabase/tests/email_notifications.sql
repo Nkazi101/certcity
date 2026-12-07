@@ -69,9 +69,9 @@ values ('ce475000-0000-4000-8000-000000000071', 'certcity.practice.CCDV-F.2026-0
   ))::text);
 
 insert into public.assessment_attempts (user_id, track_id, release_no, form_id)
-values ('ce475000-0000-4000-8000-000000000071', 'architect-foundations', 1, 'bike-share-service.v2');
+values ('ce475000-0000-4000-8000-000000000071', 'architect-foundations', 1, 'bike-share-service.v3');
 insert into public.study_schedule (user_id, track_id, source_attempt_id, source_release_no, release_no, form_id, due_at)
-select user_id, track_id, id, release_no, release_no, 'arts-center-equipment.v2', now() - interval '1 hour'
+select user_id, track_id, id, release_no, release_no, 'arts-center-equipment.v3', now() - interval '1 hour'
 from public.assessment_attempts where user_id = 'ce475000-0000-4000-8000-000000000071';
 
 insert into public.practice_item_reports (id, user_id, created_at, track_id, guide, item_id, report_type, details)

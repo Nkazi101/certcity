@@ -32,12 +32,12 @@
 .stale { margin: 0; padding: 6px 10px; border-radius: 6px; color: #654118; background: #f6e8ce; font-size: .85rem; }
 
 .reply { display: grid; gap: 6px; min-width: 0; padding: 9px 10px; border: 1px solid var(--desk-rule, #cbcfc0); border-radius: 8px; background: var(--desk-paper, #f9f4e7); }
-.reply h5 { margin: 0; font-size: .86rem; font-weight: 720; }
+.reply h5 { margin: 0; font-size: .86rem; font-weight: 700; }
 .text {
   max-height: 320px; margin: 0; overflow: auto;
   padding: 8px 10px; border-radius: 6px;
   color: var(--lab-code-ink, #f5fae9); background: var(--lab-code, #20342b);
-  font: .8rem/1.5 "IBM Plex Mono", ui-monospace, monospace;
+  font: .8rem/1.5 var(--mono);
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .text:focus-visible { outline: 2px solid var(--desk-accent, #356552); outline-offset: 2px; }
@@ -53,7 +53,7 @@
 
 .usage { margin: 0; font-size: .82rem; color: #4f6158; overflow-wrap: anywhere; }
 
-.notes summary { cursor: pointer; min-height: 32px; padding-block: 5px; font-size: .85rem; font-weight: 680; }
+.notes summary { cursor: pointer; min-height: 32px; padding-block: 5px; font-size: .85rem; font-weight: 700; }
 .notes ul { margin: 2px 0 4px; padding-inline-start: 18px; font-size: .84rem; line-height: 1.45; }
 
 .spin { animation: live-spin 900ms linear infinite; }

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { makePerson, makeVehicle, rollingHubs } from "./actors";
 import type { ModelKit } from "./model-kit";
+import { dressedFromPortrait } from "./portrait-looks";
 import { followRoad, locustCenter, oliveCrossing, oliveWalkPhase, tuckerOliveCrossing } from "./streets";
 
 const ease = (value: number) => THREE.MathUtils.smoothstep(value, 0, 1);
@@ -23,13 +24,17 @@ export function oliveStreetLife(kit: ModelKit, scene: THREE.Scene, upgradeVan: (
     contact.push({ object, shadow, elevation });
   }
 
-  const nolan = makePerson(kit, people, ["#bf634c", "#a7755c", "#564238"], 1.49, 2, 1.08);
+  const nolan = makePerson(kit, people, ["#bf634c", "#a7755c", "#564238"], 1.49, 2, 1.08,
+    // His conversation portrait's colours, plus the street photographer's cap and beard.
+    { ...dressedFromPortrait("nolan", "Nolan Price"), build: "sturdy", beard: true, cap: "#527466", sleeves: undefined,
+      shoes: "#2e2925", shorts: false, apron: undefined, bag: undefined, backpack: undefined, carry: undefined });
   nolan.person.position.set(33.9, .11, -3.16);
   nolan.person.rotation.y = -.12;
   const cap = kit.material("#527466");
   kit.sphere(nolan.head, [0, .341, .004], [.5, .19, .49], cap);
   kit.box(nolan.head, [0, .313, .16], [.38, .051, .29], cap, true);
   kit.batchActor(nolan.head);
+  const blockCap = nolan.head.children.filter((child) => child instanceof THREE.Mesh);
   const print = kit.group(nolan.chest, [0, .265, .49]);
   const photoMaterial = new THREE.MeshStandardMaterial({ color: "#a29a83", roughness: .87 });
   let disposed = false;
@@ -48,7 +53,10 @@ export function oliveStreetLife(kit: ModelKit, scene: THREE.Scene, upgradeVan: (
     parent.add(picture);
   }
   mountedPrint(print, .67);
-  kit.box(nolan.chest, [.232, .179, .158], [.155, .109, .026], kit.material("#efe2ad"), true);
+  const badge = kit.box(nolan.chest, [.232, .179, .158], [.155, .109, .026], kit.material("#efe2ad"), true);
+  // The dressed body wears its own cap; the block cap and badge would float beside it. The print stays in his hands.
+  [...blockCap, badge].forEach((part) => nolan.wear(part));
+  nolan.hold(print);
   const nolanShadow = kit.contactShadow(shadows, 33.9, -3.16, .96, .83, .114);
   const conversation = { id: "olive-library", bounds: new THREE.Box3(), anchor: new THREE.Vector3() };
 
@@ -100,6 +108,7 @@ export function oliveStreetLife(kit: ModelKit, scene: THREE.Scene, upgradeVan: (
     return parcel;
   }
   const parcel = deliveryBox(courier.chest, [0, -.016, .438]);
+  courier.hold(parcel);
   const droppedParcel = deliveryBox(people, [53.65, .245, -3.55]);
   // Props that show, hide or move as a unit become one draw each.
   kit.batchActor(parcel);
@@ -138,11 +147,15 @@ export function oliveStreetLife(kit: ModelKit, scene: THREE.Scene, upgradeVan: (
     });
   }
   setCornerArt(false);
-  const server = makePerson(kit, people, ["#28786d", "#d39364", "#42332a"], 1.36, 6, 1.04);
+  const server = makePerson(kit, people, ["#28786d", "#d39364", "#42332a"], 1.36, 6, 1.04,
+    { apron: "#e6c976", under: "#efe8da", sleeves: undefined, bag: undefined, backpack: undefined, carry: undefined });
   kit.box(server.chest, [0, .136, .205], [.355, .387, .055], kit.material("#e6c976"), true);
   kit.box(server.chest, [0, .093, .248], [.173, .113, .021], kit.material("#c39154"), true);
   kit.batchActor(server.chest);
+  // The dressed server wears the apron painted on; the block apron would hang in front of it.
+  server.chest.children.filter((child) => child instanceof THREE.Mesh).forEach((apron) => server.wear(apron));
   const tray = kit.group(server.person, [0, .65, .40]);
+  server.hold(tray);
   kit.cylinder(tray, [0, 0, 0], .65, .04, kit.material("#925733"));
   kit.cylinder(tray, [0, .024, 0], .605, .018, kit.material("#c58a4c"));
   function coffee(parent: THREE.Object3D, x: number) {

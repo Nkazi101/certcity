@@ -1,7 +1,7 @@
 import {
   Activity, Archive, ArrowRight, BadgeCheck, Boxes, Braces,
-  Check, ChevronRight, CircleAlert, ClipboardCheck, ClipboardList, Clock3, Code2, Database, FileCheck2, FileClock, FileSearch, FileText, GitBranch, GitPullRequest, Hand, Inbox,
-  LockKeyhole, MessageSquareText, PackageCheck, Play, Plus, RefreshCw, Search,
+  Check, ChevronRight, CircleAlert, ClipboardCheck, Clock3, Code2, Database, FileCheck2, FileClock, FileSearch, FileText, GitBranch, GitPullRequest,
+  LockKeyhole, MessageSquareText, PackageCheck, Play, Plus, Search,
   ShieldCheck, SlidersHorizontal, Table2, Terminal, Timer, Truck, Users,
   Workflow, Wrench, X,
 } from "lucide-react";
@@ -264,25 +264,6 @@ function MarketCloseBench({ mission, position, selected, select }: LabViewProps)
   </div>;
 }
 
-function PeakDispatch({ mission, position, selected, select }: LabViewProps) {
-  const decision = mission.decisions[position];
-  return <div className="mission-peak-board">
-    <div className="mission-queue-monitor"><SectionHeading icon={Truck} eyebrow="City Dispatch · Monday peak" title="Live support queue" />
-      <div className="mission-queue-total"><strong>120</strong><span>requests this peak shift</span><Pill tone="warn">supplier outage</Pill></div>
-      <div className="mission-queue-stat"><span>Temporary timeouts</span><b>48</b><small>32 have retry time remaining · 24 recover on retry</small></div>
-      <div className="mission-queue-stat"><span>Explicit staff requests</span><b>12</b><small>Honor the requested handoff</small></div>
-      <div className="mission-queue-stat"><span>Ambiguous order matches</span><b>18</b><small>Ask for one distinguishing detail</small></div>
-      <div className="mission-budget-strip"><span><Clock3 />2 h staff cap</span><span><Database />$3.20 lookup budget</span></div>
-    </div>
-    <div className="mission-peak-controls"><SectionHeading icon={position === 0 ? RefreshCw : position === 1 ? Inbox : Hand}
-      eyebrow={position === 0 ? "Retry policy" : position === 1 ? "Coverage and handoff" : "Escalation desk"}
-      title={decision.station} />
-      <div className="mission-capacity-preview"><span>{[48, 24, 30][position] ?? 0} cases in this station</span><Pill tone="warn">bounded shift</Pill></div>
-      <MissionMechanic mission={mission} position={position} selected={selected} select={select} />
-    </div>
-  </div>;
-}
-
 function MarketRush({ mission, position, selected, select }: LabViewProps) {
   const decision = mission.decisions[position];
   return <div className="mission-rush-board">
@@ -312,7 +293,6 @@ function MissionBoard({ mission, position, selected, select }: LabViewProps) {
     case "repair-shop-tools": return <RepairTools mission={mission} position={position} selected={selected} select={select} />;
     case "printworks-ci": return <PrintworksGate mission={mission} position={position} selected={selected} select={select} />;
     case "market-close": return <MarketCloseBench mission={mission} position={position} selected={selected} select={select} />;
-    case "dispatch-monday-peak": return <PeakDispatch mission={mission} position={position} selected={selected} select={select} />;
     case "market-rush": return <MarketRush mission={mission} position={position} selected={selected} select={select} />;
     default: return <RoleMissionBoard mission={mission} position={position} selected={selected} select={select} />;
   }

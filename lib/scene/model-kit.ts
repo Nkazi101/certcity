@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { People } from "./people";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { canopyGeometry, CityBatches } from "./city-batches";
@@ -105,6 +106,25 @@ export class ModelKit {
    * thin out crowds and keep cheap stand-ins instead of multi-material models, keeping draw calls low.
    */
   lean = false;
+
+  private dressedPeople?: People;
+
+  /**
+   * Whether city people get dressed, rigged bodies. Set by the renderer from the device class (phones keep the block
+   * figures), separately from `lean`, which also reacts to reported CPU cores that some browsers randomise.
+   */
+  dressPeople = true;
+
+  /** Dressed, rigged bodies for city people; makePerson registers its figures here. */
+  get people(): People | undefined {
+    if (!this.dressPeople) return undefined;
+    return this.dressedPeople ??= new People();
+  }
+
+  /** Pose the dressed people for this frame. */
+  tickPeople(time: number) {
+    this.dressedPeople?.tick(time);
+  }
 
   constructor(readonly city = false) {
     this.cityBatches = city ? new CityBatches() : undefined;
@@ -467,6 +487,7 @@ export class ModelKit {
   }
 
   dispose() {
+    this.dressedPeople?.dispose();
     this.shadowLayer.dispose();
     if (this.actorBatches !== this.cityBatches) this.actorBatches.dispose();
     this.cityBatches?.dispose();

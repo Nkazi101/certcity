@@ -34,6 +34,12 @@ export type Environment = {
   setStationOutcome?: (stationId: string, outcome: import("./room-reactions").StationOutcome) => boolean;
   /** Where to point the camera on phones while a room reaction is framed. */
   reactionFocus?: THREE.Vector3;
+  /** The room reports where each move lands, so the camera follows every move on every screen size, not only phones. */
+  followsReaction?: boolean;
+  /** The zoom to use while following the reaction, when the room asks for one. */
+  reactionZoom?: number;
+  /** The residents walk their rounds, so their labels are re-placed as they move, not only when the camera does. */
+  followsResidents?: boolean;
   setAssignmentComplete?: (complete: boolean) => void;
   setMissionReplay?: (replay: MissionRoomReplay | null, immediate: boolean) => void;
 };

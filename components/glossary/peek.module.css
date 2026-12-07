@@ -36,7 +36,7 @@
   font: 400 14px/1.5 var(--sans, Inter, system-ui, sans-serif);
   white-space: normal;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .card:not(:popover-open) { display: none; }
 @supports not selector(:popover-open) {
@@ -64,3 +64,7 @@
   font-weight: 600;
 }
 .lesson:hover { text-decoration: underline; }
+
+/* A term and the punctuation touching it ("chatbot.") stay on one line; the term's own words still wrap. */
+.glue { white-space: nowrap; }
+.glue > .term { white-space: normal; }

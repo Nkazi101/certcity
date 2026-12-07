@@ -223,7 +223,7 @@ export const publicPermitDiscoveryLab: LabMission<unknown, AdrInput, AdrOut> = {
   provider: "anthropic",
   track: "architect-professional",
   objectives: ["1.1", "1.3", "1.6", "6.1", "6.2"],
-  station: "Service pilot plan",
+  station: "Planning table",
   speaker: "Mae Thompson",
   opening: "The sponsor asked for a chatbot. Applicants say the longest wait starts when we ask for a missing attachment.",
   task: "Write the pilot’s decision record, then replay it: an incomplete application, a month of invoices, an unpublished status change, the rollout and the sponsor’s review.",

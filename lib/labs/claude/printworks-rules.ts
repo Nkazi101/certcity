@@ -218,7 +218,7 @@ export const printworksRulesLab: LabMission<unknown, MemoryInput, MemoryOut> = {
   provider: "anthropic",
   track: "architect-foundations",
   objectives: ["3.1", "3.2", "3.3"],
-  station: "Proof workstation",
+  station: "Shop's shelf",
   speaker: "Riley James",
   opening: "The evening crew starts from a clean checkout. They keep asking me how to name proofs and where the release checklist is, and the paper-size rule shows up while they fix billing.",
   task: "Write the repo’s CLAUDE.md, the proof-test rule and the release Skill, then replay the day’s sessions.",

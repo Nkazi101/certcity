@@ -1,0 +1,176 @@
+/* Juniper Kitchen's bookkeeping corner: a pale green columnar ledger pad with its ruled columns, a leather-brown binding,
+   a putty adding machine with a red Total key, white thermal paper for Claude's readings and the supplier's pink carbon copy.
+   Docked on the left so the counter, the spike, the till and the ledger lectern stay in view on the right. Every selector
+   is scoped to a class of this module. */
+.desk {
+  --l-pad: #e3edd8; --l-pad-2: #d3e2c4; --l-rule: #a9c49a; --l-ink: #1f2a1d; --l-muted: #4b5a45; --l-line: #9fb88f;
+  --l-binding: #5c3a24; --l-binding-ink: #f6ecd6; --l-binding-2: #7a4f33;
+  --l-red: #b3261e; --l-red-soft: #f8e0db; --l-amber: #8f5c05; --l-amber-soft: #fbedc8; --l-good: #2b6a37; --l-good-soft: #dcefd9;
+  --l-putty: #d4ccba; --l-putty-2: #bdb39f; --l-key: #f4eedd; --l-total: #b8322a;
+  --l-thermal: #ffffff; --l-carbon: #fbe8e2; --l-carbon-ink: #3b2620; --l-tape: #fffdf3;
+  --l-type: "Courier New", Courier, ui-monospace, monospace;
+  position: absolute; z-index: 6; top: 76px; left: 16px; bottom: 16px; width: min(560px, max(460px, 40vw), calc(100vw - 32px));
+  display: flex; flex-direction: column; border: 2px solid var(--l-binding); border-radius: var(--r-lg);
+  background-color: var(--l-pad);
+  background-image: repeating-linear-gradient(90deg, transparent 0 63px, #a9c49a66 63px 64px), repeating-linear-gradient(0deg, transparent 0 25px, #a9c49a44 25px 26px);
+  color: var(--l-ink); box-shadow: 0 20px 50px #0000004d; overflow: hidden; font-size: 14px;
+}
+.desk :global(.module-progress-card) { color: #1d2520; }
+.desk:not([data-dock="talk"]) :global(.button-primary) { background: var(--l-binding); border-color: var(--l-binding); color: var(--l-binding-ink); }
+.desk:not([data-dock="talk"]) :global(.button-primary:hover) { background: var(--l-binding-2); border-color: var(--l-binding-2); }
+.desk:not([data-dock="talk"]) :global(.button-primary:disabled) { opacity: .5; }
+.desk:not([data-dock="talk"]) :global(.button-text) { color: var(--l-binding); }
+.desk button:focus-visible, .desk label:focus-within { outline: 3px solid var(--l-binding); outline-offset: 2px; }
+
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; display: grid; align-content: start; gap: 12px; }
+.side { display: grid; gap: 12px; align-content: start; }
+.muted { margin: 0; color: var(--l-muted); font-size: 13px; line-height: 1.45; }
+.actions { display: grid; gap: 8px; }
+.actions :global(.button) { justify-content: center; min-height: 44px; }
+.kicker { margin: 0; font: 700 12px Georgia, serif; text-transform: uppercase; letter-spacing: .1em; color: var(--l-binding); }
+.note { margin: 0; padding: 8px 10px; border-radius: 4px; background: var(--l-tape); border: 1px solid var(--l-line); font-size: 13px; line-height: 1.45; }
+
+/* The tray: invoice slips waiting, each a numbered docket. */
+.tray { display: flex; flex-wrap: wrap; gap: 6px; }
+.slip { display: grid; gap: 1px; flex: 1 1 110px; padding: 6px 9px; border: 1px solid var(--l-line); border-left: 5px solid var(--l-binding); border-radius: 3px;
+  background: var(--l-tape); color: var(--l-ink); font: inherit; text-align: left; cursor: pointer; }
+.slip strong { font: 700 15px var(--l-type); }
+.slip span { font-size: 11.5px; color: var(--l-muted); }
+.slip:hover { background: #fff; }
+.slip[aria-pressed="true"] { border-color: var(--l-binding); box-shadow: 0 0 0 2px var(--l-binding); }
+
+.work { display: grid; gap: 10px; }
+.said { margin: 0; line-height: 1.45; font-size: 13px; }
+
+/* The two papers side by side: Claude's thermal receipt and the supplier's carbon copy. */
+.papers { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px; align-items: start; }
+.paperHead { margin: 0 0 6px; font: 700 11.5px Georgia, serif; text-transform: uppercase; letter-spacing: .07em; }
+.receipt { padding: 10px; background: var(--l-thermal); border: 1px solid #c9cfc4; border-radius: 2px;
+  box-shadow: 0 2px 0 #0000000f; background-image: linear-gradient(180deg, transparent 0 calc(100% - 8px), #eef0ea calc(100% - 8px)); }
+.json { display: grid; gap: 2px; font: 12px/1.45 var(--l-type); overflow-wrap: anywhere; }
+.json strong { font-weight: 700; }
+.aside { color: var(--l-muted); font-size: 11px; }
+.ringLine { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; margin-left: 14px; min-height: 34px; padding: 3px 6px;
+  border: 1px dashed var(--l-putty-2); border-radius: 3px; background: #fafaf6; color: var(--l-ink); font: 12px var(--l-type); text-align: left; cursor: pointer; }
+.ringLine:hover:not(:disabled) { background: var(--l-key); border-style: solid; }
+.ringLine small { padding: 1px 6px; border-radius: 3px; background: var(--l-putty); font: 700 10.5px Arial, sans-serif; text-transform: uppercase; letter-spacing: .05em; }
+.ringLine[aria-pressed="true"] { border-style: solid; border-color: var(--l-good); background: var(--l-good-soft); cursor: default; }
+.ringLine[aria-pressed="true"] small { background: var(--l-good); color: #fff; }
+.ringLine:disabled:not([aria-pressed="true"]) { cursor: default; opacity: .75; }
+.cents { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cut { color: var(--l-ink); }
+.stop { margin: 8px 0 0; padding-top: 6px; border-top: 1px dashed #c9cfc4; font: 12px var(--l-type); }
+.copy { padding: 10px; background: var(--l-carbon); color: var(--l-carbon-ink); border: 1px solid #e2c3b9; border-radius: 2px; font: 12.5px/1.45 var(--l-type); }
+.copy ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.copy li, .printed { display: flex; justify-content: space-between; gap: 8px; }
+.printed { margin: 6px 0 0; padding-top: 5px; border-top: 2px solid var(--l-carbon-ink); font-weight: 700; }
+.smudge { color: #6d5850; filter: blur(.6px); letter-spacing: .05em; }
+
+/* The adding machine: a putty body, the tape coming out of it, the red Total key. */
+.machine { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; padding: 10px; border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(180deg, var(--l-putty), var(--l-putty-2)); border: 1px solid #9f957f; }
+.tape { display: grid; justify-items: end; gap: 1px; min-height: 64px; padding: 8px 12px; background: var(--l-tape); border: 1px solid #ddd6c2;
+  border-radius: 2px; font: 14px/1.3 var(--l-type); font-variant-numeric: tabular-nums;
+  background-image: repeating-linear-gradient(180deg, transparent 0 18px, #ece6d2 18px 19px); }
+.tape strong { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--l-ink); font-size: 17px; }
+.tape span:last-of-type:not(.blank) { animation: till-print .25s ease-out; }
+.blank { justify-self: start; color: var(--l-muted); font: 12px Georgia, serif; }
+.keys { display: grid; gap: 6px; justify-items: end; }
+.keys small { font-size: 11.5px; color: #3e3a30; }
+.totalKey { min-width: 96px; min-height: 52px; padding: 6px 14px; border: 0; border-radius: 6px; background: var(--l-total); color: #fff;
+  font: 700 16px Arial, sans-serif; box-shadow: 0 4px 0 #7d1e18; cursor: pointer; }
+.totalKey:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #7d1e18; }
+.totalKey:disabled { background: #a69d8a; box-shadow: 0 4px 0 #857c6a; cursor: default; }
+
+/* What happens to the reading: dockets in the binding's brown. */
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px; }
+.choice { display: grid; gap: 2px; min-height: 54px; padding: 8px 10px; border: 1px solid var(--l-binding); border-radius: 3px; background: var(--l-tape);
+  color: var(--l-ink); font: inherit; text-align: left; cursor: pointer; }
+.choice strong { font-size: 13px; }
+.choice small { font-size: 11.5px; color: var(--l-muted); line-height: 1.3; }
+.choice:hover { background: var(--l-binding); color: var(--l-binding-ink); }
+.choice:hover small { color: #e8dcc2; }
+
+.outcome { display: flex; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 3px; background: var(--l-good-soft); border: 1px solid var(--l-good); line-height: 1.45; }
+.outcome[data-correct="false"] { background: var(--l-red-soft); border-color: var(--l-red); }
+.outcome svg { flex: none; margin-top: 3px; }
+.outcome em { color: var(--l-muted); }
+
+.summary, .meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.summary div, .meters div { padding: 8px 10px; border-radius: 3px; background: var(--l-tape); border: 1px solid var(--l-line); display: flex; flex-direction: column-reverse; }
+.summary dt, .meters dt { font-size: 11.5px; color: var(--l-muted); }
+.summary dd, .meters dd { margin: 0; font: 700 17px var(--l-type); font-variant-numeric: tabular-nums; }
+.meters div[data-bad] { background: var(--l-red-soft); border-color: var(--l-red); }
+.meters div[data-bad] dd { color: var(--l-red); }
+
+/* Stage 2: the posting rule card, a ruled index card pinned to the till. */
+.card { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--l-line); border-top: 6px solid var(--l-binding); border-radius: 3px; background: var(--l-tape); }
+.row { margin: 0; padding: 8px 0 10px; border: 0; border-bottom: 1px solid var(--l-rule); }
+.row:last-child { border-bottom: 0; }
+.row legend { display: grid; gap: 1px; padding: 0; float: left; width: 100%; margin-bottom: 6px; }
+.row legend strong { font-size: 13.5px; }
+.row legend small { font-size: 11.5px; color: var(--l-muted); }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 4px; clear: both; }
+.options label { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--l-line); border-radius: 3px; cursor: pointer; background: #fbfdf7; }
+.options label span { display: grid; gap: 1px; }
+.options label strong { font-size: 12.5px; }
+.options label small { font-size: 11px; color: var(--l-muted); line-height: 1.3; }
+.options label[data-picked] { border: 2px solid var(--l-binding); background: var(--l-pad-2); }
+.options input { margin-top: 3px; accent-color: var(--l-binding); }
+
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.step { padding: 8px 10px; border-radius: 3px; border-left: 5px solid var(--l-good); background: var(--l-tape); font-size: 13px; animation: till-print .3s ease-out; }
+.step[data-correct="false"] { border-left-color: var(--l-red); background: var(--l-red-soft); }
+.step p { margin: 2px 0 0; line-height: 1.45; }
+.step details { margin-top: 4px; }
+.step summary { cursor: pointer; font-weight: 700; }
+.goals { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
+.goals[data-judged] { padding-left: 0; list-style: none; }
+.goals li[data-passed="true"] { color: var(--l-good); font-weight: 700; }
+.goals li[data-passed="false"] { color: var(--l-red); font-weight: 700; }
+
+/* The old importer beside the learner's card. */
+.compare { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--l-line); border-radius: 3px; background: var(--l-tape); }
+.compare table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.compare th, .compare td { padding: 4px 6px; border-bottom: 1px solid var(--l-rule); text-align: left; }
+.compare thead th { font: 700 11px Georgia, serif; text-transform: uppercase; letter-spacing: .05em; }
+.compare td { font-variant-numeric: tabular-nums; font-weight: 700; font-family: var(--l-type); }
+.compare td:last-child { color: var(--l-red); }
+
+/* Layout A: the conversation box over the room keeps the kit's light-stone chrome; only the adding machine's keys and
+   tape line are this desk's own, so the check reads as a machine, not as one more row of answers. */
+.desk[data-dock="talk"] { border: 1px solid var(--stone-6); color: var(--stone-12); font-size: var(--fs-2); }
+.check { display: grid; gap: var(--sp-2); }
+.checkLabel { margin: 0; font-size: var(--fs-1); font-weight: 600; color: var(--stone-11); }
+.ringRow { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
+.ringKey { display: inline-flex; align-items: baseline; gap: var(--sp-2); min-height: 40px; padding: var(--sp-1) var(--sp-3); border: 1px solid var(--stone-7);
+  border-bottom-width: 3px; border-radius: var(--r-sm); background: var(--stone-1); color: var(--stone-12); font: inherit; font-size: var(--fs-1); cursor: pointer; }
+.ringKey strong { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.ringKey small { padding: 0 var(--sp-1); border-radius: var(--r-sm); background: var(--green-9); color: var(--stone-1); font-size: 11px; font-weight: 600; }
+.ringKey:hover:not(:disabled) { background: var(--stone-3); }
+.ringKey[aria-pressed="true"] { border-color: var(--green-9); background: var(--green-3); cursor: default; }
+.ringKey:disabled:not([aria-pressed="true"]) { cursor: default; }
+.checkKeys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.checkKeys .totalKey { min-height: 44px; font-size: var(--fs-2); }
+.checkNote { margin: 0; font-size: var(--fs-1); color: var(--stone-11); }
+.tapeLine { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); align-items: baseline; margin: calc(-1 * var(--sp-1)) 0; padding: 1px var(--sp-3); line-height: 1.3;
+  border-radius: var(--r-sm); background: var(--stone-2); border: 1px dashed var(--stone-7); font-size: var(--fs-2); }
+.tapeLine strong { font-family: var(--mono); font-size: var(--fs-3); font-variant-numeric: tabular-nums; }
+.chip { padding: 0 var(--sp-2); border-radius: var(--r-sm); background: var(--signal-3); color: var(--signal-11); font-size: var(--fs-1); font-weight: 600; }
+
+@keyframes till-print { from { transform: translateY(-5px); opacity: 0; } }
+
+@media (max-width: 700px) {
+  .desk { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 72vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .papers { grid-template-columns: minmax(0, 1fr); }
+  .summary { grid-template-columns: minmax(0, 1fr); }
+  .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step, .tape span:last-of-type:not(.blank) { animation: none; }
+  .totalKey:active:not(:disabled) { transform: none; }
+}
+
+/* Stage 1, in the box: the rule a move is judged by, one line under Claude's total. */
+.boxRule { margin: 0; font-size: var(--fs-1); line-height: 1.45; color: var(--stone-11); }
+.boxRule strong { color: var(--stone-12); font-weight: var(--fw-strong); }

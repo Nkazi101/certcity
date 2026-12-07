@@ -134,7 +134,7 @@ export const claudeCodeEngine: Engine<Parsed, SessionInput, SessionOut> = {
         const normalized = !!normalizer && step.tool.startsWith("mcp__");
         if (normalizer) {
           push({ actor: "hook", kind: "decision", label: `PostToolUse · ${input.scripts.normalizer}`, source: normalizer.source,
-            detail: normalized ? `updatedMCPToolOutput → {"start": "${step.epoch.iso}"}` : `${step.tool} is not an MCP tool, so its output cannot be replaced.` });
+            detail: normalized ? `updatedMCPToolOutput → {"start": "${step.epoch.iso}"}` : `This script writes updatedMCPToolOutput, which only applies to MCP tools, so ${step.tool}'s output passes through unchanged.` });
         }
         const delivered = normalized ? step.epoch.iso : String(step.epoch.value);
         const delivery = { at: step.at, tool: step.tool, delivered, iso: step.epoch.iso, consumer: step.epoch.consumer, normalized,

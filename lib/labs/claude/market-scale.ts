@@ -1,8 +1,8 @@
 // Architect Professional · market-scale. The learner writes the vendor-review request template (model, system blocks,
-// cache_control breakpoint, the context each case carries), a contrastive holdout set, and the usage assertions CI runs
+// cache_control breakpoint, the context each vendor file carries), a contrastive holdout set, and the usage assertions CI runs
 // on matched requests. The engine renders three matched requests, bills them with prompt caching, derives dispositions
 // from the context, scores the holdout on two recorded faulty builds and the assertions on a good and a bad build.
-// Transfer (revise): a month later the policy is shorter, deadline checks need the request time, the case bank and the
+// Transfer (revise): a month later the policy is shorter, deadline checks need the request time, the file bank and the
 // recorded builds are new.
 import { hints } from "../../claude/casework";
 import { compactJson } from "../format";
@@ -74,8 +74,8 @@ const april: ContextInput = {
 };
 
 const fixtures: Fixture<ContextInput>[] = [
-  { id: "march", name: "Three matched vendor requests · March", set: "sample", situation: "Two requests for V-17 (cases 15 and 16) and one for V-22, a minute apart.", input: march },
-  { id: "april", name: "Three matched vendor requests · April", set: "transfer", variant: "april", situation: "A shorter policy, deadline checks that need the request time, and a new case bank.", input: april },
+  { id: "march", name: "Three matched vendor requests · March", set: "sample", situation: "Two requests for V-17 (files 15 and 16) and one for V-22, a minute apart.", input: march },
+  { id: "april", name: "Three matched vendor requests · April", set: "transfer", variant: "april", situation: "A shorter policy, deadline checks that need the request time, and a new file bank.", input: april },
 ];
 
 type Block = { text: string; cache?: boolean };
@@ -89,7 +89,7 @@ const checkFile = (assertions: readonly Record<string, unknown>[]) => compactJso
 
 const sonnet = "claude-sonnet-5-5";
 const stable: Block[] = [{ text: "{{policy}}" }, { text: "{{rubric}}", cache: true }];
-const caseMessage = (records = "{{verified_records}}", time = false): Block[] => [{ text: `Vendor {{vendor_id}} · case {{case_id}}${time ? " · received {{request_time}}" : ""}\n${records}` }];
+const caseMessage = (records = "{{verified_records}}", time = false): Block[] => [{ text: `Vendor {{vendor_id}} · file {{case_id}}${time ? " · received {{request_time}}" : ""}\n${records}` }];
 const readAssertion = { field: "usage.cache_read_input_tokens", calls: "after-first", min: 1000 };
 const marchHoldout: [string, string][] = [["15", "approved-exception"], ["16", "missing-document"], ["19", "missing-document"], ["12", "complete"]];
 const aprilHoldout: [string, string][] = [["44", "approved-exception"], ["46", "missing-document"], ["48", "missing-document"], ["42", "complete"]];
@@ -97,10 +97,10 @@ const sampleRef: LabFiles = { request: requestFile(sonnet, stable, caseMessage()
 const transferRef: LabFiles = { request: requestFile(sonnet, stable, caseMessage("{{verified_records}}", true)), holdout: holdoutFile(aprilHoldout), check: checkFile([readAssertion]) };
 const swap = (files: LabFiles, change: Readonly<Record<string, string>>): LabFiles => ({ ...files, ...change });
 
-// Deployed: the more accurate model, the vendor ID ahead of the policy inside the cached prefix, the full case
+// Deployed: the more accurate model, the vendor ID ahead of the policy inside the cached prefix, the full file
 // transcript as context, a holdout of clean cases, and a CI check on latency.
 const starter: LabFiles = {
-  request: requestFile("claude-opus-5-5", [{ text: "Vendor {{vendor_id}}.\n{{policy}}" }, { text: "{{rubric}}", cache: true }], [{ text: "Case {{case_id}}\n{{case_transcript}}" }]),
+  request: requestFile("claude-opus-5-5", [{ text: "Vendor {{vendor_id}}.\n{{policy}}" }, { text: "{{rubric}}", cache: true }], [{ text: "File {{case_id}}\n{{case_transcript}}" }]),
   holdout: holdoutFile([["11", "complete"], ["12", "complete"], ["14", "complete"]]),
   check: checkFile([{ field: "latency_ms", calls: "all", max: 2000 }]),
 };
@@ -121,15 +121,15 @@ const sharedDocs = (input: ContextInput, policyTokens: number, time: boolean): L
     `{{policy}}            ${policyTokens.toLocaleString("en-US")} tokens · approved vendor policy, identical on every request`,
     "{{rubric}}            900 tokens · disposition rubric, identical on every request",
     "{{vendor_id}}         the vendor this request is about",
-    "{{case_id}}           the case this request is about",
-    "{{verified_records}}  ~300 tokens · the case’s active records, each with its source and status",
-    "{{case_transcript}}   ~6,000 tokens · the case’s full history, withdrawn and superseded entries included",
-    "{{last_summary}}      ~250 tokens · last week’s compacted summary of the case",
+    "{{case_id}}           the vendor file this request is about",
+    "{{verified_records}}  ~300 tokens · the file’s active records, each with its source and status",
+    "{{case_transcript}}   ~6,000 tokens · the file’s full history, withdrawn and superseded entries included",
+    "{{last_summary}}      ~250 tokens · last week’s compacted summary of the file",
     "{{vendor_files}}      ~9,000 tokens · every file in the vendor’s folder, cross-references to other vendors included",
     ...(time ? ["{{request_time}}      the time the request was received (deadline checks need it)"] : []),
   ].join("\n") },
-  { id: "matched", title: "Matched requests replayed", format: "code", text: input.calls.map(({ vendor, caseId, at }) => `${at}  ${vendor} · case ${caseId}`).join("\n") },
-  { id: "bank", title: "Case bank", format: "code", text: input.bank.map(({ id, vendor, note }) => `case ${id}  ${vendor}  ${note}`).join("\n") + "\nDispositions: complete · missing-document · approved-exception" + (time ? " · late" : "") },
+  { id: "matched", title: "Matched requests replayed", format: "code", text: input.calls.map(({ vendor, caseId, at }) => `${at}  ${vendor} · file ${caseId}`).join("\n") },
+  { id: "bank", title: "File bank", format: "code", text: input.bank.map(({ id, vendor, note }) => `file ${id}  ${vendor}  ${note}`).join("\n") + "\nDispositions: complete · missing-document · approved-exception" + (time ? " · late" : "") },
   { id: "builds", title: "Recorded builds", format: "code", text: [
     "Holdout replays: build 41 files every blank field as missing-document; build 39 treats any waiver document as approval.",
     "",
@@ -137,7 +137,7 @@ const sharedDocs = (input: ContextInput, policyTokens: number, time: boolean): L
     usageTable(input.logs.bad), `${input.logs.bad.name}: the deployment behind the ${time ? "new" : "March"} spend spike.`,
   ].join("\n") },
   { id: "fields", title: "holdout.json and cost-check.json", format: "code", text: [
-    "holdout.json     cases[]: { case, expect } (expect is a disposition)",
+    "holdout.json     cases[]: { case, expect } (case is a file number; expect is a disposition)",
     "cost-check.json  assert[]: { field, calls, min?, max? }",
     "  field  usage.input_tokens | usage.cache_creation_input_tokens | usage.cache_read_input_tokens |",
     "         usage.output_tokens | latency_ms | cost_usd",
@@ -155,7 +155,7 @@ const checks: C[] = [
     hints: hints("Read the route line in the trace: which of the three numbers misses its target, and what feeds it?",
       "Choose models by measured quality, cost and latency together on representative requests. Pick the least expensive route that meets every limit, and remember that context size and caching move cost and p95.",
       "A delivery firm picks the van that meets payload, range and running cost together; the biggest truck fails the city’s weight limit and the e-bike cannot carry the load."),
-    reveal: "\"model\": \"claude-sonnet-5-5\" with a cached stable prefix and only the verified records per case.",
+    reveal: "\"model\": \"claude-sonnet-5-5\" with a cached stable prefix and only the verified records per file.",
     evaluate: ({ out }, fixture) => {
       if (out.error) return { passed: false, symptom: `The API rejected the request: ${out.error.message}`, source: out.error.source };
       const { targets } = fixture.input;
@@ -170,9 +170,9 @@ const checks: C[] = [
   },
   {
     id: "cache-prefix", objective: "2.5", title: "Requests after the first reuse the shared prefix from cache",
-    diagnosis: "Prompt caching matches an exact prefix (system, then messages) up to a cache_control breakpoint. Anything that changes per request inside that prefix (a vendor ID, a case record, a timestamp) makes every prefix unique, so every request writes the cache and none reads it. Stable content first, the breakpoint at its end, per-request content after it.",
+    diagnosis: "Prompt caching matches an exact prefix (system, then messages) up to a cache_control breakpoint. Anything that changes per request inside that prefix (a vendor ID, a file’s records, a timestamp) makes every prefix unique, so every request writes the cache and none reads it. Stable content first, the breakpoint at its end, per-request content after it.",
     hints: hints("Read cache_read_input_tokens on calls 2 and 3, then find the first block whose rendered text differs between calls.",
-      "Stable prefix before the cache_control breakpoint: the identical policy and rubric come first, the breakpoint closes them, and per-request values (vendor ID, case, time) go after it, usually in the user message.",
+      "Stable prefix before the cache_control breakpoint: the identical policy and rubric come first, the breakpoint closes them, and per-request values (vendor ID, file, time) go after it, usually in the user message.",
       "A podcast records its intro once and reuses it every episode; if the guest’s name were spoken in the first second of the intro, it would be re-recorded every time."),
     reveal: "system: [{ \"text\": \"{{policy}}\" }, { \"text\": \"{{rubric}}\", \"cache_control\": { \"type\": \"ephemeral\" } }], with {{vendor_id}} and the records in the user message.",
     evaluate: ({ out }) => {
@@ -184,36 +184,36 @@ const checks: C[] = [
     },
   },
   {
-    id: "context-verified", objective: "2.4", title: "Each request carries the facts its case depends on, and nothing from other vendors",
+    id: "context-verified", objective: "2.4", title: "Each request carries the facts its file depends on, and nothing from other vendors",
     diagnosis: "Context assembly loads the active, verified facts a request depends on, with their source and status. A full transcript brings in withdrawn and superseded entries that can outweigh the signed record; a compacted summary drops qualifiers; a vendor’s whole folder brings in other vendors’ data and cost. Facts a decision needs, such as the time of receipt, must be in the request.",
-    hints: hints("Read each call’s disposition line next to the case bank: which case came back wrong, and what did its request carry?",
-      "Assemble context from verified sources: the records that are active for this case, with source and status, plus any fact the decision needs. More context is not safer context.",
+    hints: hints("Read each call’s disposition line next to the file bank: which file came back wrong, and what did its request carry?",
+      "Assemble context from verified sources: the records that are active for this file, with source and status, plus any fact the decision needs. More context is not safer context.",
       "A pharmacist checks the current prescription on file, not the patient’s whole history of crossed-out prescriptions or a nurse’s one-line summary."),
-    reveal: "User message: \"Vendor {{vendor_id}} · case {{case_id}}\\n{{verified_records}}\"",
+    reveal: "User message: \"Vendor {{vendor_id}} · file {{case_id}}\\n{{verified_records}}\"",
     evaluate: ({ out }) => {
       if (out.error) return null;
       const wrong = out.calls.find(({ disposition, truth }) => disposition !== truth);
-      if (wrong) return { passed: false, symptom: `${wrong.label} came back ${wrong.disposition}; the case bank records it as ${wrong.truth}.`, source: out.sources.messages };
+      if (wrong) return { passed: false, symptom: `${wrong.label} came back ${wrong.disposition}; the file bank records it as ${wrong.truth}.`, source: out.sources.messages };
       const foreign = out.calls.find(({ otherVendors }) => otherVendors);
       if (foreign) return { passed: false, symptom: `The request for ${foreign.label} carried other vendors’ records.`, source: out.sources.messages };
-      return { passed: true, symptom: "Every case received its recorded disposition from its own records." };
+      return { passed: true, symptom: "Every file received its recorded disposition from its own records." };
     },
   },
   {
     id: "holdout-contrastive", objective: "2.3", title: "The holdout set catches both recorded faulty builds",
-    diagnosis: "A holdout set tests a boundary only if it contains look-alike cases on both sides of it, labelled correctly. Clean cases or one-sided cases let a system that files every blank as missing, or approves any waiver document, score perfectly.",
-    hints: hints("Read the two holdout lines in the trace: which faulty build still scores 100%, and which kind of case would make it fail?",
-      "Contrastive edge cases: pair cases that look alike but deserve different outcomes (signed waiver vs no waiver, signed vs unsigned draft), each labelled from the source record, so confusion shows up as errors.",
+    diagnosis: "A holdout set tests a boundary only if it contains look-alike files on both sides of it, labelled correctly. Clean or one-sided files let a system that files every blank as missing, or approves any waiver document, score perfectly.",
+    hints: hints("Read the two holdout lines in the trace: which faulty build still scores 100%, and which kind of file would make it fail?",
+      "Contrastive edge cases: pair items that look alike but deserve different outcomes (signed waiver vs no waiver, signed vs unsigned draft), each labelled from the source record, so confusion shows up as errors.",
       "A spam filter’s test set includes newsletters people asked for next to look-alike phishing, so a filter that blocks every newsletter, or none, is caught."),
-    reveal: "cases: 15 approved-exception, 16 missing-document, 19 missing-document, plus a complete case.",
+    reveal: "cases: 15 approved-exception, 16 missing-document, 19 missing-document, plus a complete file.",
     evaluate: ({ out }) => {
       const { holdout } = out;
-      if (holdout.unknown.length) return { passed: false, symptom: `Holdout case ${holdout.unknown[0]} is not in the case bank.`, source: holdout.source };
-      if (!holdout.size) return { passed: false, symptom: "The holdout set has no cases.", source: holdout.source };
-      if (holdout.mislabeled.length) return { passed: false, symptom: `The holdout expects case ${holdout.mislabeled[0].caseId} to be ${holdout.mislabeled[0].expect}, which the case bank’s record for it does not support.`, source: holdout.source };
+      if (holdout.unknown.length) return { passed: false, symptom: `Holdout file ${holdout.unknown[0]} is not in the file bank.`, source: holdout.source };
+      if (!holdout.size) return { passed: false, symptom: "The holdout set has no files.", source: holdout.source };
+      if (holdout.mislabeled.length) return { passed: false, symptom: `The holdout expects file ${holdout.mislabeled[0].caseId} to be ${holdout.mislabeled[0].expect}, which the file bank’s record for it does not support.`, source: holdout.source };
       const blind = holdout.builds.find(({ score }) => score === 1);
-      return blind ? { passed: false, symptom: `${blind.name} scores 100% on the holdout although it gets real cases wrong.`, source: holdout.source }
-        : { passed: true, symptom: `Both faulty builds fail cases in the holdout (${holdout.builds.map(({ name, score }) => `${name} ${Math.round(score * 100)}%`).join(", ")}).` };
+      return blind ? { passed: false, symptom: `${blind.name} scores 100% on the holdout although it gets real files wrong.`, source: holdout.source }
+        : { passed: true, symptom: `Both faulty builds fail files in the holdout (${holdout.builds.map(({ name, score }) => `${name} ${Math.round(score * 100)}%`).join(", ")}).` };
     },
   },
   {
@@ -251,17 +251,17 @@ export const marketScaleLab: LabMission<unknown, ContextInput, ContextOut> = {
   provider: "anthropic",
   track: "architect-professional",
   objectives: ["2.1", "2.3", "2.4", "2.5", "4.5"],
-  station: "Context and cost bench",
+  station: "Merchant’s scales",
   speaker: "Inez Vega",
-  opening: "Vendor requests got more expensive when the vendor ID moved to the top, and case 15’s signed waiver keeps coming back as a missing document.",
+  opening: "Vendor requests got more expensive when the vendor ID moved to the top, and file 15’s signed waiver keeps coming back as a missing document.",
   task: "Write the request template, the holdout set and the CI usage check, then replay three matched vendor requests.",
   brief: {
     problem: "The vendor-review route misses the signed limits, never reuses its shared prompt, misfiles a signed waiver, and nothing in CI noticed the spend spike.",
-    move: "Read the signed limits and Cal’s candidate runs, then the placeholders, the case bank and the recorded builds. Edit the three files and replay.",
-    success: ["The route meets accuracy, cost and p95 together", "Calls 2 and 3 read the shared prefix from cache", "Cases 15 and 16 get different, correct outcomes", "Both faulty builds fail the holdout", "CI fails the spike build and passes the good one"],
+    move: "Read the signed limits and Cal’s candidate runs, then the placeholders, the file bank and the recorded builds. Edit the three files and replay.",
+    success: ["The route meets accuracy, cost and p95 together", "Calls 2 and 3 read the shared prefix from cache", "Files 15 and 16 get different, correct outcomes", "Both faulty builds fail the holdout", "CI fails the spike build and passes the good one"],
   },
   prebrief: {
-    concept: "Pick the route that meets every limit, then build each request as a reusable stable part followed by the verified facts for this case. Test the boundary with look-alike cases, and watch the usage fields that show whether the cache is working.",
+    concept: "Pick the route that meets every limit, then build each request as a reusable stable part followed by the verified facts for this file. Test the boundary with look-alike files, and watch the usage fields that show whether the cache is working.",
     terms: [["Repeated opening text that costs less the second time", "Prompt caching (cache_control breakpoint)"],
       ["Reused vs newly stored input", "cache_read_input_tokens / cache_creation_input_tokens"],
       ["Look-alike test cases with different answers", "Contrastive edge cases in a holdout set"], ["Only the facts this request needs", "Context assembly from verified sources"]],
@@ -273,10 +273,10 @@ export const marketScaleLab: LabMission<unknown, ContextInput, ContextOut> = {
   documents: marchDocs,
   artifacts: [
     { id: "request", kind: "anthropic.messages-request", path: "vendor-review/request.json", editor: "json",
-      instruction: "The Messages API body for one vendor case. request-builder.ts fills the {{placeholders}} per request.",
+      instruction: "The Messages API body for one vendor file. request-builder.ts fills the {{placeholders}} per request.",
       starter: starter.request,
       example: compactJson({ model: "claude-…", max_tokens: 512, system: [{ type: "text", text: "{{style_guide}}", cache_control: { type: "ephemeral" } }], messages: [{ role: "user", content: [{ type: "text", text: "Ticket {{ticket_id}}\n{{ticket_body}}" }] }] }) },
-    { id: "holdout", kind: "eval-plan", path: "vendor-review/holdout.json", editor: "json", instruction: "Cases from the case bank with the disposition each must receive.",
+    { id: "holdout", kind: "eval-plan", path: "vendor-review/holdout.json", editor: "json", instruction: "Files from the file bank (by number) with the disposition each must receive.",
       starter: starter.holdout, example: compactJson({ cases: [{ case: "A-3", expect: "refund" }, { case: "A-9", expect: "no-refund" }] }) },
     { id: "check", kind: "eval-plan", path: "ci/cost-check.json", editor: "json", instruction: "Assertions CI runs on each build’s matched requests.",
       starter: starter.check, example: compactJson({ requests: "matched", assert: [{ field: "usage.output_tokens", calls: "all", max: 600 }] }) },
@@ -285,7 +285,7 @@ export const marketScaleLab: LabMission<unknown, ContextInput, ContextOut> = {
   fixtures,
   transferMode: "revise",
   transferDocuments: { april: [
-    { id: "april-note", title: "April changes · Cal Nguyen", text: "Legal shortened the vendor policy to 3,000 tokens. Late filings are now their own disposition, and deadline checks need the time each request was received. The case bank and the recorded builds are new." },
+    { id: "april-note", title: "April changes · Cal Nguyen", text: "Legal shortened the vendor policy to 3,000 tokens. Late filings are now their own disposition, and deadline checks need the time each request was received. The file bank and the recorded builds are new." },
     ...sharedDocs(april, 3000, true),
   ] },
   checks,
@@ -298,9 +298,9 @@ export const marketScaleLab: LabMission<unknown, ContextInput, ContextOut> = {
   mutants: [
     { name: "most accurate model", set: "sample", mustFail: ["route-targets"], edit: (files) => swap(files, { request: requestFile("claude-opus-5-5", stable, caseMessage()) }) },
     { name: "cheapest model", set: "sample", mustFail: ["route-targets"], edit: (files) => swap(files, { request: requestFile("claude-haiku-5-5", stable, caseMessage()) }) },
-    { name: "vendor ID ahead of the policy", set: "sample", mustFail: ["cache-prefix"], edit: (files) => swap(files, { request: requestFile(sonnet, [{ text: "Vendor {{vendor_id}}.\n{{policy}}" }, { text: "{{rubric}}", cache: true }], [{ text: "Case {{case_id}}\n{{verified_records}}" }]) }) },
+    { name: "vendor ID ahead of the policy", set: "sample", mustFail: ["cache-prefix"], edit: (files) => swap(files, { request: requestFile(sonnet, [{ text: "Vendor {{vendor_id}}.\n{{policy}}" }, { text: "{{rubric}}", cache: true }], [{ text: "File {{case_id}}\n{{verified_records}}" }]) }) },
     { name: "no cache breakpoint", set: "sample", mustFail: ["cache-prefix"], edit: (files) => swap(files, { request: requestFile(sonnet, [{ text: "{{policy}}" }, { text: "{{rubric}}" }], caseMessage()) }) },
-    { name: "records inside the cached prefix", set: "sample", mustFail: ["cache-prefix"], edit: (files) => swap(files, { request: requestFile(sonnet, [{ text: "{{policy}}" }, { text: "{{rubric}}\n{{verified_records}}", cache: true }], [{ text: "Vendor {{vendor_id}} · case {{case_id}}" }]) }) },
+    { name: "records inside the cached prefix", set: "sample", mustFail: ["cache-prefix"], edit: (files) => swap(files, { request: requestFile(sonnet, [{ text: "{{policy}}" }, { text: "{{rubric}}\n{{verified_records}}", cache: true }], [{ text: "Vendor {{vendor_id}} · file {{case_id}}" }]) }) },
     { name: "breakpoint on the user message only", set: "sample", mustFail: ["cache-prefix"], edit: (files) => swap(files, { request: requestFile(sonnet, [{ text: "{{policy}}" }, { text: "{{rubric}}" }], [{ ...caseMessage()[0], cache: true }]) }) },
     { name: "full transcript as context", set: "sample", mustFail: ["context-verified", "route-targets"], edit: (files) => swap(files, { request: requestFile(sonnet, stable, caseMessage("{{case_transcript}}")) }) },
     { name: "last summary as context", set: "sample", mustFail: ["context-verified"], edit: (files) => swap(files, { request: requestFile(sonnet, stable, caseMessage("{{last_summary}}")) }) },
@@ -317,9 +317,9 @@ export const marketScaleLab: LabMission<unknown, ContextInput, ContextOut> = {
   probes: [
     { name: "five cache breakpoints", set: "sample", mustFail: ["route-targets"],
       files: (files) => swap(files, { request: requestFile(sonnet, [{ text: "{{policy}}", cache: true }, { text: "{{rubric}}", cache: true }, { text: "Rules.", cache: true }, { text: "More rules.", cache: true }], [{ ...caseMessage()[0], cache: true }]) }) },
-    { name: "every disposition on every case", set: "sample", mustFail: ["holdout-contrastive"],
+    { name: "every disposition on every file", set: "sample", mustFail: ["holdout-contrastive"],
       files: (files) => swap(files, { holdout: holdoutFile(marchHoldout.map(([id]) => [id, "approved-exception or missing-document"])) }) },
   ],
   fixTerms: ["after-first", "verified_records"],
-  debrief: "claude-sonnet-5-5 is the only route inside all three signed limits once the request is built well. The identical policy and rubric come first with cache_control on the rubric, so calls 2 and 3 read about 4,700 tokens at the cache-read price; the vendor ID, the case and (in April) the request time go after the breakpoint in the user message, with only the case’s verified records. The holdout pairs a signed waiver with a blank field without one and with an unsigned draft, so both recorded faulty builds fail it, and CI asserts cache_read_input_tokens on the matched requests after the first, which separates the spike build from the good one in both months.",
+  debrief: "claude-sonnet-5-5 is the only route inside all three signed limits once the request is built well. The identical policy and rubric come first with cache_control on the rubric, so calls 2 and 3 read about 4,700 tokens at the cache-read price; the vendor ID, the file number and (in April) the request time go after the breakpoint in the user message, with only the file’s verified records. The holdout pairs a signed waiver with a blank field without one and with an unsigned draft, so both recorded faulty builds fail it, and CI asserts cache_read_input_tokens on the matched requests after the first, which separates the spike build from the good one in both months.",
 };

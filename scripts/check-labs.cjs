@@ -36,7 +36,7 @@ function run(mission, files, set, variant) {
 
 function checkMission(mission) {
   const label = mission.id;
-  const portfolioMission = pathway.portfolio.find(({ id }) => id === mission.id);
+  const portfolioMission = pathway.authoredMissions.find(({ id }) => id === mission.id);
   assert.ok(portfolioMission, `${label}: lab id must match a city mission`);
   assert.equal(portfolioMission.track, mission.track, `${label}: track`);
   assert.ok(providers.some(({ id }) => id === mission.provider), `${label}: provider`);
@@ -171,7 +171,9 @@ async function storageChecks() {
   global.window = { localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: (key) => stored.delete(key) } };
   global.localStorage = global.window.localStorage;
   for (const lab of Object.values(labMissions)) {
-    const mission = pathway.portfolio.find(({ id }) => id === lab.id);
+    // A retired mission's lab (it joined a building mission) has no pathway record left to save into.
+    if (!pathway.portfolio.some(({ id }) => id === lab.id)) continue;
+    const mission = pathway.authoredMissions.find(({ id }) => id === lab.id);
     const track = tracks.find(({ id }) => id === lab.track);
     const variant = transferVariants(lab)[0];
     const sample = lab.reference.sample;
@@ -204,7 +206,9 @@ async function storageChecks() {
     evidence = pathway.portfolioEvidence(track, pathway.readPortfolio(), new Set());
     for (const objective of lab.objectives) assert.ok(evidence.applied.has(objective), `${lab.id}: ${objective} applied after a clean attempt`);
     // The city surfaces that still read station choices see a completed workbench.
-    if (mission.kind === "workbench") assert.ok(pathway.readPortfolio()[lab.id].choices, `${lab.id}: completion bridge choices`);
+    // (A building mission merged several labs' decisions, so one lab alone no longer completes its choices; its big day does.)
+    const building = require("../lib/missions/lineup.ts").lineup.some(({ missionId }) => missionId === lab.id);
+    if (mission.kind === "workbench" && !building) assert.ok(pathway.readPortfolio()[lab.id].choices, `${lab.id}: completion bridge choices`);
     // A tampered outcome no longer counts.
     const key = pathway.missionStoragePrefix + lab.id;
     const saved = JSON.parse(stored.get(key) ?? [...stored.entries()].find(([entry]) => entry.endsWith(key))[1]);

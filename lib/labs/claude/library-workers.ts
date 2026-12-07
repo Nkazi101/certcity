@@ -103,7 +103,7 @@ const checks: C[] = [
     diagnosis: "A worker runs in its own context; only what it returns reaches the coordinator. Returning the whole transcript floods the editor’s context and buries the one fact that matters. Return compact structured findings: the claim with its accession, source and time.",
     hints: hints("Read the packet size line and the editor’s draft. Which worker’s finding lost its accession, source or time?",
       "Context engineering for subagents: define the worker’s output as structured fields (claim, accession, source, checked_at) instead of raw logs. Small, cited facts survive the handoff; twenty pages of tool output do not fit the next step’s working context.",
-      "A detective hands the prosecutor an evidence log (item, where found, time, officer), not the whole notebook."),
+      "A detective hands the prosecutor an evidence log (item, where found, time, officer), not every page of their notes."),
     reveal: "Finding schema properties: claim, accession, source, checked_at (strings, null when there is nothing), and no transcript field.",
     evaluate: ({ out }, fixture) => {
       const found = fixture.input.workers.filter(({ state }) => state === "found");
@@ -202,7 +202,7 @@ export const libraryWorkersLab: LabMission<unknown, CatalogInput, CatalogOut> = 
   provider: "anthropic",
   track: "developer-foundations",
   objectives: ["1.3", "6.1", "8.2", "8.3"],
-  station: "Worker packets and catalog",
+  station: "Drafting table",
   speaker: "Reese Park",
   opening: "The editor got twenty pages of logs and lost the accession that had actually been checked.",
   task: "Write what each worker returns, the catalog server’s listing and the shared review Skill, then replay the morning.",

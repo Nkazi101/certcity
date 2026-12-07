@@ -1,0 +1,122 @@
+/*
+ * The mission workspace's shared chrome (research/design-direction.md §4). Every desk has the same header, stage stepper
+ * and speech bubble, in the city's own light stone, whatever material the desk's work surface is made of (enamel,
+ * paper, chalkboard). Consistent chrome is how people learn where things are; the theme belongs to the object.
+ */
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-3) 0 var(--sp-5);
+  background: var(--stone-1);
+  color: var(--stone-12);
+  border-bottom: 1px solid var(--stone-6);
+  font-family: var(--sans);
+}
+.title { min-width: 0; padding-top: 2px; }
+.title p { margin: 0; font-size: var(--fs-1); font-weight: var(--fw-strong); color: var(--stone-11); line-height: 1.3; }
+.title h2 {
+  margin: 2px 0 0;
+  font-family: var(--display);
+  font-size: var(--fs-5);
+  font-weight: var(--fw-strong);
+  font-variation-settings: "SOFT" 50, "WONK" 0;
+  line-height: 1.1;
+  letter-spacing: -.015em;
+  color: var(--stone-12);
+}
+.title h2:focus { outline: none; }
+.close {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: calc(var(--r-lg) - var(--sp-3)); background: transparent; color: var(--stone-11); cursor: pointer;
+  transition: background var(--dur-1) var(--ease-standard);
+}
+.close:hover { background: var(--stone-3); color: var(--stone-12); }
+.close:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+
+/* Stages: a one-line stepper, not tabs. A bar over each stage shows where you are; a locked stage says what opens it. */
+.stages { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-2); margin-right: var(--sp-2); }
+.stages button {
+  display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 44px; padding: var(--sp-2) 0;
+  border: 0; border-top: 3px solid var(--stone-5); border-radius: 0; background: transparent;
+  color: var(--stone-12); font: inherit; font-size: var(--fs-2); font-weight: var(--fw-strong); line-height: 1.25; text-align: left; cursor: pointer;
+  transition: border-color var(--dur-2) var(--ease-standard);
+}
+.stages button > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stages button:not(:disabled):hover { border-top-color: var(--stone-8); }
+.stages button[aria-current="step"] { border-top-color: var(--green-9); }
+.stages button:disabled { cursor: default; color: var(--stone-11); }
+.stages button small { font-size: var(--fs-1); font-weight: var(--fw-regular); color: var(--stone-11); }
+.stages button small::before { content: " · "; }
+.stages button:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; }
+.stageMark {
+  display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--stone-4); color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums;
+}
+.stages button[aria-current="step"] .stageMark { background: var(--green-9); color: #fff; }
+
+/* People speak in the same bubble on every desk: portrait, name and role, then what they say. */
+.speaker {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: var(--sp-3); align-items: start;
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-3);
+  border-radius: var(--r-md); background: var(--stone-1); color: var(--stone-12); box-shadow: var(--lift-1);
+  font-family: var(--sans);
+}
+.portrait { width: 52px; height: 60px; }
+.speaker p { margin: 0; max-width: 60ch; font-size: var(--fs-3); line-height: 1.45; }
+.speaker strong { font-size: var(--fs-2); font-weight: var(--fw-strong); }
+.speaker small { font-size: var(--fs-1); color: var(--stone-11); }
+
+/* The shared mission kit's own styles: the optional exam-style questions sit inside the (light) progress card on every
+   desk, whatever the desk's own theme, so they carry their own light colours. */
+.muted { margin: 0; font-size: var(--fs-1); line-height: 1.45; color: var(--stone-11); }
+.offer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); align-items: center; padding: var(--sp-3); border-radius: var(--r-sm); background: var(--stone-2); color: var(--stone-12); }
+.offer small { display: block; font-size: var(--fs-1); color: var(--stone-11); }
+.offer :global(.button-outline) { color: var(--stone-12); border-color: var(--stone-7); background: var(--stone-1); }
+/* One exam-style question at a time: the prompt, the options as rows you can click anywhere on, a content-sized Check. */
+.question { display: grid; gap: var(--sp-2); min-width: 0; margin: 0; padding: 0; border: 0; color: var(--stone-12); }
+.question legend { display: grid; gap: var(--sp-1); margin-bottom: var(--sp-2); padding: 0; font-size: var(--fs-2); font-weight: var(--fw-strong); line-height: 1.45; }
+/* A multi-response item says how many to pick, the way the exam does ("Choose two."). */
+.choose { white-space: nowrap; }
+.questionCount { color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; }
+.question label { display: flex; gap: var(--sp-2); align-items: flex-start; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--stone-5); border-radius: var(--r-sm); font-size: var(--fs-2); line-height: 1.45; cursor: pointer; transition: border-color var(--dur-1) var(--ease-standard), background var(--dur-1) var(--ease-standard); }
+.question label:hover:not(:has(input:disabled)) { border-color: var(--stone-8); }
+.question label:not([data-state]):has(input:checked) { border-color: var(--stone-12); }
+.question label:has(input:disabled) { cursor: default; }
+.question input { flex: none; margin: 3px 0 0; accent-color: var(--green-9); }
+.question label[data-state="key"] { border-color: var(--green-9); background: var(--green-3); }
+.question label[data-state="wrong"] { border-color: var(--red-11); background: var(--red-3); }
+/* Checked: the answer and a wrong pick say so in words too, not by colour alone (the verdict points at "✓ Answer"). */
+.question label[data-state] > span::before { display: block; width: fit-content; margin-bottom: 2px; font-size: var(--fs-1); font-weight: var(--fw-strong); }
+.question label[data-state="key"] > span::before { content: "✓ Answer"; color: var(--green-11); }
+.question label[data-state="wrong"] > span::before { content: "✕ Your pick"; color: var(--red-11); }
+.question > p { margin: 0; font-size: var(--fs-2); color: var(--stone-11); }
+.question > :global(.button) { justify-self: start; margin-top: var(--sp-1); scroll-margin-bottom: 96px; }
+.verdict { margin: var(--sp-1) 0 0; font-size: var(--fs-2); font-weight: var(--fw-strong); color: var(--red-11); }
+.verdict[data-right] { color: var(--green-11); }
+.answered { margin: 0; font-size: var(--fs-2); line-height: 1.45; color: var(--stone-11); }
+.answered strong { color: var(--stone-12); font-variant-numeric: tabular-nums; }
+.question small { display: block; margin-top: 2px; color: var(--stone-11); font-size: var(--fs-1); }
+
+@media (max-width: 700px) {
+  .head { padding: var(--sp-3) var(--sp-2) 0 var(--sp-4); }
+  .title h2 { font-size: var(--fs-4); }
+  .stages button { font-size: var(--fs-1); }
+  .stages button small { display: none; }
+}
+
+/* The answered questions, read back. */
+.answeredBox { display: grid; gap: var(--sp-2); }
+.reviewed { border-top: 1px solid var(--stone-5); padding-top: var(--sp-2); font-size: var(--fs-2); line-height: 1.5; color: var(--stone-12); }
+.reviewed > summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; font-weight: var(--fw-strong); cursor: pointer; list-style: none; }
+.reviewed > summary::-webkit-details-marker { display: none; }
+.reviewed > summary small { color: var(--stone-11); font-size: var(--fs-1); font-weight: var(--fw-regular); }
+.reviewed[data-right="true"] > summary svg { color: var(--green-9); }
+.reviewed[data-right="false"] > summary svg { color: var(--red-11); }
+.reviewed > summary:focus-visible { outline: 3px solid var(--green-9); outline-offset: 2px; border-radius: var(--r-sm); }
+.reviewed p { margin: var(--sp-1) 0 0; }
+.reviewed p span { color: var(--stone-11); }
+/* A "Choose two." item read back: each answer on its own line, with its rationale. */
+.reviewedPart { margin: var(--sp-1) 0 0; }
+.reviewedPart > span, .reviewedList span { color: var(--stone-11); }
+.reviewedList { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); display: grid; gap: var(--sp-1); }

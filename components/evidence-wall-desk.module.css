@@ -1,0 +1,203 @@
+/* Central Library's evidence wall: a museum-green exhibit panel with cream caption cards and threads, docked on the
+   left so the reading room stays in view: the exhibit wall in front of the middle stacks, the catalog drawers on the
+   right, the drafts tray, Iris's table and the reference desk (lib/scene/wall-room.ts). The gold dot is Claude's turn. */
+.desk {
+  --e-wall: #2f4a43; --e-wall-2: #375750; --e-ink: #f2efe4; --e-muted: #b9c8c0; --e-line: #4f6e66;
+  --e-card: #fbf6e9; --e-card-ink: #2b2620; --e-card-muted: #6b6050; --e-gold: #f2c14e; --e-thread: #2f6f62;
+  --e-slack: #c98a12; --e-bad: #d62f1f; --e-iris: #c98a12;
+  position: absolute; z-index: 6; top: 76px; left: 16px; bottom: 16px; width: min(560px, max(460px, 40vw), calc(100vw - 32px));
+  display: flex; flex-direction: column; border: 1px solid #1d2f2a; border-radius: var(--r-lg);
+  background: var(--e-wall); color: var(--e-ink); box-shadow: 0 20px 50px #0008; overflow: hidden; font-size: 14px;
+}
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--e-line); background: var(--e-wall-2); }
+.title { min-width: 0; flex: 1; }
+.title p { margin: 0; font-size: 12px; color: var(--e-muted); }
+.title h2 { margin: 1px 0 0; font-family: Georgia, "Times New Roman", serif; font-size: 20px; letter-spacing: -.01em; }
+.title h2:focus { outline: none; }
+.tabs { display: flex; gap: 4px; width: 100%; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 4px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--e-ink); font: inherit; font-size: 13px; font-weight: var(--fw-strong); cursor: pointer; text-align: left; white-space: nowrap; }
+.tabs button small { display: block; font-size: 11px; font-weight: 400; color: var(--e-muted); }
+.tabs button[aria-current="step"] { border-color: var(--e-gold); background: var(--e-wall); }
+.tabs button:disabled { cursor: default; color: var(--e-muted); }
+.tabNumber { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--e-line); font-size: 11px; }
+.tabs button[aria-current="step"] .tabNumber { background: var(--e-gold); color: #2b2620; }
+.iconButton { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: var(--e-ink); cursor: pointer; }
+.iconButton:hover { background: var(--e-line); }
+.desk button:focus-visible, .desk label:focus-within { outline: 2px solid var(--e-gold); outline-offset: 2px; }
+.desk:not([data-dock="talk"]) :global(.button-primary) { background: var(--e-gold); border-color: var(--e-gold); color: #2b2620; }
+.desk:not([data-dock="talk"]) :global(.button-primary:hover) { background: #ffd877; }
+.desk:not([data-dock="talk"]) :global(.button-text) { color: var(--e-ink); }
+/* Layout A: the kit's conversation box (light), the wall's colours kept for the thread board in it. */
+.desk[data-dock="talk"] { border: 1px solid var(--stone-6); color: var(--stone-12); font-size: var(--fs-2); }
+.desk :global(.module-progress-card) { color: #1d2520; }
+
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 16px; display: grid; align-content: start; gap: 12px; }
+.side { display: grid; gap: 12px; align-content: start; }
+.muted, .hint { margin: 0; color: var(--e-muted); font-size: 13px; line-height: 1.45; }
+.speaker { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: start; }
+.speaker p { margin: 0; line-height: 1.45; }
+.speaker small { color: var(--e-muted); }
+.portrait { width: 52px; height: 60px; border-radius: 8px; object-fit: cover; background: var(--e-line); }
+.actions { display: grid; gap: 8px; }
+.actions :global(.button) { justify-content: center; min-height: 44px; }
+
+/* The loop strip: the room's five places and Claude's token. */
+.loop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; position: sticky; top: -10px; z-index: 1; padding-top: 2px; background: var(--e-wall); }
+.loop li { display: grid; justify-items: center; gap: 3px; padding: 5px 2px; border-radius: 8px; background: var(--e-wall-2); font-size: 11px; line-height: 1.2; text-align: center; color: var(--e-muted); transition: background .2s, color .2s; }
+.loopDot { width: 10px; height: 10px; border-radius: 50%; background: var(--e-line); }
+.loop li[data-at] { background: #4a4a2e; color: var(--e-ink); }
+.loop li[data-at] .loopDot { background: var(--e-gold); box-shadow: 0 0 0 4px #f2c14e44, 0 0 12px var(--e-gold); }
+.loop li[data-harm] .loopDot { background: var(--e-bad); box-shadow: 0 0 0 4px #d62f1f44, 0 0 12px var(--e-bad); }
+
+/* Stage 1: the caption frames on the wall. */
+.frames { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.frame { display: grid; gap: 1px; align-content: start; min-height: 64px; padding: 7px 8px; border: 2px dashed var(--e-line); border-radius: 4px; background: var(--e-wall-2); color: var(--e-ink); font: inherit; text-align: left; cursor: pointer; }
+.frame strong { font-size: 12.5px; }
+.frame span { font-size: 12px; color: var(--e-muted); }
+.frame small { font-size: 11px; color: var(--e-gold); }
+.frame:hover:not(:disabled) { border-color: var(--e-gold); }
+.frame[aria-pressed="true"] { border-style: solid; border-color: var(--e-gold); background: #4a4a2e; }
+.frame:disabled { cursor: default; border-style: solid; }
+.frame[data-tile="threaded"] { background: var(--e-card); color: var(--e-card-ink); border-color: var(--e-thread); }
+.frame[data-tile="threaded"] span, .frame[data-tile="threaded"] small { color: var(--e-thread); }
+.frame[data-tile="untraceable"] { background: #ffe1d8; color: var(--e-card-ink); border-color: var(--e-bad); box-shadow: 0 0 14px #d62f1f88; }
+.frame[data-tile="untraceable"] span, .frame[data-tile="untraceable"] small { color: var(--e-bad); }
+.frame[data-tile="curator"] { background: #fff1cc; color: var(--e-card-ink); border-color: var(--e-iris); }
+.frame[data-tile="curator"] span, .frame[data-tile="curator"] small { color: #8a5a00; }
+.frame[data-tile="lost"] { background: #9aa39f; color: #2b2620; border-color: #6d665a; }
+.frame[data-tile="lost"] span, .frame[data-tile="lost"] small { color: #2b2620; }
+.frame[data-tile="hidden"] { background: #ffefc7; color: var(--e-card-ink); border-color: var(--e-slack); box-shadow: 0 0 14px #c98a1288; }
+.frame[data-tile="hidden"] span, .frame[data-tile="hidden"] small { color: #8a5a00; }
+
+.work { display: grid; gap: 10px; }
+.turn { display: grid; gap: 8px; padding: 12px; border-radius: 6px; background: var(--e-card); color: var(--e-card-ink); box-shadow: 0 2px 0 #0003; }
+.visitor { margin: 0; font-size: 13px; color: var(--e-card-muted); }
+.visitor strong { color: var(--e-card-ink); }
+.slip { display: grid; gap: 2px; margin: 0; padding: 6px 8px; border-radius: 4px; background: #efe5cc; font-size: 12.5px; }
+.slip div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; }
+.slip dt { color: var(--e-card-muted); }
+.slip dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
+.claude { margin: 0; font-family: Georgia, serif; font-size: 15px; line-height: 1.6; }
+
+/* Threading: figures in Claude's words, records on the desk, threads between them. */
+.caption { position: relative; display: grid; gap: 8px; }
+.threads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 1; }
+.threads path { fill: none; stroke-width: 3; stroke-linecap: round; }
+.threads path[data-thread="holds"] { stroke: var(--e-thread); }
+.threads path[data-thread="differs"] { stroke: var(--e-slack); stroke-dasharray: 7 5; }
+.threads path[data-thread="elsewhere"] { stroke: #9a948a; stroke-dasharray: 2 6; }
+.threads path[data-thread="other"] { stroke: #5d6f92; stroke-dasharray: 1 5; }
+.figure { display: inline; padding: 1px 5px; border: 2px solid var(--e-card-muted); border-radius: 4px; background: #fff; color: var(--e-card-ink); font: inherit; font-weight: 700; cursor: pointer; }
+.figure[aria-pressed="true"] { border-color: var(--e-gold); background: #fff3c4; box-shadow: 0 0 0 3px #f2c14e66; }
+.figure[data-held] { border-color: var(--e-thread); }
+.hint { color: var(--e-card-muted); font-size: 12px; }
+.records { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 26px 0 0; padding: 0; list-style: none; }
+.record { display: grid; gap: 3px; width: 100%; min-height: 72px; padding: 8px; border: 1px solid #cdb98d; border-top: 6px solid #c9b48a; border-radius: 3px; background: #fffdf6; color: var(--e-card-ink); font: inherit; font-size: 12px; line-height: 1.4; text-align: left; cursor: pointer; }
+.record strong { font-size: 12.5px; }
+.record:disabled { cursor: default; color: var(--e-card-ink); }
+.record:not(:disabled) { border-color: var(--e-gold); box-shadow: 0 0 0 2px #f2c14e55; }
+.tie { display: flex; gap: 4px; align-items: flex-start; margin: 4px 0 0; font-size: 12px; line-height: 1.35; color: var(--e-thread); }
+.tie svg { flex: none; margin-top: 2px; }
+.tie[data-thread="differs"] { color: #8a5a00; }
+.tie[data-thread="elsewhere"] { color: #6d665a; }
+.tie[data-thread="other"] { color: #4d5f80; }
+/* In the conversation box a tie is neutral: the record in full beside the fact, no verdict (the learner compares). */
+.threads path[data-thread="tied"] { stroke: var(--e-gold); stroke-dasharray: 6 4; }
+.tie[data-thread="tied"] { display: grid; gap: 2px; color: var(--e-card-ink); }
+.tie[data-thread="tied"] small { color: var(--e-card-muted); font-size: 11.5px; }
+
+/* Layout A: the thread board in the box, on a finished answer or caption: Claude's words with each fact as a chip, the
+   records under them, threads between. */
+/* No frame of its own: it sits in the box's evidence slip already (no card inside a card). */
+.board { display: grid; color: var(--e-card-ink); }
+.board .claude { font-size: 15px; line-height: 1.5; }
+.board .records { margin-top: 14px; }
+.board .record { min-height: 0; padding: 6px 8px; border-top-width: 4px; }
+.board .record .tie { margin: 0; }
+
+.moves { display: grid; gap: 6px; }
+.move { display: grid; gap: 2px; min-height: 50px; padding: 8px 10px 8px 34px; border: 1px solid var(--e-line); border-radius: 8px; background: var(--e-wall-2); color: var(--e-ink); font: inherit; text-align: left; cursor: pointer; position: relative; }
+.move::before { content: ""; position: absolute; left: 12px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--e-gold); }
+.move[data-spot="drafts"]::before { background: #c98a12; border-radius: 2px; }
+.move[data-spot="wall"]::before { background: var(--e-card); border-radius: 2px; }
+.move[data-spot="curator"]::before { background: #b78ad0; }
+.move[data-spot="desk"]::before { background: var(--e-muted); }
+.move strong { font-size: 13.5px; }
+.move small { font-size: 12px; color: var(--e-muted); }
+.move:hover { border-color: var(--e-gold); background: #3f6159; }
+
+.outcome { display: flex; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 8px; background: #20382a; border: 1px solid #4f9a6a; line-height: 1.45; }
+.outcome[data-correct="false"] { background: #3d211c; border-color: var(--e-bad); }
+.outcome svg { flex: none; margin-top: 3px; }
+.outcome em { color: var(--e-muted); }
+
+.summary, .meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.meters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.summary div, .meters div { padding: 8px 10px; border-radius: 8px; background: var(--e-wall-2); display: flex; flex-direction: column-reverse; }
+.summary dt, .meters dt { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--e-muted); }
+.summary dd, .meters dd { margin: 0; font-size: 17px; font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
+.meters div[data-bad] { background: #3d211c; }
+.meters div[data-bad] dd { color: #ff9b85; }
+
+/* Stage 2: the loop card. */
+.card { display: grid; gap: 8px; padding: 12px; border-radius: 4px; background: var(--e-card); color: var(--e-card-ink); box-shadow: 0 2px 0 #0003; }
+.cardTitle { margin: 0; font: 700 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #6f5136; }
+.rule { display: grid; gap: 6px; margin: 0; padding: 8px 0 4px; border: 0; border-top: 1px solid #e4d8bb; }
+.rule legend { display: grid; gap: 1px; padding: 0; float: left; width: 100%; margin-bottom: 6px; }
+.rule legend strong { font-size: 13px; }
+.rule legend small { font-size: 11.5px; color: var(--e-card-muted); line-height: 1.3; }
+.routes { display: flex; flex-wrap: wrap; gap: 4px; clear: both; }
+.routes label { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 3px 9px; border: 1px solid #cdb98d; border-radius: 999px; background: #fff; font-size: 12px; cursor: pointer; }
+.routes label[data-picked] { border-color: var(--e-thread); background: #dcebe4; font-weight: 700; }
+.routes input { margin: 0; accent-color: var(--e-thread); }
+.card .muted { color: var(--e-card-muted); }
+
+/* Days played on the card. */
+.miniWall { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-radius: 6px; background: #22362f; }
+.mini { display: grid; place-items: center; width: 26px; height: 20px; border-radius: 2px; background: var(--e-card); color: var(--e-thread); font: 700 11px var(--mono); animation: drop .3s ease-out; }
+.mini[data-tile="untraceable"] { background: #ffe1d8; color: var(--e-bad); box-shadow: 0 0 8px var(--e-bad); }
+.mini[data-tile="curator"] { background: #fff1cc; color: #8a5a00; }
+.mini[data-tile="lost"] { background: #9aa39f; color: #2b2620; }
+.mini[data-tile="hidden"] { background: #ffefc7; color: #8a5a00; box-shadow: 0 0 8px var(--e-slack); }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.step { padding: 8px 10px; border-radius: 8px; border: 1px solid #2f5a3f; background: #20382a; font-size: 13px; animation: drop .3s ease-out; }
+.step[data-correct="false"] { border-color: var(--e-bad); background: #3d211c; }
+.step p { margin: 2px 0 0; line-height: 1.45; }
+.step details { margin-top: 4px; }
+.step summary { cursor: pointer; font-weight: 700; }
+
+.note { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--e-wall-2); font-size: 13px; line-height: 1.45; }
+.kicker { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--e-muted); }
+.goals { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
+.goals[data-judged] { padding-left: 0; list-style: none; }
+.goals[data-judged] li { display: flex; gap: 6px; }
+.goals li[data-passed="true"] svg { color: #6fd39a; }
+.goals li[data-passed="false"] { color: #ff9b85; }
+
+/* The optional exam questions sit inside the (light) progress card. */
+.offer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; border-radius: 8px; background: #f1f3ef; color: #1d2520; }
+.offer small, .mutedDark { display: block; font-size: 12px; color: #5b665f; }
+.offer :global(.button-outline), .question :global(.button-outline) { color: #1d2520; border-color: #b9c2bb; }
+.question { display: grid; gap: 6px; margin: 0; padding: 10px; border: 1px solid #d5dbd6; border-radius: 8px; background: #fff; color: #1d2520; }
+.question legend { font-weight: var(--fw-strong); line-height: 1.45; }
+.question label { display: flex; gap: 8px; align-items: flex-start; padding: 6px; border-radius: 6px; }
+.question label[data-state="key"] { background: #e4efdd; }
+.question label[data-state="wrong"] { background: #f7e1d8; }
+.question small { display: block; color: #5b665f; }
+
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+@keyframes drop { from { transform: translateY(-6px); opacity: 0; } }
+
+@media (max-width: 700px) {
+  .desk { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 72vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .frames { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary { grid-template-columns: minmax(0, 1fr); }
+  .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .loop li { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini, .step { animation: none; }
+  .loop li { transition: none; }
+}

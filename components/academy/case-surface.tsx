@@ -146,6 +146,31 @@ export function CaseSurface({ missionId, exercise, layout, draft, busy, update, 
   const chosenSection = sections[active];
   const retestSection = missionId === "regional-operations" ? 2 : sections.findIndex(({ fields }) =>
     fields.includes(exercise.retest.fields[0]));
+  // One section at a time everywhere, as the folder layouts already do: tabs name every section (with its replay mark),
+  // only the chosen one is open, and a Next button walks through them.
+  const paged = sections.length > 1 && kind !== "redaction" && !(kind === "ledger" && missionId === "supplier-invoices");
+  const open = (index: number) => !paged || index === active;
+  function sectionTabs() {
+    if (!paged) return null;
+    return <nav className={styles.folderTabs} aria-label="Sections">
+      {sections.map(({ title }, index) => {
+        const checks = (sampleCurrent ? result?.checks : undefined)?.filter((_, checkIndex) => sampleSections[checkIndex] === index) ?? [];
+        if (retestCurrent && retest && retestSection === index) checks.push(...retest.checks);
+        const passed = checks.every((check) => check.passed);
+        const ResultIcon = passed ? Check : CircleAlert;
+        const description = checks.length ? passed ? "Replay passed" : "Replay needs attention" : undefined;
+        return <button key={title} type="button" aria-pressed={active === index} aria-description={description} onClick={() => onSelectSection(index)}>
+          <span className={styles.sectionNumber}>{index + 1}</span>{title}
+          {description && <ResultIcon className="case-folder-result" size={15} aria-hidden="true" />}
+        </button>;
+      })}
+    </nav>;
+  }
+  function nextSection() {
+    if (!paged || active >= sections.length - 1) return null;
+    return <button type="button" className={`button button-outline ${styles.nextSection}`} onClick={() => onSelectSection(active + 1)}>
+      Next: {sections[active + 1].title}<ArrowRight size={15} aria-hidden="true" /></button>;
+  }
 
   function sources(index: number, placement?: "first" | "remaining") {
     const nearby = sourcesForSection(missionId, exercise, index);
@@ -236,7 +261,8 @@ export function CaseSurface({ missionId, exercise, layout, draft, busy, update, 
       </div>;
     }
     return <div className="case-sheets" data-sheet={kind}>
-      {sections.map(({ title, fields: keys }, index) => <section className="case-ledger-page" key={title}>
+      {sectionTabs()}
+      {sections.map(({ title, fields: keys }, index) => open(index) && <section className="case-ledger-page" key={title}>
         <h4>{title}</h4>
         <div className="case-ledger-working">
           {sources(index)}
@@ -254,6 +280,7 @@ export function CaseSurface({ missionId, exercise, layout, draft, busy, update, 
         {index === 0 && generated[0] && <Paper title={generated[0][0]} content={generated[0][1]} />}
         {outcomes(index)}
       </section>)}
+      {nextSection()}
     </div>;
   }
 
@@ -288,7 +315,8 @@ export function CaseSurface({ missionId, exercise, layout, draft, busy, update, 
 
   if (kind === "trace") {
     return <div className="case-trace">
-      <section className="case-surface-card">
+      {sectionTabs()}
+      {open(0) && <section className="case-surface-card">
         <h4><GitPullRequestArrow size={18} aria-hidden="true" />{sections[0].title}</h4>
         {layout.arrivals ? workingObject(0, <LinkedResults {...{ missionId, exercise, layout, draft, busy, update, cycle }} />) : <>
           {sources(0)}
@@ -301,15 +329,17 @@ export function CaseSurface({ missionId, exercise, layout, draft, busy, update, 
           <summary>Inspect the linked message</summary><Paper title={generated[0][0]} content={generated[0][1]} />
         </details>}
         {outcomes(0)}
-      </section>
-      <section className="case-surface-card"><h4>{sections[1].title}</h4>{sources(1)}{sections[1].fields.map((id) => fieldControl(id))}{outcomes(1)}</section>
+      </section>}
+      {open(1) && <section className="case-surface-card"><h4>{sections[1].title}</h4>{sources(1)}{sections[1].fields.map((id) => fieldControl(id))}{outcomes(1)}</section>}
+      {nextSection()}
     </div>;
   }
 
   if (kind === "incident") {
     let elapsed = 0;
     return <div className="case-incident">
-      <section className="case-command">
+      {sectionTabs()}
+      {open(0) && <section className="case-command">
         <header className={styles.incidentHeader}>
           <h4><Clock3 size={19} aria-hidden="true" />{sections[0].title}</h4>
           {capacity && <p aria-live="polite" data-late={capacity.used > capacity.limit}>
@@ -328,22 +358,25 @@ export function CaseSurface({ missionId, exercise, layout, draft, busy, update, 
           })}</ol>,
         )}
         {outcomes(0)}
-      </section>
-      {sections.slice(1).map(({ title, fields: keys }, index) => <section className="case-surface-card" key={title}>
+      </section>}
+      {sections.slice(1).map(({ title, fields: keys }, index) => open(index + 1) && <section className="case-surface-card" key={title}>
         <h4>{title}</h4>{sources(index + 1)}{keys.map((id) => fieldControl(id))}
         {index === 0 && generated[1] && <Paper title={generated[1][0]} content={generated[1][1]} />}
         {outcomes(index + 1)}
       </section>)}
+      {nextSection()}
     </div>;
   }
 
-  return <div className={kind === "lanes" ? "case-lanes" : "case-review"}>
-    {sections.map(({ title, fields: keys }, index) => <section className="case-surface-card" key={title}>
+  return <div className={kind === "lanes" ? "case-lanes" : "case-review"} data-paged={paged || undefined}>
+    {sectionTabs()}
+    {sections.map(({ title, fields: keys }, index) => open(index) && <section className="case-surface-card" key={title}>
       <h4>{kind === "review" && <Gauge size={17} aria-hidden="true" />}{title}</h4>
       {sources(index)}
       {keys.map((id) => fieldControl(id, false, kind === "lanes"))}
       {outcomes(index)}
     </section>)}
+    {nextSection()}
     {kind === "review" && generated[0] && <Paper title={generated[0][0]} content={generated[0][1]} />}
   </div>;
 }

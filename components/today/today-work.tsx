@@ -7,7 +7,7 @@ import type { TodayView } from "./use-today";
 import styles from "./today.module.css";
 
 const kindLabel: Record<TodayItem["kind"], string> = {
-  date: "Plan", followup: "7-day check", shift: "Daily shift", case: "Mission", wrapup: "Mission", redo: "Mission",
+  date: "Plan", followup: "7-day check", shift: "Daily mission", case: "Mission", wrapup: "Mission", redo: "Mission",
   exam: "Practice exam", lab: "Lab", transfer: "Lab", review: "Review",
 };
 

@@ -263,6 +263,7 @@ button.world-title:focus-visible { outline: 3px solid var(--green-9); outline-of
   left: var(--marker-x, -500px);
   top: var(--marker-y, -500px);
   pointer-events: auto;
+  touch-action: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;

@@ -56,6 +56,9 @@ export type WorldControls = {
 
 const toneMapping = THREE.NeutralToneMapping;
 
+type MapPointer = { x: number; y: number; startX: number; startY: number; type: string; marker: HTMLButtonElement | null };
+type Pinch = { x: number; y: number; span: number };
+
 /** Phones, tablets and small or low-core machines get fewer particles, no flock and a smaller shadow map. */
 function lowPowerDevice() {
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
@@ -81,9 +84,9 @@ export function mountWorld(
   const atmosphere = kind === "mission" ? roomAtmosphere(missionRoom?.kind ?? "office") : undefined;
   const canvasRenderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   const canvas = canvasRenderer.domElement;
+  const inputSurface = host.parentElement ?? host;
   canvas.setAttribute("aria-hidden", "true");
   canvas.className = "world-canvas";
-  canvasRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
   canvasRenderer.outputColorSpace = THREE.SRGBColorSpace;
   canvasRenderer.toneMapping = toneMapping;
   const lowPower = lowPowerDevice();
@@ -216,8 +219,9 @@ export function mountWorld(
   let desiredZoom = city ? startDistrict.zoom : 1;
   let zoom = desiredZoom;
   let framing: "district" | "olive" | "free" = "district";
-  let width = 1;
-  let height = 1;
+  let width = 0;
+  let height = 0;
+  let bufferDirty = true;
   let verticalSpan = heightMinimum;
   let selected: string | null = null;
   let missionReplay: MissionRoomReplay | null = null;
@@ -232,11 +236,14 @@ export function mountWorld(
   const shadowCenter = new THREE.Vector2(Infinity, Infinity);
   let scale = 1;
   let frameCost = 0;
+  let lastMovingFrame = 0;
   let slowFrames = 0;
   let quickFrames = 0;
   const coarsePointer = window.matchMedia("(pointer: coarse)");
-  let pointer: { id: number; startX: number; startY: number; x: number; y: number; moved: boolean } | null = null;
-  const touches = new Map<number, THREE.Vector2>();
+  const pointers = new Map<number, MapPointer>();
+  let gesturing = false;
+  let directCamera = false;
+  let pinch: Pinch | undefined;
   const markerOrigins = new Map<string, { x: number; y: number; visible: boolean }>();
   let clickedLandmark: string | undefined;
 
@@ -352,9 +359,12 @@ export function mountWorld(
   }
 
   function resize() {
-    width = Math.max(1, host.clientWidth);
-    height = Math.max(1, host.clientHeight);
-    sizeBuffer();
+    const nextWidth = Math.max(1, host.clientWidth);
+    const nextHeight = Math.max(1, host.clientHeight);
+    if (nextWidth === width && nextHeight === height) return;
+    width = nextWidth;
+    height = nextHeight;
+    bufferDirty = true;
     const nextPortrait = width / height < .72;
     if (portrait !== nextPortrait) {
       portrait = nextPortrait;
@@ -636,19 +646,26 @@ export function mountWorld(
 
   function frame(now: number) {
     frameId = 0;
+    applyPinch();
     if (startTime === null) startTime = now;
     const sinceFrame = now - lastFrame;
     const delta = lastFrame ? Math.min(sinceFrame / 1000, .06) : 1 / 60;
     lastFrame = now;
     const elapsed = (now - startTime) / 1000;
-    const ease = reducedMotion.matches ? 1 : 1 - Math.exp(-delta * 15);
-    const moving = Math.abs(zoom - desiredZoom) > .0003 || Math.abs(angle - desiredAngle) > .0003
+    const ease = directCamera || reducedMotion.matches ? 1 : 1 - Math.exp(-delta * 15);
+    const moving = directCamera || Math.abs(zoom - desiredZoom) > .0003 || Math.abs(angle - desiredAngle) > .0003
       || Math.abs(pitch - desiredPitch) > .0003 || cameraTarget.distanceToSquared(target) > .00002;
+    directCamera = false;
     if (moving) {
       cameraTarget.lerp(target, ease);
       zoom = THREE.MathUtils.lerp(zoom, desiredZoom, ease);
       angle = THREE.MathUtils.lerp(angle, desiredAngle, ease);
       pitch = THREE.MathUtils.lerp(pitch, desiredPitch, ease);
+    }
+    if (city && !reducedMotion.matches) {
+      if (moving && lastMovingFrame) adaptResolution(now - lastMovingFrame);
+      else if (!moving && lastMovingFrame) frameCost = slowFrames = quickFrames = 0;
+      lastMovingFrame = moving ? now : 0;
     }
     // Calm mode pauses decorative motion; mission rooms keep animating because their replays are part of the lesson.
     const animate = !reducedMotion.matches && (!calm || kind === "mission") && now - lastActorTick >= (lowPower || (!city && coarsePointer.matches) ? 44 : 31);
@@ -669,6 +686,11 @@ export function mountWorld(
       lastActorTick = now;
     }
     if (dirty || moving || animate) {
+      // Resizing clears the canvas. Apply it in the same frame as the replacement draw.
+      if (bufferDirty) {
+        sizeBuffer();
+        bufferDirty = false;
+      }
       if (city && (shadowsDirty || (shadowCenter.x - cameraTarget.x) ** 2 + (shadowCenter.y - cameraTarget.z) ** 2 > 49)) {
         shadowCenter.set(Math.round(cameraTarget.x), Math.round(cameraTarget.z));
         sun.target.position.set(shadowCenter.x, 0, shadowCenter.y);
@@ -703,7 +725,6 @@ export function mountWorld(
         logRenderInfo(infoLogged === 1 ? "ready" : "settled");
       }
     }
-    if (city && moving && sinceFrame < 95 && !reducedMotion.matches) adaptResolution(sinceFrame);
     if (moving || !reducedMotion.matches || dirty) schedule();
   }
 
@@ -716,13 +737,13 @@ export function mountWorld(
     if (next !== scale) {
       scale = next;
       slowFrames = quickFrames = 0;
-      sizeBuffer();
-      invalidate();
+      bufferDirty = true;
     }
   }
 
   function hitTest(x: number, y: number): { href: string } | { id: string; action?: "talk" } | undefined {
     const bounds = canvas.getBoundingClientRect();
+    if (x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom) return;
     pointerPosition.set((x - bounds.left) / bounds.width * 2 - 1, 1 - (y - bounds.top) / bounds.height * 2);
     ray.setFromCamera(pointerPosition, camera);
     const href = hitLink();
@@ -784,75 +805,141 @@ export function mountWorld(
     return blocked;
   }
 
+  function clampZoom(value: number) {
+    return THREE.MathUtils.clamp(value, city ? .68 : .74, city ? 2.85 : 2.8);
+  }
+
   function setZoom(factor: number) {
     framing = "free";
-    desiredZoom = THREE.MathUtils.clamp(desiredZoom * factor, city ? .68 : .74, city ? 2.85 : 2.8);
+    desiredZoom = clampZoom(desiredZoom * factor);
     invalidate();
   }
 
-  function onDown(event: PointerEvent) {
-    if (event.button !== 0) return;
-    if (city && event.pointerType === "touch") {
-      touches.set(event.pointerId, new THREE.Vector2(event.clientX, event.clientY));
-      canvas.setPointerCapture(event.pointerId);
-      if (pointer) {
-        pointer.moved = true;
-        return;
-      }
-    } else if (pointer) return;
-    pointer = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moved: false };
-    canvas.setPointerCapture(event.pointerId);
+  function beginGesture() {
+    // Start at the visible camera, including when a control-driven move is still easing.
+    gesturing = true;
+    framing = "free";
+    target.copy(cameraTarget);
+    desiredZoom = zoom;
+    desiredAngle = angle;
+    desiredPitch = pitch;
+    canvas.style.cursor = "grabbing";
   }
 
-  function onMove(event: PointerEvent) {
-    const touch = touches.get(event.pointerId);
-    if (touch && touches.size > 1) {
-      const other = [...touches].find(([id]) => id !== event.pointerId)![1];
-      const previous = touch.distanceTo(other);
-      touch.set(event.clientX, event.clientY);
-      if (previous > 5) setZoom(THREE.MathUtils.clamp(touch.distanceTo(other) / previous, .81, 1.23));
-      return;
+  function panBy(dx: number, dy: number) {
+    const units = verticalSpan / (desiredZoom * height);
+    const horizontal = dx * units;
+    const depth = dy * units / Math.sin(desiredPitch);
+    const sinAngle = Math.sin(desiredAngle);
+    const cosAngle = Math.cos(desiredAngle);
+    target.x = THREE.MathUtils.clamp(target.x - horizontal * cosAngle - depth * sinAngle, city ? -202 : -12, city ? 153 : 12);
+    target.z = THREE.MathUtils.clamp(target.z + horizontal * sinAngle - depth * cosAngle, city ? -130 : -12, city ? 106 : 12);
+    directCamera = true;
+  }
+
+  function onDown(event: PointerEvent) {
+    if (event.button !== 0 || !(event.target instanceof Element)) return;
+    const marker = event.target.closest<HTMLButtonElement>(".world-markers .map-marker");
+    if (event.target !== canvas && !marker) return;
+    const first = pointers.values().next().value;
+    if (first && (first.type !== "touch" || event.pointerType !== "touch")) return;
+    const { clientX: x, clientY: y } = event;
+    pointers.set(event.pointerId, { x, y, startX: x, startY: y, type: event.pointerType, marker });
+    // Use the same capture target for gestures that start on the canvas or an overlaid marker.
+    canvas.setPointerCapture(event.pointerId);
+    if (pointers.size === 2) {
+      if (!gesturing) beginGesture();
+      pinch = samplePinch();
     }
-    touch?.set(event.clientX, event.clientY);
-    if (!pointer) {
-      if (event.pointerType === "mouse") canvas.style.cursor = hitTest(event.clientX, event.clientY) ? "pointer" : "grab";
-      return;
-    }
-    if (pointer.id !== event.pointerId) return;
-    if (!pointer.moved && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) < 4) return;
-    pointer.moved = true;
-    framing = "free";
-    canvas.style.cursor = "grabbing";
-    const units = verticalSpan / (zoom * height);
-    const dx = (event.clientX - pointer.x) * units;
-    const dz = (event.clientY - pointer.y) * units / Math.sin(pitch);
-    target.x = THREE.MathUtils.clamp(target.x - dx * Math.cos(angle) - dz * Math.sin(angle), city ? -202 : -12, city ? 153 : 12);
-    target.z = THREE.MathUtils.clamp(target.z + dx * Math.sin(angle) - dz * Math.cos(angle), city ? -130 : -12, city ? 106 : 12);
-    pointer.x = event.clientX;
-    pointer.y = event.clientY;
+  }
+
+  function samplePinch(): Pinch | undefined {
+    const [first, second] = pointers.values();
+    if (!second) return;
+    return { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2,
+      span: Math.max(5, Math.hypot(first.x - second.x, first.y - second.y)) };
+  }
+
+  function applyPinch() {
+    if (!pinch) return;
+    const next = samplePinch();
+    if (!next || (next.x === pinch.x && next.y === pinch.y && next.span === pinch.span)) return;
+    const previousZoom = desiredZoom;
+    desiredZoom = clampZoom(previousZoom * next.span / pinch.span);
+    const factor = desiredZoom / previousZoom;
+    const bounds = canvas.getBoundingClientRect();
+    const midpointX = pinch.x - (bounds.left + bounds.width / 2);
+    const midpointY = pinch.y - (bounds.top + bounds.height / 2);
+    // Keep the ground under the fingers as the pinch moves and changes scale.
+    panBy(next.x - pinch.x + midpointX * (1 - factor), next.y - pinch.y + midpointY * (1 - factor));
+    pinch = next;
+  }
+
+  function movePointer(pointer: MapPointer, x: number, y: number) {
+    const dx = x - pointer.x;
+    const dy = y - pointer.y;
+    if (!dx && !dy) return;
+    pointer.x = x;
+    pointer.y = y;
+    if (!gesturing) {
+      const fromStartX = x - pointer.startX;
+      const fromStartY = y - pointer.startY;
+      if (Math.hypot(fromStartX, fromStartY) < (pointer.type === "touch" ? 6 : 4)) return;
+      beginGesture();
+      panBy(fromStartX, fromStartY);
+    } else if (!pinch) panBy(dx, dy);
     schedule();
   }
 
-  function onUp(event: PointerEvent) {
-    if (touches.delete(event.pointerId) && pointer?.moved) {
-      const next = touches.entries().next().value;
-      pointer = next ? { id: next[0], startX: next[1].x, startY: next[1].y, x: next[1].x, y: next[1].y, moved: true } : null;
-      if (!pointer) canvas.style.cursor = "grab";
+  function onMove(event: PointerEvent) {
+    const pointer = pointers.get(event.pointerId);
+    if (pointer) {
+      movePointer(pointer, event.clientX, event.clientY);
       return;
     }
-    if (pointer?.id !== event.pointerId) return;
-    if (!pointer.moved && event.type === "pointerup") {
-      const hit = hitTest(event.clientX, event.clientY);
-      if (hit) {
-        if ("href" in hit) window.open(hit.href, "_blank", "noopener,noreferrer");
-        else {
-          if (!hit.action) clickedLandmark = hit.id;
-          onSelect(hit.id, hit.action);
-        }
-      }
+    if (!pointers.size && event.target === canvas && event.pointerType === "mouse") {
+      canvas.style.cursor = hitTest(event.clientX, event.clientY) ? "pointer" : "grab";
     }
-    pointer = null;
+  }
+
+  function onUp(event: PointerEvent) {
+    const pointer = pointers.get(event.pointerId);
+    if (!pointer) return;
+    const released = event.type === "pointerup";
+    if (released) movePointer(pointer, event.clientX, event.clientY);
+    const tap = released && !gesturing;
+    // Commit the last two-finger sample before changing which pointers are active.
+    applyPinch();
+    pointers.delete(event.pointerId);
+    pinch = samplePinch();
+    if (!pointers.size) endGesture();
+    if (!tap) return;
+    if (pointer.marker) {
+      // Pointer capture routes the native click to the canvas. Forward taps to the original button.
+      if (pointer.marker.contains(document.elementFromPoint(event.clientX, event.clientY))) pointer.marker.click();
+      return;
+    }
+    const hit = hitTest(event.clientX, event.clientY);
+    if (!hit) return;
+    if ("href" in hit) window.open(hit.href, "_blank", "noopener,noreferrer");
+    else {
+      if (!hit.action) clickedLandmark = hit.id;
+      onSelect(hit.id, hit.action);
+    }
+  }
+
+  function endGesture() {
+    gesturing = false;
+    pinch = undefined;
     canvas.style.cursor = "grab";
+  }
+
+  function cancelGesture() {
+    for (const id of pointers.keys()) {
+      if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    }
+    pointers.clear();
+    endGesture();
   }
 
   function onWheel(event: WheelEvent) {
@@ -865,6 +952,7 @@ export function mountWorld(
     cancelAnimationFrame(frameId);
     frameId = 0;
     contextLost = true;
+    cancelGesture();
     if (replayPreview) delete replayPreview.dataset.live;
     onContextState(false);
   }
@@ -882,18 +970,21 @@ export function mountWorld(
       cancelAnimationFrame(frameId);
       frameId = 0;
       lastFrame = 0;
+      lastMovingFrame = frameCost = slowFrames = quickFrames = 0;
+      cancelGesture();
     } else invalidate();
   }
 
   const observer = new ResizeObserver(resize);
   document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("blur", cancelGesture);
   reducedMotion.addEventListener("change", onVisibility);
   observer.observe(host);
-  canvas.addEventListener("pointerdown", onDown);
-  canvas.addEventListener("pointermove", onMove);
-  canvas.addEventListener("pointerup", onUp);
-  canvas.addEventListener("pointercancel", onUp);
-  canvas.addEventListener("lostpointercapture", onUp);
+  inputSurface.addEventListener("pointerdown", onDown);
+  inputSurface.addEventListener("pointermove", onMove);
+  inputSurface.addEventListener("pointerup", onUp);
+  inputSurface.addEventListener("pointercancel", onUp);
+  inputSurface.addEventListener("lostpointercapture", onUp);
   canvas.addEventListener("wheel", onWheel, { passive: false });
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
@@ -1099,12 +1190,14 @@ export function mountWorld(
       cancelAnimationFrame(frameId);
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", cancelGesture);
+      cancelGesture();
       reducedMotion.removeEventListener("change", onVisibility);
-      canvas.removeEventListener("pointerdown", onDown);
-      canvas.removeEventListener("pointermove", onMove);
-      canvas.removeEventListener("pointerup", onUp);
-      canvas.removeEventListener("pointercancel", onUp);
-      canvas.removeEventListener("lostpointercapture", onUp);
+      inputSurface.removeEventListener("pointerdown", onDown);
+      inputSurface.removeEventListener("pointermove", onMove);
+      inputSurface.removeEventListener("pointerup", onUp);
+      inputSurface.removeEventListener("pointercancel", onUp);
+      inputSurface.removeEventListener("lostpointercapture", onUp);
       canvas.removeEventListener("wheel", onWheel);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);

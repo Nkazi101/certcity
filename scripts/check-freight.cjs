@@ -150,6 +150,15 @@ for (const plan of days) {
   assert.equal(new Set(who).size, who.length, "nobody twice in a day");
 }
 
+// A saved seed must produce the same ticket order on every JS engine. This day used to repeat a photo stall.
+const handoff = engine.planShift(pack.content, engine.emptyShiftState(), 2, 938);
+assert.deepEqual(handoff.tickets.map(t => t.customer),
+  ["Becker Bread", "Bee Hive", "Hill Dairy", "Martin Produce", "Dock Greens", "Bread Lab"]);
+for (let seed = 1; seed <= 2000; seed++) {
+  const plan = engine.planShift(pack.content, engine.emptyShiftState(), 1 + (seed - 1) % 8, seed);
+  assert.equal(new Set(plan.tickets.map(t => t.customer)).size, plan.tickets.length, `duplicate stall for seed ${seed}`);
+}
+
 // ---- Stage 2: the manifest ------------------------------------------------------------------------------------------------
 for (const page of dock.pages) {
   assert.equal(new Set(page.options.map(({ id }) => id)).size, page.options.length, page.id);

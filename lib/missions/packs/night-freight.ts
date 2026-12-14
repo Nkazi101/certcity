@@ -13,6 +13,7 @@
 // Facts checked against platform.claude.com/docs (batch-processing, batches/create, prompt-caching, vision, errors,
 // handling-stop-reasons, structured-outputs, effort) on 2026-11-29 and again for this conversion.
 import type { ProofQuestion, ShiftContent, ShiftTicket } from "../../shifts/engine";
+import { shuffle } from "../../shifts/engine";
 import type { ContextPaper, DayCustomer, MissionPack, Outcome, Speaker } from "../kit";
 
 export type Concept = "counter" | "archive" | "label" | "prefix" | "returned" | "retry" | "invalid" | "vendor-id" | "cutoff";
@@ -322,8 +323,8 @@ export function freightFor(concept: Concept, pick: number, variant = pick % vari
       if (variant === 2) return { ...back("retry", pickFrom([stalls.clear[7], stalls.clear[8]], pick), place, b, { photo: 5.2 }), twist: "invalid", skill: "invalid" };
       return back("retry", s, place, b);
     }
-    // Stalls that send photos with their scans: fish, candles, chard, tomatoes.
-    case "invalid": return back("invalid", pickFrom([stalls.clear[7], stalls.clear[8], stalls.clear[6], stalls.clear[0]], pick + variant), place, b, { photo: variant % 2 ? 16.8 : 14.2 });
+    // Even if five earlier tickets took photo stalls, the sixth must still have a unique stall.
+    case "invalid": return back("invalid", pickFrom([stalls.clear[7], stalls.clear[8], stalls.clear[6], stalls.clear[0], stalls.clear[1], stalls.clear[2]], pick + variant), place, b, { photo: variant % 2 ? 16.8 : 14.2 });
   }
 }
 
@@ -637,7 +638,8 @@ function tickets(picks: readonly { concept: Concept; returning: boolean }[], num
   const ordered = [...picks.filter(({ concept }) => isNightConcept(concept)), ...picks.filter(({ concept }) => !isNightConcept(concept))];
   // The answers come back in the order the queue shows them: a few even places in the pile, smallest first.
   const morningCount = ordered.filter(({ concept }) => !isNightConcept(concept)).length;
-  const arrivals = [2, 4, 6, 8, 10, 12].sort(() => random() - .5).slice(0, morningCount).sort((a, b) => a - b);
+  // Random sort comparators consume a different number of draws across browsers, changing the rest of a resumed shift.
+  const arrivals = shuffle([2, 4, 6, 8, 10, 12], random).slice(0, morningCount).sort((a, b) => a - b);
   const used = new Set<string>();
   const introduced = new Set(content.unlockOrder[number - 1] ?? []);
   let morning = 0;
@@ -674,7 +676,8 @@ function tickets(picks: readonly { concept: Concept; returning: boolean }[], num
     }
     const chosen = item ?? freightFor(concept, index, 0, place, { fresh: announce, resend });
     // The ticket is filed under the skill the item practises (a look-alike's own), so a miss brings that skill's question.
-    return { id: `nf${number}-t${index + 1}`, concept: chosen.skill ?? concept, returning, customer: chosen.vendor ?? chosen.stall, line: lineFor[concept], kind: "single" as const, items: [chosen] };
+    // Keep pre-shuffle drafts from replaying answers against different crates.
+    return { id: `nf-v2-${number}-t${index + 1}`, concept: chosen.skill ?? concept, returning, customer: chosen.vendor ?? chosen.stall, line: lineFor[concept], kind: "single" as const, items: [chosen] };
   });
   return made;
 }

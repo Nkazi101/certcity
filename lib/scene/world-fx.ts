@@ -104,7 +104,7 @@ for (int i = 0; i < ${maxSites}; i++) {
   }
 }
 float fxLit = fxGlow > 0.0 ? max(step(fxRand, fxOccupancy), step(.5, fxBoost)) : 0.0;
-vFx = vec2(fxGlow * fxLit * fxNight * (1.0 + fxBoost * .75), fxDesaturate);`);
+vFx = vec2(fxGlow * fxLit * fxNight * (.85 + .32 * fxRand + fxBoost * .75), fxDesaturate);`);
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>
 uniform vec3 fxWindowColor;

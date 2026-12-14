@@ -74,6 +74,16 @@ export function mergeProgressValues(key: string, base: string | null, left: stri
     const cloud: unknown = JSON.parse(right);
     const previous: unknown = base === null ? null : JSON.parse(base);
     if (!record(local) || !record(cloud)) return null;
+    if (key === "certcity.shift.v1.draft-resume") {
+      const time = (item: Record<string, unknown>) => record(item.value) && typeof item.value.opened === "number" ? item.value.opened : 0;
+      return time(local) > time(cloud) ? left : right;
+    }
+    // Drafts are atomic: combining two independent routes can invent a sequence
+    // neither learner took. Preserve both via the account conflict UI instead.
+    if (key.startsWith("certcity.shift.v1.draft-")) {
+      if (equal(local, cloud)) return right;
+      return null;
+    }
     const merged = mergeFields(previous, local, cloud, mergeField);
     if (merged === incompatible) return null;
     if (record(merged.draft) && Array.isArray(merged.attempts) && merged.attempts.some((attempt) => record(attempt) && attempt.id === (merged.draft as Record<string, unknown>).id)) {

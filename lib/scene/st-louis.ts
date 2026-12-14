@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { followRoute, makePerson, makeVehicle } from "./actors";
 import { compactModel, lightModel, modelLoader, releaseModels } from "./gltf";
@@ -24,9 +23,9 @@ const sites: Record<StLouisDistrict["id"], [id: string, x: number, z: number, w:
   umsl: [["umsl-touhill", 0, -.5, 20.5, 18, 8.9], ["millennium", 6.7, 20, 11.6, 8.5, 7.8], ["thomas-jefferson-library", -14.7, 19.8, 12.6, 8.2, 6.5]],
 };
 
-const walkerModels = ["riley", "jules"];
 const movingModels = new Set(["riley", "jules", "sedan", "crossover", "trolley", "van", "bus"]);
 const area = 46;
+const reducedModels = new Set(["oak", "upright-tree", "sedan", "crossover", "van"]);
 
 function shuttleRoute(path: StreetActor["path"], speed: number, phase: number) {
   return followRoute([...path, ...path.slice(1, -1).reverse()], speed, phase);
@@ -65,7 +64,9 @@ function placeTrees(source: THREE.Object3D, group: THREE.Group, positions: Tree[
     positions.forEach(({ x, z, size }, i) => {
       dummy.position.set(x, .048, z);
       dummy.rotation.y = i * 2.4;
-      dummy.scale.set(size, size * (.91 + (i % 4) * .055), size);
+      const shape = i % 6;
+      const width = [1.1, .82, .94, 1.07, .73, 1][shape];
+      dummy.scale.set(size * width, size * [.91, 1.17, .88, 1.06, 1.28, 1][shape], size * (.5 + width * .5));
       dummy.updateMatrix();
       trees.setMatrixAt(i, matrix.multiplyMatrices(dummy.matrix, object.matrixWorld));
     });
@@ -80,12 +81,13 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
   const loader = modelLoader();
   const cache = new Map<string, Promise<GLTF>>();
   const resolved = new Set<GLTF>();
-  const mixers = new Map<THREE.AnimationMixer, { phase: number; district?: DistrictId }>();
   const sharedTreeGroups = new Set<THREE.Group>();
   const owned = new THREE.Group();
   scene.add(owned);
   const mounted = new Map<DistrictId, { root: THREE.Group; motions: ((seconds: number) => void)[] }>();
-  const districtArt = new Map<DistrictId, () => void>();
+  const residents = new Map<DistrictId, () => void>();
+  const upgrades: { root: THREE.Object3D; update: (detail: boolean) => void }[] = [];
+  const districtArt = new Map<DistrictId, (retry?: boolean) => void>();
   const districtEffects: (() => void)[] = [];
   const landmarks = [
     landmark("soldiers-memorial", 31, 46.8, 9.2, 3.6, 3.8),
@@ -95,11 +97,11 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
   for (const site of landmarks) {
     const { x, z } = site.anchor;
     if (site.id === "tivoli" || site.id === "blueberry-hill") {
-      site.streetAnchor = new THREE.Vector3(x, 2.75, -44.22);
+      site.streetAnchor = new THREE.Vector3(x, site.id === "tivoli" ? 6.9 : 5.1, -44.22);
       site.entranceFacing = -1;
     }
     if (site.id === "saint-louis-art-museum") {
-      site.streetAnchor = new THREE.Vector3(x, 4.75, z - 4.85);
+      site.streetAnchor = new THREE.Vector3(x, 8.65, z - 4.85);
       site.entranceFacing = -1;
     }
   }
@@ -112,12 +114,17 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
   kit.batch(roads);
   let disposed = false;
   let elapsed = 0;
+  const detailSpot = new THREE.Vector3();
   let viewX = 49.5, viewZ = 0;
 
-  function load(name: string) {
-    const cached = cache.get(name);
+  function load(name: string, full = false) {
+    const key = full ? "full/" + name : name;
+    const cached = cache.get(key);
     if (cached) return cached;
-    const pending = loader.loadAsync(`/models/st-louis/${name}.glb`).then((asset) => {
+    const original = () => loader.loadAsync(`/models/st-louis/${name}.glb`);
+    const source = !full && reducedModels.has(name)
+      ? loader.loadAsync(`/models/city-view/${name}.glb`).catch(original) : original();
+    const pending = source.then((asset) => {
       if (disposed) {
         releaseModels([asset]);
         throw new Error("Scene closed");
@@ -131,58 +138,75 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
       }
       return asset;
     }).catch((error: unknown) => {
-      cache.delete(name);
+      cache.delete(key);
       throw error;
     });
-    cache.set(name, pending);
+    cache.set(key, pending);
     return pending;
   }
 
+  function addDetail(root: THREE.Object3D, base: THREE.Object3D, name: string, mount: (source: THREE.Group) => THREE.Object3D) {
+    if (kit.lean || !reducedModels.has(name)) return;
+    let high: THREE.Object3D | undefined;
+    let requested = false, detailed = false;
+    function show() {
+      base.visible = !high || !detailed;
+      if (high) high.visible = detailed;
+    }
+    upgrades.push({ root, update(next) {
+      if (next === detailed) return;
+      detailed = next;
+      show();
+      if (!next || requested) return;
+      requested = true;
+      void load(name, true).then(({ scene }) => {
+        if (disposed || !base.parent) return;
+        high = mount(scene);
+        show();
+        invalidate();
+      }).catch(() => { requested = false; });
+    } });
+  }
+
   /** Resolves true once the model has replaced the stand-in (false when it could not load). */
-  function upgradeCar(root: THREE.Object3D, name: "sedan" | "crossover" | "trolley" | "van", color?: string) {
+  function upgradeCar(root: THREE.Object3D, name: "sedan" | "crossover" | "trolley" | "van", color?: string, parked = false) {
     return load(name).then(({ scene: model }) => {
       if (disposed) return false;
-      const car = model.clone();
-      const fallback = root.children.filter((child) => child.name !== "Vehicle lights" && child.name !== "Animated hubs" && child.name !== "Actor contact shadow");
-      root.add(car);
-      fallback.forEach((object) => { object.visible = false; });
-      lightModel(car, false);
-      if (color) {
-        car.traverse((object) => {
-          if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
-          if (/^(Car|Utility) paint/.test(object.material.name)) {
-            const paint = kit.material(color);
-            paint.roughness = .36;
-            paint.metalness = .08;
-            object.material = paint;
-          }
-        });
+      function paint(source: THREE.Group) {
+        const car = source.clone();
+        root.add(car);
+
+        lightModel(car, false);
+        if (color) {
+          car.traverse((object) => {
+            if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
+            if (/^(Car|Utility) paint/.test(object.material.name)) {
+              const paint = kit.material(color);
+              paint.roughness = .36;
+              paint.metalness = .08;
+              object.material = paint;
+            }
+          });
+        }
+        return car;
       }
+      const fallback = root.children.filter((child) => child.name !== "Vehicle lights" && child.name !== "Animated hubs" && child.name !== "Actor contact shadow");
+      const car = paint(model);
+      fallback.forEach((object) => { object.visible = false; });
+      if (!parked) addDetail(root, car, name, paint);
       invalidate();
       return true;
     }).catch(() => false);
   }
 
-  function upgradeWalker(root: THREE.Object3D, name: string, phase = 0, district?: DistrictId) {
-    // Lean tier keeps the one-draw stand-in figure; full tier dresses the stand-in instead (people.ts), so these older
-    // walker models only load if dressed people are unavailable.
-    if (kit.lean || kit.people) return;
-    void load(name).then(({ scene: model, animations }) => {
-      if (disposed) return;
-      const person = cloneSkeleton(model);
-      const fallback = root.children.filter((child) => child.name !== "Actor contact shadow");
-      root.add(person);
-      fallback.forEach((object) => { object.visible = false; });
-      lightModel(person, false);
-      const animation = animations[0];
-      if (animation) {
-        const mixer = new THREE.AnimationMixer(person);
-        mixer.clipAction(animation).play();
-        mixer.setTime(elapsed + phase);
-        mixers.set(mixer, { phase, district });
-      }
-      invalidate();
-    }).catch(() => {});
+  // Map order follows the last camera visit. Keep nearby districts even when the budget is full.
+  function trimDistricts(pinned?: DistrictId) {
+    for (const [id, release] of residents) {
+      if (residents.size <= (kit.lean ? 2 : 3)) break;
+      if (id === pinned) continue;
+      const district = stLouisDistricts.find(candidate => candidate.id === id)!;
+      if (Math.max(Math.abs(viewX - district.x), Math.abs(viewZ - district.z)) > 92) release();
+    }
   }
 
   function mount(district: StLouisDistrict) {
@@ -200,11 +224,10 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
     const motions = actors.map((actor, index) => {
       const { model, path, speed, phase, height = .103, shuttle } = actor;
       const walker = model === "riley" || model === "jules";
-      const fallback = walker ? makePerson(kit, root, ["#8d624f", "#aa775a", "#48322c"]) : null;
-      const object = fallback?.person ?? makeVehicle(kit, root, index % 2 === 0 ? "#ad5b47" : "#64858a", model === "trolley");
+      const pedestrian = walker ? makePerson(kit, root, ["#8d624f", "#aa775a", "#48322c"]) : null;
+      const object = pedestrian?.person ?? makeVehicle(kit, root, index % 2 === 0 ? "#ad5b47" : "#64858a", model === "trolley");
       object.position.y = height;
-      if (walker) upgradeWalker(object, model, index * .42, district.id);
-      else void upgradeCar(object, model);
+      if (!walker) void upgradeCar(object, model);
       const move = walker ? (shuttle ? shuttleRoute : followRoute)(path, speed, phase)
         : model === "trolley" ? null : followRoad(path, speed, phase);
       return (seconds: number) => {
@@ -216,9 +239,22 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
           return;
         }
         move?.(seconds, object);
-        fallback?.walk(seconds * 6.6 + index);
+        pedestrian?.walk(seconds * 6.6 + index);
       };
     });
+    if (district.id === "ballpark" || district.id === "enterprise") {
+      const arena = district.id === "enterprise";
+      const jerseys = arena ? ["#2b5588", "#dba73e"] : ["#b52e39", "#f7e2bf"];
+      for (let i = 0; i < (kit.lean ? 3 : 7); i++) {
+        const fan = makePerson(kit, root, [jerseys[i % 2], i % 3 ? "#c4825a" : "#915b43", "#593c30"], .86 + .06 * (i % 3), i % 5);
+        fan.person.position.set(-6 + i * .9, .105, (arena ? 10.4 : -1.75) + (i % 2) * .49);
+        fan.person.rotation.y = (i % 2 ? -1 : 1) * 1.76;
+        motions.push(time => {
+          fan.head.rotation.y = .27 * Math.sin(time * .84 + i);
+          fan.arms[0].rotation.x = -.22 - 1.38 * Math.max(0, Math.sin(time * 1.25 + i * .23)) ** 6;
+        });
+      }
+    }
     if (district.id === "forest-park") {
       const reflections = waterRipples(kit, root,
         [-4.6,-1.7,1.7,4.6].flatMap((x) => [-15.4,-10.7].map((z): [number, number, number, number] => [x,.157,z,.95])));
@@ -266,7 +302,13 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
       if (!positions.length) continue;
       void load(tall ? "upright-tree" : "oak").then(({ scene: model }) => {
         if (disposed) return;
-        placeTrees(model, root, positions);
+        const canopy = kit.group(root, [0, 0, 0]);
+        placeTrees(model, canopy, positions);
+        addDetail(root, canopy, tall ? "upright-tree" : "oak", (tree) => {
+          const high = kit.group(root, [0, 0, 0]);
+          placeTrees(tree, high, positions);
+          return high;
+        });
         invalidate();
       }).catch(() => {
         if (disposed) return;
@@ -277,14 +319,22 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
         invalidate();
       });
     }
-    let artState: "pending" | "ready" | "missing" = "missing";
+    let artState: "pending" | "ready" | "missing" | "failed" = "missing";
     let placeholder: THREE.Group | undefined;
-    const loadArt = () => {
-      if (artState !== "missing") return;
+    const loadArt = (retry = false) => {
+      if (artState !== "missing" && !(retry && artState === "failed")) return;
       artState = "pending";
       void load(district.id).then((asset) => {
         if (disposed) return;
         artState = "ready";
+        residents.set(district.id, () => {
+          artState = "missing";
+          cache.delete(district.id);
+          resolved.delete(asset);
+          releaseModels([asset]);
+          residents.delete(district.id);
+        });
+        trimDistricts(district.id);
         placeholder?.removeFromParent();
         asset.scene.position.y = .052;
         root.add(asset.scene);
@@ -302,7 +352,7 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
         invalidate();
       }).catch(() => {
         if (disposed) return;
-        artState = "missing";
+        artState = "failed";
         if (placeholder) return;
         placeholder = new THREE.Group();
         root.add(placeholder);
@@ -334,16 +384,17 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
   return {
     invalidate,
     landmarks,
-    upgradeDowntownCar(root: THREE.Object3D, model: "sedan" | "crossover", color: string) {
-      return upgradeCar(root, model, color);
+    upgradeDowntownCar(root: THREE.Object3D, model: "sedan" | "crossover", color: string, parked = false) {
+      return upgradeCar(root, model, color, parked);
     },
     upgradeDowntownVan(root: THREE.Object3D) {
       void upgradeCar(root, "van");
     },
     upgradeDowntownTrees(parent: THREE.Object3D, trees: Tree[]) {
       const fallback = new THREE.Group();
-      parent.add(fallback);
       trees.forEach(({ x, z, size }, i) => kit.tree(fallback, x, z, size, 20 + i));
+      kit.batch(fallback);
+      parent.add(fallback);
       void load("oak").then(({ scene: model }) => {
         if (disposed) return;
         fallback.visible = false;
@@ -351,55 +402,60 @@ export function stLouisExpansion(kit: ModelKit, scene: THREE.Scene, invalidate: 
         parent.add(group);
         sharedTreeGroups.add(group);
         placeTrees(model, group, trees);
+        addDetail(parent, group, "oak", (tree) => {
+          const high = kit.group(parent, [0, 0, 0]);
+          sharedTreeGroups.add(high);
+          placeTrees(tree, high, trees);
+          return high;
+        });
         invalidate();
       }).catch(() => {});
       return fallback;
     },
-    upgradeDowntownWalker(root: THREE.Object3D, index: number) {
-      upgradeWalker(root, walkerModels[index % walkerModels.length], index * .29);
-    },
     focus(id: DistrictId) {
       const district = stLouisDistricts.find((candidate) => candidate.id === id);
       if (!district) return;
-      if (mounted.has(id)) districtArt.get(id)?.();
+      if (mounted.has(id)) districtArt.get(id)?.(true);
       else mount(district);
+    },
+    detail(pixels: number, x: number, z: number) {
+      const spot = detailSpot;
+      if (pixels > 48 || pixels < 39) for (const item of upgrades) {
+        if (!item.root.parent && item.root !== scene) continue;
+        item.root.getWorldPosition(spot);
+        item.update(pixels > 48 && Math.abs(x - spot.x) < 63 && Math.abs(z - spot.z) < 63);
+      }
     },
     near(x: number, z: number) {
       viewX = x;
       viewZ = z;
       for (const district of stLouisDistricts) {
         const dx = Math.abs(x - district.x), dz = Math.abs(z - district.z);
-        if (dx < area && dz < area) mount(district);
+        if (dx < area && dz < area) {
+          if (mounted.has(district.id)) districtArt.get(district.id)?.();
+          else mount(district);
+          const release = residents.get(district.id);
+          if (release) {
+            residents.delete(district.id);
+            residents.set(district.id, release);
+          }
+        }
         const districtScene = mounted.get(district.id);
         if (districtScene) districtScene.root.visible = dx < 119 && dz < 119;
       }
+      trimDistricts();
     },
     update(seconds: number) {
       elapsed = seconds;
-      const nearby = new Set<DistrictId>();
       for (const { id, x, z } of stLouisDistricts) {
         if (Math.abs(x - viewX) < 65 && Math.abs(z - viewZ) < 58) {
-          nearby.add(id);
           mounted.get(id)?.motions.forEach((move) => move(seconds));
         }
       }
-      mixers.forEach(({ phase, district }, mixer) => {
-        if (district ? nearby.has(district) : viewX > 8 && viewZ < 51 && viewZ > -65) mixer.setTime(seconds + phase);
-      });
     },
     dispose() {
       disposed = true;
       districtEffects.forEach((dispose) => dispose());
-      mixers.forEach((_, mixer) => {
-        mixer.stopAllAction();
-        const root = mixer.getRoot();
-        mixer.uncacheRoot(root);
-        if (root instanceof THREE.Object3D) {
-          const clonedSkeletons = new Set<THREE.Skeleton>();
-          root.traverse((node) => { if (node instanceof THREE.SkinnedMesh) clonedSkeletons.add(node.skeleton); });
-          clonedSkeletons.forEach((skeleton) => skeleton.dispose());
-        }
-      });
       releaseModels([...resolved]);
       for (const group of [owned, ...sharedTreeGroups]) {
         group.traverse((node) => { if (node instanceof THREE.InstancedMesh) node.dispose(); });

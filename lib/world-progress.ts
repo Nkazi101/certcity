@@ -1,15 +1,10 @@
 import { isCorrect } from "./certification-progress";
-import { missingExpertise, missionCompleted, missionFollowupQuestions, portfolio, portfolioEvidence, readPortfolio, unmetMissions } from "./claude/pathway";
+import { missingExpertise, missionCompleted, missionFollowupQuestions, portfolio, unmetMissions } from "./claude/pathway";
 import type { PortfolioRecords } from "./claude/pathway";
 import type { Mission } from "./claude/missions";
 import { tracks } from "./claude/blueprints";
 import type { Track, TrackId } from "./claude/blueprints";
-import { cityEvidenceFor, readReadiness, readinessKey } from "./claude/readiness";
-import type { benchmarkEvidence as BenchmarkEvidence } from "./claude/benchmark";
-import { progressKey } from "./claude/progress-keys";
-import type { readProgress as ReadProgress } from "./claude/progress";
-import { decemberBlueprint, decemberVersion } from "./claude/december-blueprints";
-import type { ExamVersion } from "./claude/december-blueprints";
+import { progressKey, readinessKey } from "./claude/progress-keys";
 
 /**
  * How a place in the 3D city reflects the learner's saved work.
@@ -47,27 +42,6 @@ function started(mission: Mission, records: PortfolioRecords) {
 }
 
 const rank: Record<PlaceProgress, number> = { locked: 0, available: 1, "in-progress": 2, completed: 3, mastered: 4 };
-
-/** Reads only from storage through the existing readiness/progress readers. Safe to call often; it never writes. */
-/** Scoring and the practice reader are passed in so the city can load them after first paint. */
-export function readBenchmarks(scoring: { benchmarkEvidence: typeof BenchmarkEvidence; readProgress: typeof ReadProgress }, now = Date.now(), legacy: ReadonlySet<string> = new Set()): TrackId[] {
-  const { benchmarkEvidence, readProgress } = scoring;
-  const met: TrackId[] = [];
-  const records = readPortfolio();
-  for (const track of tracks) {
-    try {
-      const readiness = readReadiness(track);
-      if (!readiness) continue;
-      const attempts = readProgress(track)?.attempts ?? [];
-      const versions: ExamVersion[] = decemberBlueprint(track) ? [decemberVersion, "july-2026"] : ["july-2026"];
-      const { applied, covered } = portfolioEvidence(track, records, legacy);
-      if (versions.some((version) => benchmarkEvidence(track, version, readiness, attempts, now, { city: cityEvidenceFor(track, version, applied, covered) }).met)) met.push(track.id);
-    } catch {
-      // A malformed save simply leaves the skyline unlit.
-    }
-  }
-  return met;
-}
 
 /** Storage keys whose change can move a readiness benchmark. */
 export function benchmarkKeys() {

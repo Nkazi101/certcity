@@ -13,7 +13,7 @@ import { markHydrated, useRestoreGate } from "./restore-gate";
 import { queueGuestProgress, resolveProgressConflict, syncProgress } from "../lib/supabase/progress";
 import type { ProgressConflict } from "../lib/supabase/progress";
 
-type SyncState = "loading" | "synced" | "offline";
+type SyncState = "loading" | "syncing" | "synced" | "offline";
 const AccountContext = createContext({
   user: null as User | null,
   ready: !supabaseConfigured,
@@ -88,7 +88,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         const result = await syncProgress(userId, controller.signal);
         if (controller.signal.aborted) return;
         setConflicts(result.conflicts);
-        setSyncState("synced");
+        setSyncState(pending || result.retry ? "syncing" : "synced");
         if (offlineSince !== null) {
           const outageDuration = Date.now() - offlineSince;
           void recordClientHealth(userId, "sync-unavailable", "account", outageDuration);
@@ -112,8 +112,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
 
     const refresh = () => queue();
-    const unsubscribe = subscribeToProgress((_key, local) => { if (local) refresh(); });
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+      else if (!working) { window.clearTimeout(timer); void run(); }
+    };
+    const unsubscribe = subscribeToProgress((_key, local) => {
+      if (!local) return;
+      setSyncState(state => state === "synced" ? "syncing" : state);
+      refresh();
+    });
     schedule.current = refresh;
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", refresh);
     window.addEventListener("focus", refresh);
     queue(0);
@@ -122,6 +131,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(timer);
       schedule.current = () => {};
       unsubscribe();
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", refresh);
       window.removeEventListener("focus", refresh);
     };
@@ -322,7 +332,8 @@ export function AccountButton({ city = false }: { city?: boolean }) {
         <p className="account-email">{user.email}</p>
         <p role="status">{syncState === "offline" ? "Sync is unavailable. Changes on this device will retry automatically."
           : syncState === "loading" ? "Loading your saved progress…"
-          : conflicts.length ? "Some saves need your attention. CertCity keeps recovery copies when you choose a version." : "Your progress is available across devices."}</p>
+          : syncState === "syncing" ? "Syncing answers and progress…"
+          : conflicts.length ? "Some saves need your attention. CertCity keeps recovery copies when you choose a version." : "Your progress and unfinished answers are available across devices."}</p>
         {conflicts.map((conflict) => <div className="account-conflict" key={conflict.key}>
           <strong>{conflictLabel(conflict.key)}</strong>
           <div className="account-actions">

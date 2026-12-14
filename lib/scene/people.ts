@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { Region } from "./cloth-regions";
+import { prepareBody } from "./prepare-body";
 import { modelLoader } from "./gltf";
 
 /**
@@ -52,265 +54,6 @@ const ratio = (colour: string, reference: THREE.Color) =>
   new THREE.Color(colour).multiply(new THREE.Color(1 / reference.r, 1 / reference.g, 1 / reference.b));
 /** Heads a touch larger than life, so faces read at city distance and the people sit with the toy-like buildings. */
 const headScale = 1.16;
-
-/** Cloth regions painted on the body (0 is bare skin); 7 and 8 are overlays that only show when a look sets them. */
-const enum Region { Skin, Top, Sleeves, Thighs, Shoes, Belt, Calves, Under, Apron, Count }
-const region = (name: string) => {
-  if (/^(Head|neck_01)$/.test(name) || /^(hand|index|middle|pinky|ring|thumb)_/.test(name)) return Region.Skin;
-  if (/^(foot|ball)/.test(name)) return Region.Shoes;
-  if (/^thigh/.test(name)) return Region.Thighs;
-  if (/^calf/.test(name)) return Region.Calves;
-  if (/^lowerarm/.test(name)) return Region.Sleeves;
-  if (name === "pelvis") return -1;
-  return Region.Top;
-};
-
-/**
- * How much to pull flesh toward each bone, as [across, front-to-back]. The free pack only ships "superhero" builds;
- * these turn them into ordinary, sturdy (soft middle, rounder shoulders) and slight adults. Unlisted bones keep shape.
- */
-const builds: Record<Build, Record<string, [number, number]>> = {
-  ordinary: {
-    spine_03: [.83, .86], spine_02: [.86, .88], spine_01: [.93, .94], neck_01: [.9, .9],
-    clavicle: [.8, .8], upperarm: [.76, .76], lowerarm: [.8, .8], thigh: [.9, .9], calf: [.9, .9],
-  },
-  sturdy: {
-    spine_03: [.9, .95], spine_02: [1.0, 1.12], spine_01: [1.1, 1.28], pelvis: [1.04, 1.06], neck_01: [1.0, 1.0],
-    clavicle: [.86, .9], upperarm: [.86, .86], lowerarm: [.86, .86], thigh: [1.0, 1.0], calf: [.94, .94],
-  },
-  slight: {
-    spine_03: [.76, .8], spine_02: [.79, .82], spine_01: [.86, .88], neck_01: [.84, .84],
-    clavicle: [.72, .72], upperarm: [.66, .66], lowerarm: [.72, .72], thigh: [.82, .82], calf: [.84, .84],
-  },
-};
-
-/**
- * Irons out the sculpted muscle under clothes: Taubin smoothing (shrink, then re-inflate) over the welded surface, so
- * UV seams stay closed and limbs keep their thickness. Bare skin is left untouched.
- */
-function smoothFabric(geometry: THREE.BufferGeometry, points: Float32Array, fabric: Float32Array, rounds = 8): Float32Array {
-  const count = fabric.length;
-  const weld = new Int32Array(count);
-  const keys = new Map<string, number>();
-  for (let i = 0; i < count; i++) {
-    const key = `${Math.round(points[i * 3] * 2000)},${Math.round(points[i * 3 + 1] * 2000)},${Math.round(points[i * 3 + 2] * 2000)}`;
-    weld[i] = keys.get(key) ?? (keys.set(key, i), i);
-  }
-  const neighbours = new Map<number, Set<number>>();
-  const link = (a: number, b: number) => {
-    if (a === b) return;
-    (neighbours.get(a) ?? neighbours.set(a, new Set()).get(a)!).add(b);
-  };
-  const triangles = geometry.index;
-  const corners = triangles ? triangles.count : count;
-  for (let t = 0; t < corners; t += 3) {
-    const v = [0, 1, 2].map((c) => weld[triangles ? triangles.getX(t + c) : t + c]);
-    for (let c = 0; c < 3; c++) {
-      link(v[c], v[(c + 1) % 3]);
-      link(v[(c + 1) % 3], v[c]);
-    }
-  }
-  const step = new Float32Array(count * 3);
-  for (let round = 0; round < rounds * 2; round++) {
-    const lambda = round % 2 ? -.53 : .5;
-    for (const [i, around] of neighbours) {
-      let x = 0, y = 0, z = 0;
-      for (const n of around) {
-        x += points[n * 3];
-        y += points[n * 3 + 1];
-        z += points[n * 3 + 2];
-      }
-      const amount = lambda * fabric[i];
-      step[i * 3] = (x / around.size - points[i * 3]) * amount;
-      step[i * 3 + 1] = (y / around.size - points[i * 3 + 1]) * amount;
-      step[i * 3 + 2] = (z / around.size - points[i * 3 + 2]) * amount;
-    }
-    for (const i of neighbours.keys()) {
-      points[i * 3] += step[i * 3];
-      points[i * 3 + 1] += step[i * 3 + 1];
-      points[i * 3 + 2] += step[i * 3 + 2];
-    }
-  }
-  for (let i = 0; i < count; i++) {
-    const w = weld[i];
-    if (w !== i) points.set(points.subarray(w * 3, w * 3 + 3), i * 3);
-  }
-  // Fresh normals for the new surface, so lighting stops drawing the old muscles.
-  const normals = new Float32Array(count * 3);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let t = 0; t < corners; t += 3) {
-    const v = [0, 1, 2].map((k) => weld[triangles ? triangles.getX(t + k) : t + k]);
-    a.fromArray(points, v[0] * 3);
-    b.fromArray(points, v[1] * 3).sub(a);
-    c.fromArray(points, v[2] * 3).sub(a);
-    b.cross(c);
-    for (const i of v) {
-      normals[i * 3] += b.x;
-      normals[i * 3 + 1] += b.y;
-      normals[i * 3 + 2] += b.z;
-    }
-  }
-  for (let i = 0; i < count; i++) {
-    const w = weld[i];
-    if (w !== i) normals.set(normals.subarray(w * 3, w * 3 + 3), i * 3);
-  }
-  return normals;
-}
-
-/** Moves each vertex toward its bones' axes (blended by skin weight) in the rest pose, then writes it back. */
-function reshape(mesh: THREE.SkinnedMesh, build: Record<string, [number, number]>) {
-  const geometry = mesh.geometry;
-  const position = geometry.attributes.position;
-  const index = geometry.attributes.skinIndex;
-  const weight = geometry.attributes.skinWeight;
-  const toMesh = mesh.bindMatrixInverse;
-  const factor = (name: string) => build[name] ?? build[name.replace(/_[lr]$/, "")];
-  const axes = mesh.skeleton.bones.map((bone) => {
-    const scale = factor(bone.name);
-    if (!scale) return undefined;
-    const head = bone.getWorldPosition(new THREE.Vector3()).applyMatrix4(toMesh);
-    const child = bone.children.find((item) => (item as THREE.Bone).isBone);
-    // Spine and neck bones squeeze around a vertical axis; limbs squeeze around the segment to their child bone.
-    if (/^(spine|neck)/.test(bone.name) || !child) return { scale, head, tail: undefined };
-    const tail = child.getWorldPosition(new THREE.Vector3()).applyMatrix4(toMesh);
-    return { scale, head, tail };
-  });
-  // Rest-pose transform from stored (possibly quantized) positions to mesh space, used to map moves back.
-  const boneMatrix = mesh.skeleton.bones[0].matrixWorld.clone().multiply(mesh.skeleton.boneInverses[0]);
-  const rest = mesh.bindMatrixInverse.clone().multiply(boneMatrix).multiply(mesh.bindMatrix);
-  const back = new THREE.Matrix3().setFromMatrix4(rest).invert();
-  const raw = new THREE.Vector3();
-  const at = new THREE.Vector3();
-  const moved = new THREE.Vector3();
-  const offset = new THREE.Vector3();
-  const along = new THREE.Vector3();
-  const count = position.count;
-  const before = new Float32Array(count * 3);
-  const after = new Float32Array(count * 3);
-  // How much of each vertex is under fabric: everything except head, neck, hands and feet.
-  // Shoes count as fabric so the sculpted toes smooth away; head, neck and hands stay as sculpted.
-  const bare = mesh.skeleton.bones.map((bone) => /^(Head|neck_01|hand|index|middle|pinky|ring|thumb)/.test(bone.name));
-  const fabric = new Float32Array(count);
-  for (let i = 0; i < count; i++) {
-    at.fromBufferAttribute(position, i);
-    mesh.applyBoneTransform(i, at);
-    at.toArray(before, i * 3);
-    moved.set(0, 0, 0);
-    let total = 0;
-    let covered = 0;
-    for (let k = 0; k < 4; k++) {
-      const w = weight.getComponent(i, k);
-      if (!w) continue;
-      total += w;
-      const bone = index.getComponent(i, k);
-      if (!bare[bone]) covered += w;
-      const axis = axes[bone];
-      if (!axis) {
-        moved.addScaledVector(at, w);
-        continue;
-      }
-      offset.copy(at).sub(axis.head);
-      if (axis.tail) {
-        along.copy(axis.tail).sub(axis.head);
-        const t = THREE.MathUtils.clamp(offset.dot(along) / along.lengthSq(), 0, 1);
-        const centre = axis.head.clone().addScaledVector(along, t);
-        offset.copy(at).sub(centre).multiplyScalar(axis.scale[0]);
-        moved.addScaledVector(centre.add(offset), w);
-      } else {
-        moved.addScaledVector(new THREE.Vector3(axis.head.x + offset.x * axis.scale[0], at.y, axis.head.z + offset.z * axis.scale[1]), w);
-      }
-    }
-    (total ? moved.divideScalar(total) : moved.copy(at)).toArray(after, i * 3);
-    fabric[i] = total ? covered / total : 0;
-  }
-  const surface = smoothFabric(geometry, after, fabric);
-  const normal = geometry.attributes.normal;
-  // Normals go back to stored space with the transpose of the rest transform (the inverse-transpose of `back`).
-  const toStored = new THREE.Matrix3().setFromMatrix4(rest).transpose();
-  const fresh = new THREE.Vector3();
-  for (let i = 0; i < count; i++) {
-    raw.fromBufferAttribute(position, i);
-    moved.fromArray(after, i * 3).sub(at.fromArray(before, i * 3)).applyMatrix3(back);
-    raw.add(moved);
-    position.setXYZ(i, raw.x, raw.y, raw.z);
-    if (!normal || !fabric[i]) continue;
-    fresh.fromArray(surface, i * 3);
-    if (fresh.lengthSq() === 0) continue;
-    fresh.applyMatrix3(toStored).normalize();
-    at.fromBufferAttribute(normal, i).lerp(fresh, fabric[i]).normalize();
-    normal.setXYZ(i, at.x, at.y, at.z);
-  }
-  if (normal) normal.needsUpdate = true;
-  position.needsUpdate = true;
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-}
-
-/** Reshape the body and record, per vertex, which cloth region covers it and which overlay (shirt front, apron) may. */
-function prepareBody(mesh: THREE.SkinnedMesh, build: Build, body: "man" | "woman") {
-  // Fabric drapes over the chest rather than shrink-wrapping it.
-  const shape = { ...builds[build] };
-  if (body === "woman") shape.spine_03 = [shape.spine_03[0], shape.spine_03[1] * .86];
-  reshape(mesh, shape);
-  const geometry = mesh.geometry;
-  const count = geometry.attributes.position.count;
-  const index = geometry.attributes.skinIndex;
-  const weight = geometry.attributes.skinWeight;
-  const bones = mesh.skeleton.bones.map((bone) => region(bone.name));
-  const rest = new THREE.Vector3();
-  const points = new Float32Array(count * 3);
-  let low = Infinity, high = -Infinity, rawLow = Infinity, rawHigh = -Infinity;
-  for (let i = 0; i < count; i++) {
-    rest.fromBufferAttribute(geometry.attributes.position, i);
-    rawLow = Math.min(rawLow, rest.y);
-    rawHigh = Math.max(rawHigh, rest.y);
-    mesh.applyBoneTransform(i, rest);
-    rest.toArray(points, i * 3);
-    low = Math.min(low, rest.y);
-    high = Math.max(high, rest.y);
-  }
-  const span = high - low;
-  const cloth = new Float32Array(count);
-  const over = new Float32Array(count);
-  const dominant = new Int32Array(count);
-  // The hips belong to the trousers; the waistband runs along the top of the pelvis's own region, wherever it sits
-  // on this body (it sits higher on the woman than the man).
-  let waist = 0;
-  for (let i = 0; i < count; i++) {
-    let best = 0;
-    for (let k = 1; k < 4; k++) if (weight.getComponent(i, k) > weight.getComponent(i, best)) best = k;
-    dominant[i] = index.getComponent(i, best);
-    if (bones[dominant[i]] === -1 && Math.abs(points[i * 3 + 2]) < .2) waist = Math.max(waist, (points[i * 3 + 1] - low) / span);
-  }
-  for (let i = 0; i < count; i++) {
-    let part = bones[dominant[i]];
-    const x = points[i * 3] / span, h = (points[i * 3 + 1] - low) / span, z = points[i * 3 + 2] / span;
-    if (part === -1) part = h > waist - .018 ? Region.Belt : Region.Thighs;
-    if (part === Region.Calves && h < .055) part = Region.Shoes;
-    cloth[i] = part;
-    // A shirt under the top shows as a collar round the neckline. An apron: the front from chest to knee.
-    if (part === Region.Top && h > .795 && Math.abs(x) < .042 && z > -.03) over[i] = Region.Under;
-    if ((part === Region.Top || part === Region.Belt || part === Region.Thighs) && z > .01 && h > .36 && h < .72 &&
-      Math.abs(x) < .1) over[i] = Region.Apron;
-  }
-  geometry.setAttribute("cloth", new THREE.BufferAttribute(cloth, 1));
-  geometry.setAttribute("clothOver", new THREE.BufferAttribute(over, 1));
-  // Hems: vertices where one region meets another (collar, cuffs, waistband, shoe tops) are shaded as a stitched edge.
-  const edge = new Float32Array(count);
-  const triangles = geometry.index;
-  const corners = triangles ? triangles.count : count;
-  const at = (k: number) => triangles ? triangles.getX(k) : k;
-  for (let t = 0; t < corners; t += 3) {
-    const [a, b, c] = [at(t), at(t + 1), at(t + 2)];
-    const region = (v: number) => over[v] || cloth[v];
-    if (region(a) !== region(b) || region(b) !== region(c) || region(a) !== region(c)) {
-      for (const v of [a, b, c]) edge[v] = 1;
-    }
-  }
-  geometry.setAttribute("clothEdge", new THREE.BufferAttribute(edge, 1));
-  // Fabric sits 1.2 cm proud of the body; geometry may be quantized, so convert into the mesh's own units.
-  return { inflate: .012 * (rawHigh - rawLow) / span, height: span };
-}
 
 function outfit(look: Look) {
   const skin = new THREE.Vector4(0, 0, 0, 0);
@@ -388,6 +131,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb * skinTint, fabric, covered);`)
 type Kind = { scene: THREE.Object3D; inflate: number; height: number };
 type Assets = {
   models: { man: GLTF; woman: GLTF };
+  baked?: ArrayBuffer;
+  levels: Map<THREE.BufferGeometry, THREE.BufferGeometry[]>;
   pristine: Map<string, THREE.BufferGeometry>;
   kinds: Map<string, Kind>;
   hair: Map<string, THREE.SkinnedMesh>;
@@ -395,6 +140,58 @@ type Assets = {
   seat: number;
 };
 let assets: Promise<Assets> | undefined;
+
+// The six builds share the source rig, UVs and skin weights. Only the deformed attributes
+// travel in this sidecar. Version and vertex counts guard against obsolete cached artifacts.
+function readBody(data: ArrayBuffer | undefined, mesh: THREE.SkinnedMesh, build: Build, body: "man" | "woman") {
+  if (!data || data.byteLength < 16) return;
+  const header = new Uint32Array(data, 0, 4);
+  const count = mesh.geometry.attributes.position.count;
+  if (header[0] !== 0x43435402 || header[body === "man" ? 1 : 2] !== count || data.byteLength !== header[3]) return;
+  const size = (vertices: number) => 8 + Math.ceil(vertices * 18 / 4) * 4;
+  const start = 16 + (body === "woman" ? 3 * size(header[1]) : 0)
+    + ["ordinary", "sturdy", "slight"].indexOf(build) * size(count);
+  if (start + size(count) > data.byteLength) return;
+  const [inflate, height] = new Float32Array(data, start, 2);
+  const geometry = mesh.geometry;
+  geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(data, start + 8, count * 3), 3));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(data, start + 8 + count * 12, count * 3), 3, true));
+  for (const [i, name] of ["cloth", "clothOver", "clothEdge"].entries()) {
+    geometry.setAttribute(name, new THREE.BufferAttribute(new Uint8Array(data, start + 8 + count * (15 + i), count), 1));
+  }
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return { inflate, height };
+}
+
+// Keep one skeleton and one set of vertex attributes per build. The distant meshes are
+// subsets of the same production assets and use exactly the same animations and wardrobe.
+function registerLevels(loaded: Assets) {
+  const data = loaded.baked;
+  if (!data || data.byteLength < 16) return;
+  const header = new Uint32Array(data, 0, 4);
+  if (header[0] !== 0x43435402 || data.byteLength !== header[3]) return;
+  const size = (n: number) => 8 + Math.ceil(n * 18 / 4) * 4;
+  let offset = 16 + 3 * (size(header[1]) + size(header[2]));
+  const view = new DataView(data);
+  const sources = [...loaded.pristine.values(), ...Array.from(loaded.hair.values(), mesh => mesh.geometry)];
+  for (const source of sources) {
+    const levels: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 2; i++) {
+      if (offset + 8 > data.byteLength) return;
+      // A mesh with an odd number of triangles ends on a 16-bit boundary.
+      const vertices = view.getUint32(offset, true), count = view.getUint32(offset + 4, true);
+      offset += 8;
+      if (vertices !== source.attributes.position.count || offset + count * 2 > data.byteLength) return;
+      const geometry = new THREE.BufferGeometry();
+      geometry.attributes = source.attributes;
+      geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(data, offset, count), 1));
+      offset += count * 2;
+      levels.push(geometry);
+    }
+    loaded.levels.set(source, levels);
+  }
+}
 
 /** One prepared body per sex and build, made on first use; every person of that kind clones it and shares geometry. */
 function kindOf(loaded: Assets, body: "man" | "woman", build: Build): Kind {
@@ -408,8 +205,16 @@ function kindOf(loaded: Assets, body: "man" | "woman", build: Build): Kind {
     if (!(object instanceof THREE.SkinnedMesh)) return;
     object.skeleton.update();
     if (/Superhero/i.test((object.material as THREE.Material).name)) {
-      object.geometry = loaded.pristine.get(body)!.clone();
-      prepared = prepareBody(object, build, body);
+      const source = loaded.pristine.get(body)!;
+      object.geometry = source.clone();
+      prepared = readBody(loaded.baked, object, build, body) ?? prepareBody(object, build, body);
+      const levels = loaded.levels.get(source);
+      if (levels) loaded.levels.set(object.geometry, levels.map(level => {
+        const geometry = new THREE.BufferGeometry();
+        geometry.attributes = object.geometry.attributes;
+        geometry.setIndex(level.index);
+        return geometry;
+      }));
     }
   });
   const kind = { scene, ...prepared };
@@ -419,8 +224,10 @@ function kindOf(loaded: Assets, body: "man" | "woman", build: Build): Kind {
 
 function loadAssets() {
   const loader = modelLoader();
-  assets ??= Promise.all(["man", "woman", "hair", "motion"].map((name) => loader.loadAsync(`${path}${name}.glb`)))
-    .then(([man, woman, hair, motion]) => {
+  assets ??= Promise.all([
+    Promise.all(["man", "woman", "hair", "motion"].map((name) => loader.loadAsync(`${path}${name}.glb`))),
+    fetch("/models/city-view/bodies.bin").then(response => response.ok ? response.arrayBuffer() : undefined).catch(() => undefined),
+  ]).then(([[man, woman, hair, motion], baked]) => {
       const pristine = new Map<string, THREE.BufferGeometry>();
       for (const [name, model] of [["man", man], ["woman", woman]] as const) {
         model.scene.traverse((object) => {
@@ -431,7 +238,9 @@ function loadAssets() {
       hair.scene.updateMatrixWorld(true);
       hair.scene.traverse((object) => { if (object instanceof THREE.SkinnedMesh) hairs.set(object.name, object); });
       const clips = new Map(motion.animations.map((clip) => [clip.name, clip]));
-      const loaded: Assets = { models: { man, woman }, pristine, kinds: new Map(), hair: hairs, clips, seat: .46 };
+      const loaded: Assets = { baked, levels: new Map(), models: { man, woman }, pristine, kinds: new Map(), hair: hairs, clips, seat: .46 };
+      // Corrupt optional LOD data must never displace the production GLBs.
+      try { registerLevels(loaded); } catch { loaded.levels.clear(); }
       const ordinary = kindOf(loaded, "man", "ordinary");
       // How high the hips sit in the seated clip, so seated people land on their seat.
       const sitting = clips.get("Sitting_Idle_Loop");
@@ -461,7 +270,7 @@ const shared = {
 function fasten(bone: THREE.Bone, object: THREE.Object3D, at: THREE.Vector3) {
   bone.add(object);
   object.position.copy(bone.worldToLocal(at.clone()));
-  object.quaternion.copy(bone.getWorldQuaternion(new THREE.Quaternion()).invert());
+  object.quaternion.copy(bone.getWorldQuaternion(scratch.world).invert());
 }
 
 /** The block figure's joints, and the rotations its own walk / sit / work calls last set on them. */
@@ -478,6 +287,9 @@ export type Pose = { clip: string; cycle?: number; seat?: number; busy?: boolean
 type Held = { object: THREE.Object3D; base: THREE.Vector3; applied: THREE.Vector3 };
 type Dressed = {
   root: THREE.Group;
+  level: number;
+  parts: { mesh: THREE.SkinnedMesh; levels: THREE.BufferGeometry[] }[];
+  details: THREE.Object3D[];
   mixer: THREE.AnimationMixer;
   action?: THREE.AnimationAction;
   clip?: string;
@@ -495,6 +307,7 @@ type Dressed = {
 };
 type Limb = { upper: THREE.Bone; lower: THREE.Bone; hand: THREE.Bone; side: number };
 type Entry = {
+  spot: THREE.Vector3;
   anchor: THREE.Group;
   stand: THREE.Object3D[];
   rig: Rig;
@@ -564,12 +377,19 @@ const props = {
 const handOffset = new THREE.Vector3(0, -.205, .017);
 const scratch = {
   a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(),
-  q: new THREE.Quaternion(), body: new THREE.Quaternion(), parent: new THREE.Quaternion(), e: new THREE.Euler(),
+  world: new THREE.Quaternion(), q: new THREE.Quaternion(), body: new THREE.Quaternion(), parent: new THREE.Quaternion(), e: new THREE.Euler(),
 };
 
-/** One per ModelKit (full tier). Spawns dressed bodies for registered block figures and poses them each tick. */
+/** One per ModelKit. Spawns dressed bodies for visible actors and poses them each tick. */
 export class People {
+  constructor(private readonly city = false) {}
   private readonly entries: Entry[] = [];
+  private readonly visiblePeople: Entry[] = [];
+  private readonly neighbors = new Map<number, Entry[]>();
+  private readonly screen = new THREE.Vector3();
+  private loading = false;
+  private failed = false;
+  get ready() { return !this.loading || !!this.loaded || this.failed; }
   private loaded?: Assets;
   private disposed = false;
   private time = 0;
@@ -577,20 +397,18 @@ export class People {
   onReady?: () => void;
 
   add(anchor: THREE.Group, stand: THREE.Object3D[], rig: Rig, look: Look, build: number) {
-    const entry: Entry = { anchor, stand, rig, look, build, phase: (anchor.id * 1.618) % 7, pose: { clip: "Idle_Loop" },
+    const entry: Entry = { spot: new THREE.Vector3(), anchor, stand, rig, look, build, phase: (anchor.id * 1.618) % 7, pose: { clip: "Idle_Loop" },
       held: [], worn: [], ready: [], gone: false,
       social: { distance: Infinity, before: Infinity, yaw: 0, pitch: 0, waveAt: -Infinity, waveAgain: 0, scripted: false } };
     this.entries.push(entry);
-    if (this.loaded) this.spawn(entry);
-    else void loadAssets().then((loaded) => {
-      if (this.disposed) return;
-      this.loaded = loaded;
-      for (const item of this.entries) if (!item.dressed && !item.gone) this.spawn(item);
-      this.onReady?.();
-    }).catch((error: unknown) => {
-      // Block figures stay in place if the dressed bodies cannot load; say why while developing.
-      if (process.env.NODE_ENV !== "production") console.warn("[CertCity people]", error);
-    });
+    if (!this.failed) {
+      for (const object of stand) {
+        object.userData.actorFallback = true;
+        object.visible = false;
+      }
+      if (!this.loaded) this.requestBodies();
+      else if (!this.city) this.spawn(entry);
+    }
     return {
       pose: (pose: Pose) => { entry.pose = pose; },
       /** A prop the person carries: it keeps its place relative to the hands. */
@@ -600,11 +418,30 @@ export class People {
       /** A block-figure part (badge, apron, hat) that the dressed body replaces with its own. */
       wear: (object: THREE.Object3D) => {
         entry.worn.push(object);
-        if (entry.dressed) object.visible = false;
+        if (!this.failed) object.visible = false;
       },
       /** Runs once the dressed body has replaced the block figure (immediately if it already has). */
       whenDressed: (run: () => void) => { if (entry.dressed) run(); else entry.ready.push(run); },
     };
+  }
+
+  private requestBodies() {
+    if (this.loading) return;
+    this.loading = true;
+    void loadAssets().then((loaded) => {
+      if (this.disposed) return;
+      this.loaded = loaded;
+      if (!this.city) for (const item of this.entries) if (!item.dressed && !item.gone) this.spawn(item);
+      this.onReady?.();
+    }).catch((error: unknown) => {
+      if (this.disposed) return;
+      this.failed = true;
+      for (const item of this.entries) {
+        if (!item.dressed) for (const object of [...item.stand, ...item.worn]) object.visible = true;
+      }
+      console.warn("[CertCity] Character assets unavailable. Showing fallback figures.", error);
+      this.onReady?.();
+    });
   }
 
   private spawn(entry: Entry) {
@@ -614,6 +451,8 @@ export class People {
     const scene = cloneSkeleton(kind.scene);
     scene.updateMatrixWorld(true);
     const materials: THREE.Material[] = [];
+    const parts: Dressed["parts"] = [];
+    const details: THREE.Object3D[] = [];
     const hairTint = ratio(look.hair, hairReference);
     let skeleton: THREE.Skeleton | undefined;
     scene.traverse((object) => {
@@ -678,6 +517,7 @@ export class People {
       const bridge = new THREE.Mesh(shared.box, frame);
       bridge.scale.set(.024, .004, .004);
       glasses.add(bridge);
+      details.push(glasses);
       fasten(head, glasses, new THREE.Vector3(0, top * (woman ? .935 : .94), woman ? .098 : .104));
     }
     if (chest && look.backpack) {
@@ -695,7 +535,12 @@ export class People {
       if (!(object instanceof THREE.Mesh)) return;
       object.castShadow = false;
       object.receiveShadow = true;
-      if (object instanceof THREE.SkinnedMesh) object.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.25);
+      if (object instanceof THREE.SkinnedMesh) {
+        object.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.25);
+        const levels = loaded.levels.get(object.geometry);
+        if (levels) parts.push({ mesh: object, levels: [...levels, object.geometry] });
+        else if (!/Superhero/i.test(object.material.name) && object.material !== hairMaterial) details.push(object);
+      }
     });
     // Which dressed arm matches which block arm: both face +z, so match the side they sit on.
     const side = (name: string) => Math.sign(bones.get(name)?.getWorldPosition(scratch.a).x ?? 0);
@@ -725,7 +570,7 @@ export class People {
     };
     const [armL, armR] = [limb("l"), limb("r")];
     const [right, left] = (armL?.side ?? 1) < 0 ? [armL, armR] : [armR, armL];
-    entry.dressed = { root, mixer, materials, head, follow, hands: ["hand_l", "hand_r"].map((name) => bones.get(name)!).filter(Boolean), right, left };
+    entry.dressed = { root, level: 2, parts, details, mixer, materials, head, follow, hands: ["hand_l", "hand_r"].map((name) => bones.get(name)!).filter(Boolean), right, left };
     // Everyday things in hand, unless the scene already gave this person something to carry.
     if (look.carry && !entry.held.length) {
       const prop = props[look.carry]();
@@ -775,7 +620,7 @@ export class People {
     if (!bone || Math.abs(x) + Math.abs(y) + Math.abs(z) < .002) return;
     entry.anchor.getWorldQuaternion(scratch.body);
     scratch.q.setFromEuler(scratch.e.set(x, y, z)).premultiply(scratch.body).multiply(scratch.parent.copy(scratch.body).invert());
-    const world = bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(scratch.q);
+    const world = bone.getWorldQuaternion(scratch.world).premultiply(scratch.q);
     bone.parent!.getWorldQuaternion(scratch.parent);
     bone.quaternion.copy(scratch.parent.invert().multiply(world));
     bone.updateMatrixWorld(true);
@@ -790,7 +635,7 @@ export class People {
     const free = !pose.busy && !entry.held.length && !social.scripted;
     const dt = Math.min(.1, Math.max(0, time - this.time));
     // Phones come out when standing alone, and now and then mid-walk; a nearby person pulls the eyes up.
-    const phoneOut = Boolean(dressed.phone) && free && !chatting && social.distance > 1.3 &&
+    const phoneOut = dressed.level > 0 && Boolean(dressed.phone) && free && !chatting && social.distance > 1.3 &&
       (!walking || Math.sin(time * .23 + entry.phase * 3) > .2);
     // Head: towards the nearest person in front of them, down at a phone, or a slow look around.
     let yaw = .32 * Math.sin(time * .29 + entry.phase * 2.1), pitch = .05 * Math.sin(time * .41 + entry.phase);
@@ -824,13 +669,13 @@ export class People {
       this.nudge(entry, right.upper, -.42, 0, -.12 * Math.sign(right.side || -1));
       this.nudge(entry, right.lower, -1.75, 0, 0);
     }
-    if (left && dressed.coffee && free && !seated) {
+    if (left && dressed.level > 0 && dressed.coffee && free && !seated) {
       this.nudge(entry, left.upper, -.18, 0, 0);
       this.nudge(entry, left.lower, -1.25, 0, 0);
     }
     if (dressed.phone) dressed.phone.visible = phoneOut;
-    if (dressed.coffee) dressed.coffee.visible = free;
-    if (dressed.bag) dressed.bag.visible = free && !seated;
+    if (dressed.coffee) dressed.coffee.visible = dressed.level > 0 && free;
+    if (dressed.bag) dressed.bag.visible = dressed.level > 0 && free && !seated;
     this.place(dressed, dressed.phone, right?.hand, 0, .03, .04, -2.2);
     this.place(dressed, dressed.coffee, left?.hand, 0, .06, .02, 0);
     this.place(dressed, dressed.bag, right?.hand, 0, -.2, 0, 0);
@@ -870,7 +715,7 @@ export class People {
       if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < .002) continue;
       // The change, expressed in the person's frame, applied to the bone in world space about its own pivot.
       scratch.q.setFromEuler(scratch.e.set(dx, dy, dz)).premultiply(scratch.body).multiply(scratch.parent.copy(scratch.body).invert());
-      const world = bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(scratch.q);
+      const world = bone.getWorldQuaternion(scratch.world).premultiply(scratch.q);
       bone.parent!.getWorldQuaternion(scratch.parent);
       bone.quaternion.copy(scratch.parent.invert().multiply(world));
       bone.updateMatrixWorld(true);
@@ -904,21 +749,50 @@ export class People {
   }
 
   /** Pose every dressed body for this frame. */
-  tick(time: number) {
-    if (!this.loaded) return;
-    const live = this.entries.filter((entry) => entry.dressed && entry.anchor.visible && entry.anchor.parent);
-    const spots = live.map((entry) => entry.anchor.getWorldPosition(new THREE.Vector3()));
-    for (const [i, entry] of live.entries()) {
-      const { social } = entry;
+  tick(time: number, camera?: THREE.Camera, pixelsPerUnit = Infinity) {
+    const { visiblePeople: live, neighbors, screen } = this;
+    live.length = 0;
+    for (const bucket of neighbors.values()) bucket.length = 0;
+    const cell = (x: number, z: number) => Math.floor(x / glanceRange) * 4096 + Math.floor(z / glanceRange);
+    for (const entry of this.entries) {
+      if (!entry.anchor.visible || !entry.anchor.parent) continue;
+      const spot = entry.anchor.getWorldPosition(entry.spot);
+      if (this.city && camera) {
+        screen.copy(spot).project(camera);
+        if (Math.abs(screen.x) > 1.22 || Math.abs(screen.y) > 1.36 || Math.abs(screen.z) > 1) continue;
+        if (this.loaded && !entry.dressed) this.spawn(entry);
+      }
+      if (!entry.dressed) continue;
+      const dressed = entry.dressed;
+      const pixels = pixelsPerUnit * 1.41 * entry.anchor.scale.y;
+      const level = pixels >= (dressed.level === 2 ? 70 : 81) ? 2
+        : pixels >= (dressed.level >= 1 ? 39 : 46) ? 1 : 0;
+      if (level !== dressed.level) {
+        dressed.level = level;
+        for (const { mesh, levels } of dressed.parts) mesh.geometry = levels[level];
+        for (const detail of dressed.details) detail.visible = level > 0;
+      }
+      live.push(entry);
+      const key = cell(spot.x, spot.z);
+      if (!neighbors.has(key)) neighbors.set(key, []);
+      neighbors.get(key)!.push(entry);
+    }
+    for (const entry of live) {
+      const { social, spot } = entry;
       social.before = social.distance;
       social.distance = Infinity;
       social.near = undefined;
-      for (const [j, other] of live.entries()) {
-        if (i === j) continue;
-        const gap = Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z);
-        if (gap < social.distance && Math.abs(spots[i].y - spots[j].y) < 1) {
-          social.distance = gap;
-          social.near = other;
+      const center = cell(spot.x, spot.z);
+      for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) {
+        const bucket = neighbors.get(center + x * 4096 + z);
+        if (!bucket) continue;
+        for (const other of bucket) {
+          if (other === entry || Math.abs(spot.y - other.spot.y) >= 1) continue;
+          const gap = Math.hypot(spot.x - other.spot.x, spot.z - other.spot.z);
+          if (gap < glanceRange && gap < social.distance) {
+            social.distance = gap;
+            social.near = other;
+          }
         }
       }
       // Friendly walkers wave as they come within reach of someone, at most every so often.
@@ -940,6 +814,9 @@ export class People {
       entry.dressed.mixer.stopAllAction();
       entry.dressed.mixer.uncacheRoot(entry.dressed.mixer.getRoot());
       entry.dressed.materials.forEach((material) => material.dispose());
+      entry.dressed.root.traverse(node => {
+        if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose();
+      });
       entry.dressed.root.removeFromParent();
     }
     this.entries.length = 0;

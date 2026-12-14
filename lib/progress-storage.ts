@@ -138,3 +138,8 @@ export function subscribeToProgress(listener: (key: string | null, local: boolea
     window.removeEventListener("storage", onStorage);
   };
 }
+
+/** Whether the last write is durable on this device. This does not attest to cloud delivery. */
+export function progressStored(key: string) {
+  return !userId || !unsaved.has(accountKey(userId, key));
+}

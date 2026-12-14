@@ -7,6 +7,7 @@
 // the evidence, and one question has three direct answers; the room marks where each would act. Then card Version 4,
 // one setting per page, opening on Version 3's normal week; then month-end, four weeks from Version 4 beside Version 3,
 // opening on a guess about which limit it comes closest to. The pass answers in 3D (lib/scene/recipe-room.ts).
+import { useSetupDraft } from "./use-activity-draft";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -318,7 +319,7 @@ function TalkCard({ initial, configured, save, onScene, onMonth, footer, stages,
   save: (card: Card, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onMonth: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Card>(initial);
+  const [draft, setDraft] = useSetupDraft<Card>(pack.id, initial);
   const [viewing, setViewing] = useState<LineId>("refund");
   const [ran, setRan] = useState<{ card: Card; result: DayResult<Plate>; version: number } | null>(null);
   const playback = usePlayback(ran?.result.steps ?? null, 800);

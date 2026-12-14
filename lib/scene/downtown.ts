@@ -213,16 +213,16 @@ function block(kit: ModelKit, parent: THREE.Group, { x, z, w, d, floors, color, 
         const y = base + (floor + .47) * story;
         const paneWidth = pitch * (style === "glass" ? .89 : .59);
         const paneHeight = story * (style === "glass" ? .81 : .66);
-        kit.box(face, [u, y, .018], [paneWidth + .081, paneHeight + .075, .056], windowColors[0]).castShadow = false;
-        const pane = kit.box(face, [u, y, .058], [paneWidth, paneHeight, .051], windowColors[Math.floor(rand() * 3.4)]);
+        kit.pane(face, [u, y, .018], [paneWidth + .081, paneHeight + .075, .056], windowColors[0]).castShadow = false;
+        const pane = kit.pane(face, [u, y, .058], [paneWidth, paneHeight, .051], windowColors[Math.floor(rand() * 3.4)]);
         pane.castShadow = false;
         pane.userData.glow = background ? .8 : 1;
         if (!background || style === "glass") {
-          kit.box(face, [u, y, .093], [paneWidth, .044, .032], style === "glass" ? stone : windowColors[0]).castShadow = false;
+          kit.pane(face, [u, y, .093], [paneWidth, .044, .032], style === "glass" ? stone : windowColors[0]).castShadow = false;
         }
         if (style !== "glass") {
           kit.box(face, [u, y - paneHeight / 2 - .045, .068], [paneWidth + .16, .079, .178], background ? ledge : stone).castShadow = !background;
-          if (style === "warehouse") {
+          if (style === "warehouse" && !kit.lean) {
             const arch = kit.cylinder(face, [u, y + paneHeight * .39, .024], paneWidth + .14, .087, stone);
             arch.rotation.x = Math.PI / 2;
             arch.scale.z *= .48;
@@ -233,11 +233,18 @@ function block(kit: ModelKit, parent: THREE.Group, { x, z, w, d, floors, color, 
       }
       const storefront = angle === 0 || angle === -Math.PI / 2;
       kit.box(face, [u, .66, .05], [pitch * .81, 1.11, .112], stone);
-      kit.box(face, [u, .74, .118], [pitch * .69, .89, .057], windowColors[storefront ? 1 + (bay % 3) : 0]);
+      kit.pane(face, [u, .74, .118], [pitch * .69, .89, .057], windowColors[storefront ? 1 + (bay % 3) : 0]);
       if (!storefront) continue;
       kit.box(face, [u, .745, .156], [.047, .9, .059], windowColors[0]);
       kit.box(face, [u, .931, .159], [pitch * .66, .047, .056], windowColors[0]);
     }
+  }
+  if (!background && style === "commercial") {
+    // A stepped limestone crown, copper cap and recessed grille on the lift shaft.
+    const crown = kit.group(building, [w * .21, top, -d * .2]);
+    kit.box(crown, [0, .47, 0], [2.25, .92, 1.63], stone);
+    kit.box(crown, [0, .96, 0], [2.45, .16, 1.82], kit.material("#64877d"));
+    for (const y of [.29, .47, .65]) kit.pane(crown, [0, y, .824], [1.6, .084, .02], kit.material("#686259"));
   }
   if (name && accent) {
     const fabric = kit.material(accent);
@@ -442,15 +449,14 @@ function olivePlaza(kit: ModelKit, parent: THREE.Group) {
 }
 
 export function addDowntown(kit: ModelKit, scene: THREE.Scene, onArtState: (state: ModelState) => void,
-  models: Pick<ReturnType<typeof import("./st-louis").stLouisExpansion>, "invalidate" | "upgradeDowntownCar" | "upgradeDowntownVan" | "upgradeDowntownWalker" | "upgradeDowntownTrees">,
+  models: Pick<ReturnType<typeof import("./st-louis").stLouisExpansion>, "invalidate" | "upgradeDowntownCar" | "upgradeDowntownVan" | "upgradeDowntownTrees">,
 ): Environment {
   const streets = new THREE.Group();
   const center = new THREE.Group();
   const surrounding = new THREE.Group();
   const actors = new THREE.Group();
   const cornerFallback = new THREE.Group();
-  const peopleFallback = { sofia: new THREE.Group(), micah: new THREE.Group() };
-  scene.add(streets, center, surrounding, actors, cornerFallback, peopleFallback.sofia, peopleFallback.micah);
+  scene.add(streets, center, surrounding, actors, cornerFallback);
   const streetTraffic = downtownStreets(kit, streets, actors);
   const sites = [
     landmark("park-pacific", 50.9, -10.25, 11.8, 13.12, 16.65),
@@ -558,7 +564,7 @@ export function addDowntown(kit: ModelKit, scene: THREE.Scene, onArtState: (stat
     if (replacesTree) cornerTrees.push([x, z, size, seed]);
     else streetTrees.push({ x, z, size: size * .93 });
   }
-  kit.batch(models.upgradeDowntownTrees(scene, streetTrees));
+  models.upgradeDowntownTrees(scene, streetTrees);
   const parked = new THREE.Group();
   scene.add(parked);
   const parking = [
@@ -571,7 +577,7 @@ export function addDowntown(kit: ModelKit, scene: THREE.Scene, onArtState: (stat
     car.position.set(x, .065, z);
     car.rotation.y = rotation;
     car.scale.setScalar(.76);
-    return models.upgradeDowntownCar(car, index % 3 === 0 ? "crossover" : "sedan", color);
+    return models.upgradeDowntownCar(car, index % 3 === 0 ? "crossover" : "sedan", color, true);
   });
   // Parked cars never move: once every model is in, fold them into one mesh per material (paint colours baked).
   const parkedMerged: THREE.Mesh[] = [];
@@ -589,7 +595,7 @@ export function addDowntown(kit: ModelKit, scene: THREE.Scene, onArtState: (stat
   kit.batch(center);
   kit.batch(surrounding);
   const streetLife = oliveStreetLife(kit, scene, models.upgradeDowntownVan, models.invalidate);
-  const oliveCorner = loadOliveCorner(scene, cornerFallback, peopleFallback, (state) => {
+  const oliveCorner = loadOliveCorner(scene, cornerFallback, (state) => {
     placeholders.removeFromParent();
     const ready = state === "ready";
     if (!ready) {
@@ -605,7 +611,7 @@ export function addDowntown(kit: ModelKit, scene: THREE.Scene, onArtState: (stat
     oliveTilework(kit, scene, ready ? .051 : .079);
     streetLife.setCornerArt(ready);
     onArtState(state);
-  }, models.invalidate, !kit.lean && !kit.people);
+  }, models.invalidate, kit.lean);
   const plazaLife = plazaVisitors(kit, scene);
   const plazaRipples = waterRipples(kit, scene, [[52.02, .338, 11.12, .92], [52.26, .339, 11.05, 1.13]]);
 
@@ -625,7 +631,6 @@ export function addDowntown(kit: ModelKit, scene: THREE.Scene, onArtState: (stat
   const moving = routes.flatMap((path, row) => (kit.lean ? [0] : [0, 1]).map((i) => {
     const colorIndex = (row + i * 3) % clothes.length;
     const citizen = makePerson(kit, actors, clothes[colorIndex], .80 + i * .11, colorIndex, .91 + (row % 3)*.1);
-    if (i === 0) models.upgradeDowntownWalker(citizen.person, row);
     const walk = followRoute(path, .85 + i * .23, row * 4.1 + i * 14.2);
     return (time: number) => {
       walk(time, citizen.person);
@@ -633,7 +638,7 @@ export function addDowntown(kit: ModelKit, scene: THREE.Scene, onArtState: (stat
     };
   }));
   for (const [i, x, z, parent] of [
-    [1, 36.73, 17.55, peopleFallback.micah], [4, 53.84, -3.06, peopleFallback.sofia], [5, 28.2, 16.6, actors],
+    [1, 36.73, 17.55, actors], [4, 53.84, -3.06, actors], [5, 28.2, 16.6, actors],
   ] as const) {
     const citizen = makePerson(kit, parent, clothes[i], .84, i);
     citizen.person.position.set(x, .07, z);
@@ -678,10 +683,10 @@ export function addDowntown(kit: ModelKit, scene: THREE.Scene, onArtState: (stat
     landmarks: sites,
     conversations: [streetLife.conversation],
     setAssignmentComplete: streetLife.setExhibitOpen,
+    detail: oliveCorner.detail,
     update(time) {
       moving.forEach((move) => move(time));
       streetTraffic.update(time);
-      oliveCorner.update(time);
       streetLife.update(time);
       plazaLife(time);
       plazaRipples.update(time);

@@ -1,16 +1,19 @@
+import { useActivityDraft } from "../use-activity-draft";
 import { ArrowRight, Check, ChevronDown, Clock3, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
+import type { TodayItem } from "../../lib/today/plan";
+import type { TodayView } from "../today/use-today";
 import { places } from "../../lib/world";
 import { previewConversations } from "../../lib/city-dialogue";
 import { IllustratedPortrait } from "../illustrated-portrait";
 import { trackPracticeHref, tracks, trackTitle } from "../../lib/claude/blueprints";
 import { availableProviders } from "../../lib/certifications/providers";
 import { decemberVersion, examGuideLabel } from "../../lib/claude/december-blueprints";
-import { readReadiness, readinessKey } from "../../lib/claude/readiness";
-import { objectiveCoverage } from "../../lib/claude/curriculum";
-import { guideCityHref } from "../../lib/claude/curriculum/city-guide";
+import { readinessKey } from "../../lib/claude/progress-keys";
+import type { objectiveCoverage } from "../../lib/claude/curriculum";
+import { guideCityHref } from "../../lib/claude/curriculum/city-placements";
 import { subscribeToProgress } from "../../lib/progress-storage";
 import type { Track } from "../../lib/claude/blueprints";
 import { missionMappings } from "../../lib/claude/missions";
@@ -64,7 +67,8 @@ const fitQuestions = [
  * each track's audience, so other providers' exams can join the list without new logic.
  */
 function ExamFit({ onSelect }: { onSelect: (track: Track) => void }) {
-  const [answers, setAnswers] = useState<Partial<Record<(typeof fitQuestions)[number]["id"], boolean>>>({});
+  const [answers, setAnswers, clear] = useActivityDraft<Partial<Record<(typeof fitQuestions)[number]["id"], boolean>>>("exam-fit", {},
+    values => Object.values(values).every(v => typeof v === "boolean"));
   const answered = fitQuestions.every(({ id }) => answers[id] !== undefined);
   const audience = answers.lead ? "lead" : answers.design ? "design" : answers.code ? "code" : "use";
   // When two exams share an audience (CCDV-F and CCDV-P both serve people who write code), recommend the Foundations one.
@@ -81,14 +85,20 @@ function ExamFit({ onSelect }: { onSelect: (track: Track) => void }) {
     </form>
     {answered && pick && <p role="status" className="city-exam-fit-result">
       Start with <strong>{pick.code} · {pick.role} {pick.level}</strong>. {audience === "use" ? "It needs no coding, and it’s the usual first exam for students and people new to Claude." : "You can still begin with Associate if you’re new to Claude."}{" "}
-      <button type="button" className="button button-outline" onClick={() => onSelect(pick)}>Choose {pick.code}</button>
+      <button type="button" className="button button-outline" onClick={() => { clear(); onSelect(pick); }}>Choose {pick.code}</button>
     </p>}
   </details>;
 }
 
-export function MissionJournal({ dialog, track, records, legacy, progress, currentGuide = false, requestedMission, dispatchDueAt, onMission, onStudy, onChangeTrack, onToggleProgress }: {
+export function MissionJournal({ nextId, resume, sampling, today, onToday, onImpact, dialog, track, records, legacy, progress, currentGuide = false, requestedMission, dispatchDueAt, onMission, onStudy, onChangeTrack, onToggleProgress }: {
   dialog: RefObject<HTMLDialogElement | null>;
   track: Track;
+  nextId?: string;
+  resume: boolean;
+  sampling: boolean;
+  today: TodayView | null;
+  onToday: (item: TodayItem) => void;
+  onImpact: () => void;
   records: PortfolioRecords;
   legacy: ReadonlySet<string>;
   progress: boolean;
@@ -101,6 +111,8 @@ export function MissionJournal({ dialog, track, records, legacy, progress, curre
   onToggleProgress?: () => void;
 }) {
   const [now, setNow] = useState(0);
+  const [coverage, setCoverage] = useState<ReturnType<typeof objectiveCoverage>>([]);
+  const [unavailable, setUnavailable] = useState(false);
   const [guidePracticed, setGuidePracticed] = useState<string[]>([]);
   useEffect(() => {
     const refresh = () => setNow(Date.now());
@@ -114,11 +126,20 @@ export function MissionJournal({ dialog, track, records, legacy, progress, curre
     };
   }, [dialog]);
   useEffect(() => {
-    if (!currentGuide) return;
-    const refresh = () => setGuidePracticed(readReadiness(track)?.guide ?? []);
-    refresh();
-    return subscribeToProgress((key) => { if (key === readinessKey(track) || key === null) refresh(); });
-  }, [currentGuide, track]);
+    if (!currentGuide || !progress) return;
+    let live = true;
+    let unsubscribe: (() => void) | undefined;
+    setCoverage([]);
+    setUnavailable(false);
+    void Promise.all([import("../../lib/claude/readiness"), import("../../lib/claude/curriculum")]).then(([reader, guide]) => {
+      if (!live) return;
+      setCoverage(guide.objectiveCoverage(track, decemberVersion));
+      const refresh = () => setGuidePracticed(reader.readReadiness(track)?.guide ?? []);
+      refresh();
+      unsubscribe = subscribeToProgress((key) => { if (key === readinessKey(track) || key === null) refresh(); });
+    }).catch(() => { if (live) setUnavailable(true); });
+    return () => { live = false; unsubscribe?.(); };
+  }, [currentGuide, track, progress]);
   useEffect(() => {
     const journal = dialog.current;
     if (!requestedMission || !journal) return;
@@ -130,6 +151,13 @@ export function MissionJournal({ dialog, track, records, legacy, progress, curre
     });
     return () => cancelAnimationFrame(frame);
   }, [dialog, requestedMission]);
+  useEffect(() => {
+    if (dialog.current?.open) {
+      dialog.current.scrollTop = 0;
+      const body = dialog.current.querySelector(".dialog-body");
+      if (body) body.scrollTop = 0;
+    }
+  }, [progress, dialog]);
   const evidence = portfolioEvidence(track, records, legacy);
   const schedule = evidence.missions.flatMap((mission) => {
     const record = records[mission.id];
@@ -142,7 +170,16 @@ export function MissionJournal({ dialog, track, records, legacy, progress, curre
   const completed = evidence.completed;
   const locked = evidence.missions.filter((mission) => !missionCompleted(mission, records, legacy) && (unmetMissions(mission, records, legacy).length || missingExpertise(mission, records).length));
   const heading = progress ? "Progress" : "Missions";
-  const next = available[0];
+  const daily = today?.items.find(item => !item.done);
+  const plannedTask = !resume && daily && (daily.action.type !== "mission" || daily.action.study) ? daily : null;
+  const next = plannedTask ? undefined : evidence.missions.find(m => m.id === nextId && !missionCompleted(m, records, legacy)) ?? available[0];
+  const alsoToday = resume && daily && (daily.action.type !== "mission" || daily.action.study || daily.action.missionId !== next?.id) ? daily : null;
+  const plannedId = alsoToday?.action.type === "mission" ? alsoToday.action.missionId : null;
+  const other = available.filter(m => m !== next && m.id !== plannedId);
+  const later = locked.filter(m => m !== next);
+  const ready = today?.readiness;
+  const guideSkills = coverage.flatMap(domain => domain.skills);
+  const practiced = guideSkills.filter(skill => guidePracticed.includes(skill.id)).length;
   const portraitOf = (placeId: string) => previewConversations[placeId as keyof typeof previewConversations]?.portrait;
 
   /** One mission: the person who needs you, what they need, and where. The row is the button (GOV.UK task list). */
@@ -198,13 +235,25 @@ export function MissionJournal({ dialog, track, records, legacy, progress, curre
         <button className="icon-button" type="button" aria-label={`Close ${heading.toLowerCase()}`} onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button>
       </header>
       <div className="dialog-body mission-journal-body">
-        {/* The numbers that matter, as a sentence, with one meter: not a row of stat tiles. */}
         <div className="journal-summary">
-          <p><strong>{completed.length} of {evidence.missions.length}</strong> missions done. <strong>{evidence.applied.size} of {total}</strong> exam objectives
-            {currentGuide ? " from the July guide" : ""} practiced in the city, <strong>{evidence.demonstrated.size}</strong> right first time.</p>
-          {meter(evidence.applied.size, evidence.demonstrated.size, total, "All objectives")}
-          <p className="journal-guide">{examGuideLabel(track, currentGuide ? decemberVersion : undefined)}</p>
+          <p><strong>{completed.length} of {evidence.missions.length}</strong> missions complete{today?.streak ? ` · ${today.streak} day streak` : ""}</p>
+          <progress aria-label="Completed missions" value={completed.length} max={evidence.missions.length} />
+          {sampling ? <p>Exploring this track. <button className="button button-text" onClick={onChangeTrack}>Choose your exam</button></p>
+            : <p className="journal-guide">{examGuideLabel(track, currentGuide ? decemberVersion : undefined)}</p>}
         </div>
+        {progress && <>
+          {ready && ready.version === (currentGuide ? decemberVersion : "july-2026") && <section className="readiness-report">
+            <h3>{ready.met ? "Practice benchmark met" : "Readiness milestones"}</h3>
+            <ul>{([["Timed exam", ready.timed], ["Practical lab", ready.practical], ["City skills", ready.city], ["Retention check", ready.retention]] as const).map(([label, met]) =>
+              <li data-met={met} key={label}><span aria-hidden="true">{met ? "✓" : "○"}</span>{label}<span className="sr-only">{met ? " complete" : " still needed"}</span></li>)}</ul>
+            {ready.weak.length > 0 && <p>Focus next on {ready.weak[0]}.</p>}
+          </section>}
+          <div className="progress-links">
+            {next && <button type="button" className="button button-primary" onClick={() => onMission(next)}>{resume ? "Resume" : "Start"} · {next.title}</button>}
+            {plannedTask && <button type="button" className="button button-primary" onClick={() => onToday(plannedTask)}>{plannedTask.label}</button>}
+            <button type="button" className="button button-outline" onClick={onImpact}>See your impact on the city</button>
+          </div>
+        </>}
         {!!schedule.length && <details className="journal-section" open={schedule[0].due <= now}>
           <summary><span><strong>7-day reviews</strong><small>
             {schedule.filter(({ due }) => due <= now).length} ready, {schedule.filter(({ due }) => due > now).length} coming up
@@ -219,14 +268,21 @@ export function MissionJournal({ dialog, track, records, legacy, progress, curre
         {progress ? <>
           {currentGuide && <section className="city-guide-progress" aria-labelledby="city-guide-progress-title">
             <h3 id="city-guide-progress-title">Current exam guide practice</h3>
-            {objectiveCoverage(track, decemberVersion).map(({ id, title, skills }) => <details className="journal-section" key={id}>
+            {!guideSkills.length && <p role="status">{unavailable ? "Guide unavailable. Reopen Progress to try again." : "Loading skills…"}</p>}
+            {!!guideSkills.length && <p>{practiced} of {guideSkills.length} skills practiced</p>}
+            {coverage.map(({ id, title, skills }) => <details className="journal-section" key={id}>
               <summary><span><strong>{title}</strong><small>{skills.filter(({ id }) => guidePracticed.includes(id)).length} of {skills.length} practiced</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
               <ul className="journal-plain">{skills.map(({ id, title, missions }) => <li key={id}>
                 <span>{title}</span>{missions[0] && <a href={guideCityHref(track.id, missions[0].id, id)}>Practice in the city</a>}
               </li>)}</ul>
             </details>)}
-            <h3>July city records</h3>
+
           </section>}
+          <details className="prior-guide" open={!currentGuide}>
+          <summary>{currentGuide ? "Earlier guide · July 2026" : "City practice by domain"}</summary>
+          {currentGuide && <p>These records use July’s skill numbers. They are kept separately from your current guide.</p>}
+          <p>{evidence.applied.size} of {total} objectives practiced · {evidence.demonstrated.size} right first time</p>
+          {meter(evidence.applied.size, evidence.demonstrated.size, total, "City practice")}
           <p className="journal-legend"><span data-key="practiced" /> Practiced in the city <span data-key="right" /> Right first time</p>
           {evidence.domains.map((domain) => {
             const codes = domain.objectives.map((_, i) => `${domain.id}.${i + 1}` as const);
@@ -255,9 +311,14 @@ export function MissionJournal({ dialog, track, records, legacy, progress, curre
               </ul>
             </details>;
           })}
+          </details>
         </> : <>
-          {next ? <section className="journal-next" aria-labelledby="journal-next-title">
-            <h3 id="journal-next-title">Up next</h3>
+          {plannedTask ? <section className="journal-next"><h3>Today’s work</h3>
+            <p>{plannedTask.detail}</p>
+            <button className="button button-primary" onClick={() => onToday(plannedTask)}>{plannedTask.label} <ArrowRight size={16} /></button>
+            {rows(available)}
+          </section> : next ? <section className="journal-next" aria-labelledby="journal-next-title">
+            <h3 id="journal-next-title">{resume ? "Continue where you left off" : "Up next"}</h3>
             {(() => {
               const place = places.find(({ id }) => id === next.place)!;
               return <div className="journal-feature">
@@ -265,15 +326,18 @@ export function MissionJournal({ dialog, track, records, legacy, progress, curre
                 <div>
                   <p className="journal-feature-who">{place.person} · {place.shortName}</p>
                   <p className="journal-feature-title">{next.title}</p>
-                  <button type="button" className="button button-primary" onClick={() => onMission(next)}>Start mission <ArrowRight size={16} aria-hidden="true" /></button>
+                  <button type="button" className="button button-primary" onClick={() => onMission(next)}>{resume ? "Resume mission" : "Start mission"} <ArrowRight size={16} aria-hidden="true" /></button>
                 </div>
               </div>;
             })()}
-            {available.length > 1 && rows(available.slice(1))}
+            {alsoToday && <button className="button button-outline" type="button" onClick={() => onToday(alsoToday)}>
+              Today’s plan · {alsoToday.label} <ArrowRight size={16} aria-hidden="true" />
+            </button>}
+            {other.length > 0 && rows(other)}
           </section> : <p className="journal-empty">Every mission open to you is done. Later missions are below, and the practice exam is ready when you are.</p>}
-          {!!locked.length && <details className="journal-section" open={locked.some(({ id }) => requestedMission === id) || undefined}>
-            <summary><span><strong>Later missions</strong><small>{locked.length} more · open any time</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
-            {rows(locked, true)}
+          {!!later.length && <details className="journal-section" open={later.some(({ id }) => requestedMission === id) || undefined}>
+            <summary><span><strong>Later missions</strong><small>{later.length} more · open any time</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
+            {rows(later, true)}
           </details>}
           {!!completed.length && <details className="journal-section">
             <summary><span><strong>Done</strong><small>{completed.length} {completed.length === 1 ? "mission" : "missions"}</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
@@ -282,7 +346,7 @@ export function MissionJournal({ dialog, track, records, legacy, progress, curre
         </>}
         <footer className="journal-footer">
           <Link className="button button-text" href={trackPracticeHref(track)} prefetch={false}>Practice exams and lessons</Link>
-          <button type="button" className="button button-text" onClick={onChangeTrack}>Switch exam</button>
+          {!sampling && <button type="button" className="button button-text" onClick={onChangeTrack}>Switch exam</button>}
         </footer>
       </div>
     </dialog>

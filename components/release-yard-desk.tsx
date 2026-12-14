@@ -13,6 +13,7 @@
 //   Release day: address-v21 and v22 back through the yard on test set r14, opening on a guess, beside the old yard.
 // `?work=panel` keeps the older panel (further down) for comparison. The table in the room answers in 3D
 // (lib/scene/railyard-room.ts).
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -246,7 +247,7 @@ function TalkYardRules({ initial, configured, save, onScene, onDay, footer, stag
   initial: Yard; configured: boolean; save: (next: Yard, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onDay: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Yard>(initial);
+  const [draft, setDraft] = useSetupDraft<Yard>(pack.id, initial);
   const [ran, setRan] = useState<{ yard: Yard; result: DayResult<YardItem> } | null>(null);
   const [view, setView] = useState<Fixture | null>(null);
   // The old yard's Tuesday, played in the room while its result is read (a first visit opens on it).
@@ -537,7 +538,7 @@ function YardRules({ initial, configured, save, onScene, onDay, footer }: {
   onDay: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Yard>(initial);
+  const [draft, setDraft] = useSetupDraft<Yard>(pack.id, initial);
   const [steps, setSteps] = useState<readonly DayStep<YardItem>[] | null>(null);
   const playback = usePlayback(steps, 800);
   const actions = useMemo(() => actionsOf(playback.done), [playback.done]);

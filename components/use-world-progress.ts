@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { PortfolioRecords } from "../lib/claude/pathway";
+import { tracks } from "../lib/claude/blueprints";
+import { progressKey } from "../lib/claude/progress-keys";
 import type { TrackId } from "../lib/claude/blueprints";
-import { subscribeToProgress } from "../lib/progress-storage";
-import { benchmarkKeys, deriveWorldProgress, movesBenchmark, readBenchmarks, worldProgressKey } from "../lib/world-progress";
+import { readProgressItem, subscribeToProgress } from "../lib/progress-storage";
+import { benchmarkKeys, deriveWorldProgress, movesBenchmark, worldProgressKey } from "../lib/world-progress";
 import type { WorldProgress } from "../lib/world-progress";
 
 /**
@@ -17,22 +19,28 @@ export function useWorldProgress(records: PortfolioRecords, legacy: ReadonlySet<
   useEffect(() => {
     const keys = new Set(benchmarkKeys());
     const completions = new Set(legacyKey ? legacyKey.split(",") : []);
-    let scoring: Parameters<typeof readBenchmarks>[0] | null = null;
+    let scoring: typeof import("../lib/world-benchmarks") | null = null;
     let live = true;
     // Practice-exam scoring needs every question; load it after first paint rather than with the city.
     const refresh = () => {
+      if (!scoring && !loading && tracks.some(track => readProgressItem(progressKey(track)))) load();
       const loaded = scoring;
       if (!loaded) return;
       setBenchmarks((current) => {
-        const met = readBenchmarks(loaded, Date.now(), completions);
+        const met = loaded.readBenchmarks(Date.now(), completions);
         return met.join() === current.join() ? current : met;
       });
     };
-    void Promise.all([import("../lib/claude/benchmark"), import("../lib/claude/progress")]).then(([benchmark, progress]) => {
-      if (!live) return;
-      scoring = { benchmarkEvidence: benchmark.benchmarkEvidence, readProgress: progress.readProgress };
-      refresh();
-    });
+    let loading = false;
+    function load() {
+      loading = true;
+      void import("../lib/world-benchmarks").then(module => {
+        if (!live) return;
+        scoring = module;
+        refresh();
+      }).catch(() => { loading = false; });
+    }
+    refresh();
     const unsubscribe = subscribeToProgress((key) => {
       if (key === null || keys.has(key) || movesBenchmark(key)) refresh();
     });

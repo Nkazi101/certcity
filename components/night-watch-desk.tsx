@@ -9,6 +9,7 @@
 // stock counter says) and a normal day plays on them; then the night shift, beside the old shop. The plan lies on the
 // workshop floor in 3D (lib/scene/watch-room.ts), and Sam and Gail work it: Sam at the ledger, the desk and the counter,
 // Gail at the back-room door and the key safe. Design: research/mission-briefs/night-watch.md.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, Moon, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -556,7 +557,7 @@ function TalkGuards({ initial, configured, save, onScene, onNight, footer, stage
   initial: GuardPlan; configured: boolean; save: (plan: GuardPlan, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onNight: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: SettingId | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<GuardPlan>(() => configured ? initial : { ...initial, allow: [] });
+  const [draft, setDraft] = useSetupDraft<GuardPlan>(pack.id, () => configured ? initial : { ...initial, allow: [] });
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(configured ? [...settingOrder, ...outcomes.map(({ id }) => `counter.${id}`)] : []));
   const [ran, setRan] = useState<{ plan: GuardPlan; result: DayResult<WatchEvent> } | null>(null);
   const [viewing, setViewing] = useState<SettingId | null>(null);
@@ -908,7 +909,7 @@ function GuardPlanStage({ initial, configured, save, onScene, onNight, footer }:
   onNight: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<GuardPlan>(initial);
+  const [draft, setDraft] = useSetupDraft<GuardPlan>(pack.id, initial);
   const [ran, setRan] = useState<{ plan: GuardPlan; result: DayResult<WatchEvent> } | null>(null);
   const playback = usePlayback(ran?.result.steps ?? null, 800);
   const shown = ran?.plan ?? draft;

@@ -13,8 +13,8 @@ import { roomSavedArt, roomSceneArt } from "./room-scenes";
 import type { RoomStation } from "./room-scenes";
 import { buildRoomReplay } from "./room-replay";
 import { buildRoomReactions, createStationBadges } from "./room-reactions";
-import { packForMission } from "../missions/packs";
-import { missionRooms } from "./mission-rooms";
+import { packForMission } from "../missions/mission-index";
+import type { MissionRoomBuilder } from "./mission-rooms";
 import type { ReactionLayout } from "./room-reactions";
 
 const palettes: Record<RoomKind, Palette> = {
@@ -318,7 +318,7 @@ const peopleColors = [
   ["#56716e", "#ae7757", "#4e3c35"], ["#655f75", "#97674e", "#362f30"],
 ] as const;
 
-export function buildMissionInterior(kit: ModelKit, scene: THREE.Scene, { kind, room: roomName, missionId, workId, surface, interviews }: MissionRoom): Environment {
+export function buildMissionInterior(kit: ModelKit, scene: THREE.Scene, { kind, room: roomName, missionId, workId, surface, interviews }: MissionRoom, builder?: MissionRoomBuilder): Environment {
   const palette = palettes[kind];
   const atmosphere = roomAtmosphere(kind);
   scene.background = new THREE.Color(atmosphere.ground);
@@ -379,7 +379,7 @@ export function buildMissionInterior(kit: ModelKit, scene: THREE.Scene, { kind, 
   // Building missions (lib/missions) bring the line, the follow-up bench and the stake board to their station.
   const pack = packForMission(missionId);
   // Every building mission whose room isn't a line of people registers its staging by shape (lib/scene/mission-rooms.ts).
-  const missionRoom = pack?.scene.shape && missionRooms[pack.scene.shape] ? missionRooms[pack.scene.shape](kit, scene, interior, residents) : null;
+  const missionRoom = builder?.(kit, scene, interior, residents) ?? null;
   const reactions = kind === "school" ? buildRoomReactions(kit, scene, interior, schoolReactionLayout)
     : pack && !missionRoom ? buildRoomReactions(kit, scene, interior, stationReactionLayout(station, stakeBoards[pack.scene.stake] ?? pack.copy.stakeLabel.toUpperCase())) : null;
   kit.batch(interior);

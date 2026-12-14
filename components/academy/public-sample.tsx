@@ -1,5 +1,7 @@
 "use client";
 
+import { useActivityDraft } from "../use-activity-draft";
+import { fingerprint } from "../../lib/activity-drafts";
 import { Check, CircleHelp } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import styles from "./public-track-guide.module.css";
@@ -12,7 +14,8 @@ export function PublicSample({ question, options, answer, explanation }: {
 }) {
   const formId = useId();
   const solution = useRef<HTMLDetailsElement>(null);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected, clear] = useActivityDraft<number | null>("sample-" + fingerprint([question, options]), null,
+    value => value !== null && Number.isInteger(value) && value >= 0 && value < options.length);
   const [checked, setChecked] = useState(false);
   const correct = selected === answer;
 
@@ -20,6 +23,7 @@ export function PublicSample({ question, options, answer, explanation }: {
     event.preventDefault();
     if (selected === null) return;
     setChecked(true);
+    clear();
     if (solution.current) solution.current.open = true;
   }}>
     <fieldset>

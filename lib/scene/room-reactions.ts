@@ -428,12 +428,14 @@ export function buildRoomReactions(kit: ModelKit, scene: THREE.Scene, room: THRE
       }
       owed.forEach((entry, index) => { if (entry.mode === "callback" && state.benchKinds) entry.badge.material = benchMark(state, index); });
       while (queue.length > state.waiting) retire(queue.pop()!);
+      // Seed a restored line at its slots. Only the last new arrival walks through the door.
+      const seedLine = !queue.length && state.waiting > 1;
       while (queue.length < state.waiting) {
         const entry = person();
         entry.mode = "queue";
         entry.badge.visible = false;
         const target = slot(queue.length);
-        if (immediate) {
+        if (immediate || seedLine || queue.length + 1 < state.waiting) {
           place(entry, target);
           entry.path = [];
         } else {

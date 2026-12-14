@@ -10,6 +10,7 @@
 //   Event day: a guess, then four hours on the settings with nobody at the controls, beside the old runtime.
 // Layout A on all three stages (components/missions/talk-hand.tsx, plan-layouts.tsx); `?work=panel` keeps the older
 // valve panel. The room answers in 3D (lib/scene/engine-room.ts).
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, Cog, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -246,7 +247,7 @@ function TalkSettings({ initial, configured, save, onScene, onEvent, footer, sta
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; handled: ReadonlySet<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
   const met = useMemo(() => metKinds(shifts, handled), [shifts, handled]);
-  const [draft, setDraft] = useState<Settings>(initial);
+  const [draft, setDraft] = useSetupDraft<Settings>(pack.id, initial);
   const [ran, setRan] = useState<{ settings: Settings; result: DayResult<EngineItem> } | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   // The old runtime on a normal event, shown once before the first page on a first visit.
@@ -574,7 +575,7 @@ function EngineSettings({ initial, configured, save, onScene, onEvent, footer }:
   onEvent: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Settings>(initial);
+  const [draft, setDraft] = useSetupDraft<Settings>(pack.id, initial);
   const [ran, setRan] = useState<Settings | null>(null);
   const [steps, setSteps] = useState<readonly DayStep<EngineItem>[] | null>(null);
   const playback = useDayScene(steps, 650, "A normal event", onScene);

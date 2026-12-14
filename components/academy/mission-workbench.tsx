@@ -1,3 +1,4 @@
+import { useAnswerDraft } from "../use-activity-draft";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { missionPassed, replayMission } from "../../lib/claude/missions";
@@ -24,11 +25,11 @@ export function MissionTransfer({ mission, record, onChange }: {
 }) {
   const questions = missionQuestions(mission);
   const track = tracks.find(({ id }) => id === mission.track)!;
-  const [answers, setAnswers] = useState<Record<string, string[]>>({});
+  const [answers, setAnswers, clearAnswers, resumed] = useAnswerDraft("transfer-" + mission.id, questions);
   const [local, setLocal] = useState<MissionRecord["check"]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [retaking, setRetaking] = useState(false);
+  const [retaking, setRetaking] = useState(!!record?.check && !record.check.submittedAt && resumed);
   const result = retaking ? local : record?.check ?? local;
   const heading = useRef<HTMLHeadingElement>(null);
   const complete = questions.every(({ id, correct }) => answers[id]?.length === correct.length);
@@ -39,6 +40,7 @@ export function MissionTransfer({ mission, record, onChange }: {
     if (!saving) return;
     setBusy(true);
     const response = await saving;
+    if (response.saved) clearAnswers();
     setLocal(response.record.check);
     setRetaking(false);
     setError(!response.saved);
@@ -129,13 +131,13 @@ export function MissionFollowup({ mission, record, onChange }: {
   onChange: () => void;
 }) {
   const track = tracks.find(({ id }) => id === mission.track)!;
-  const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [local, setLocal] = useState<MissionRecord["followup"]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const result = record?.followup ?? local;
   const questions = missionFollowupQuestions(mission, result?.answers);
+  const [answers, setAnswers, clearAnswers] = useAnswerDraft("followup-" + mission.id, questions);
   const complete = questions.length > 0 && questions.every(({ id, correct }) => answers[id]?.length === correct.length);
 
   async function submit() {
@@ -144,6 +146,7 @@ export function MissionFollowup({ mission, record, onChange }: {
     if (!saving) return;
     setBusy(true);
     const response = await saving;
+    if (response.saved) clearAnswers();
     setLocal(response.record.followup);
     setError(!response.saved);
     setBusy(false);
@@ -217,8 +220,8 @@ export function MissionWorkbench({ mission, record, dialog, onClose, onChange, o
   const [run, setRun] = useState<Choices | null>(record?.draft ? null : record?.choices ?? null);
   const [saved, setSaved] = useState(!!record?.choices && !record?.draft);
   const [interviewed, setInterviewed] = useState<string[]>(record?.interviewed ?? []);
-  const [beat, setBeat] = useState<WorkBeat>(enterWork ? run ? "result" : "decision" : "greeting");
-  const [position, setPosition] = useState(0);
+  const [beat, setBeat] = useState<WorkBeat>(enterWork || record?.draft ? run ? "result" : "decision" : "greeting");
+  const [position, setPosition] = useState(() => Math.max(0, mission.decisions.findIndex(d => !choices[d.objective]?.length)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const pending = useRef<Promise<unknown>>(Promise.resolve());

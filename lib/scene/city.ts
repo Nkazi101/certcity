@@ -148,6 +148,10 @@ function addSchool(kit: ModelKit, parent: THREE.Group) {
   const flag = kit.material("#d39a60");
   kit.cylinder(group, [3.39, 1.52, 4.25], .055, 3, kit.material("#818777"));
   kit.box(group, [3.78, 2.78, 4.25], [.76, .46, .04], flag);
+  kit.ground(group, 0, 5.09, 1.59, 3.8, kit.material("#e6d2af", "pavers"), .046);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) kit.shrub(group, side * 1.21, 3.76 + .52 * i, .89, i % 2 === 0);
+  }
   const playground = kit.group(parent, [-18.15, .024, -11.7]);
   kit.ground(playground, 0, 0, 3.62, 6.15, kit.material("#cab388", "pavers"), .008);
   kit.ground(playground, .08, .44, 2.8, 3.1, kit.material("#d5a06c"), .017);
@@ -344,6 +348,15 @@ function house(kit: ModelKit, parent: THREE.Object3D, x: number, z: number, colo
       kit.sphere(home, [side * .96 + n, .744, 2.011], [.106, .094, .09], kit.material(side === 1 ? "#e7aa84" : "#f2cf7b"));
     }
   }
+  if (z === 17.48) {
+    const cream = kit.material("#ead7b4");
+    for (const side of [-1, 1]) {
+      kit.box(home, [side * 1.22, .37, 2.91], [1.13, .082, .084], cream);
+      for (let i = 0; i < 5; i++) kit.box(home, [side * (.69 + .26 * i), .27, 2.91], [.11, .53, .088], cream);
+      if (!raised) kit.box(home, [side * .58, .83, 2.51], [.085, 1.56, .085], cream);
+    }
+    if (!raised) kit.box(home, [0, 1.62, 2.18], [1.54, .15, 1.03], kit.material(roof));
+  }
   kit.ground(home, 0, 2.89, .67, 1.26, kit.material("#ddd2b3", "pavers"), .022);
   kit.shrub(home, 1.35, 2.19, 1.12, true);
   kit.shrub(home, -1.39, 2.24, 1.02, true);
@@ -426,6 +439,10 @@ export function buildCity(kit: ModelKit, scene: THREE.Scene, onArtState: (state:
   landmarks.push(landmark("homes", 11.4, 17.48, 17.6, 4.0, 4.6));
   addPark(kit, city);
   surroundings(kit, city);
+  for (const [x, z, seed] of [[-6, 6, 21], [-7.5, 12.7, 11], [-18.1, 15.9, 3], [17.3, -6.4, 15], [5.4, -15.3, 64], [-17, -6, 12]]) {
+    kit.tree(city, x, z, 1.31, seed);
+    for (let i = 0; i < 4; i++) kit.shrub(city, x + .52 * i - .76, z + .67, .93, true);
+  }
   kit.batch(city);
   const neighborhoods = addDistrictLandmarks(kit, scene);
   landmarks.push(...neighborhoods.landmarks);
@@ -482,6 +499,22 @@ export function buildCity(kit: ModelKit, scene: THREE.Scene, onArtState: (state:
     });
   }
   let viewX = 49.5, viewZ = 0;
+  const courier = makePerson(kit, actors, ["#447674", "#be8767", "#50392f"], .94, 1);
+  const box = kit.group(courier.person, [0, .72, .38]);
+  kit.box(box, [0, 0, 0], [.54, .36, .41], kit.material("#bf9058"));
+  kit.box(box, [0, .185, 0], [.09, .016, .41], kit.material("#f5daa4"));
+  kit.batchActor(box);
+  courier.hold(box);
+  animate.push(time => {
+    const t = (time % 12) / 12;
+    const atVan = THREE.MathUtils.smoothstep(t, .06, .41) - THREE.MathUtils.smoothstep(t, .56, .91);
+    courier.person.position.set(-10.52, .09, 19.68 + 1.49 * atVan);
+    courier.person.rotation.y = Math.PI * (THREE.MathUtils.smoothstep(t, .41, .55) + THREE.MathUtils.smoothstep(t, .91, 1));
+    courier.walk(time * 7, atVan > 0 && atVan < 1 ? .7 : 0);
+    courier.arms.forEach(arm => { arm.rotation.x = -.81; });
+    courier.chest.rotation.x = .21 * Math.max(0, Math.sin((t - .41) * Math.PI / .14)) * Number(t > .41 && t < .55);
+    box.visible = t < .47 || t > .97;
+  });
   const update = (time: number) => {
     if (viewX > -28 && viewX < 113 && viewZ > -77 && viewZ < 80) downtown.update(time);
     if (viewX > -97 && viewX < 76 && Math.abs(viewZ) < 92) {
@@ -499,6 +532,10 @@ export function buildCity(kit: ModelKit, scene: THREE.Scene, onArtState: (state:
     setAssignmentComplete: downtown.setAssignmentComplete,
     update,
     focusDistrict: expansion.focus,
+    detail(pixels, x, z) {
+      downtown.detail?.(pixels, x, z);
+      expansion.detail(pixels, x, z);
+    },
     cameraNear(x, z) {
       viewX = x;
       viewZ = z;

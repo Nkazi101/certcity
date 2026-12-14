@@ -39,6 +39,7 @@ export function TimeOfDayButton({ mode, label, onChange }: { mode: TimeMode; lab
     <button type="button" className={styles.control} aria-label={`Time of day: ${description}. Switch to ${following === "auto" ? "local time" : following}`}
       title={`Time of day: ${description}`} onClick={() => onChange(nextTimeMode(mode))}>
       <Icon size={17} aria-hidden="true" />
+      {mode === "auto" ? "Local time" : label}
       {mode === "auto" && <Clock className={styles.badge} size={10} strokeWidth={2.6} aria-hidden="true" />}
     </button>
   );
@@ -54,13 +55,26 @@ export function useSoundOn() {
 }
 
 /** Mute/unmute for the procedural soundscape. Off by default; the choice is remembered. */
+export function VolumeControl() {
+  const volume = useSyncExternalStore(subscribe, () => soundscape.volume, () => .65);
+  const on = useSoundOn();
+  return <label className="city-volume">Volume · {Math.round(volume * 100)}%
+    <input type="range" min="0" max="100" value={Math.round(volume * 100)}
+      onChange={event => {
+        const level = Number(event.target.value) / 100;
+        soundscape.setVolume(level);
+        if (!on && level) soundscape.toggle();
+      }} />
+  </label>;
+}
+
 export function SoundButton() {
   const on = useSoundOn();
   return (
     <button type="button" className={styles.control} aria-pressed={on} data-on={on || undefined}
       aria-label={on ? "Mute city sounds" : "Play city sounds"} title={on ? "Mute city sounds" : "Play city sounds"}
       onClick={() => soundscape.toggle()}>
-      {on ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}
+      {on ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />} {on ? "Sound on" : "Sound off"}
     </button>
   );
 }

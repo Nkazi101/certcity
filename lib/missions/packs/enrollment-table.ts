@@ -699,8 +699,8 @@ export const enrollmentTable: MissionPack<Concept, ReplySheet, Route, Concept> =
       name: "The light table",
       goal: "Check today’s replies by hand: see where each line came from, then decide what the family hears, so every family hears only what a current paper says or Felicia decided.",
       talk: [
-        { line: "Claude drafts our replies from the papers in the office’s Project. Last month a family got last year’s deadline, and an approval nearly went out that Felicia never gave.", reply: "What do I do with each reply?" },
-        { line: "Claude names the paper behind every line. Slide the reply onto papers: the same words glow, a different date doubles, and silence shows nothing.", reply: "How do I know which paper to trust?" },
+        { line: "Last month we sent a family last year’s deadline. Check Claude’s replies against our current papers before they go out. Felicia handles exceptions.", reply: "What do I do with each reply?" },
+        { line: "Claude names the paper behind every line. Choose a paper to compare it with the reply. Matching words glow and conflicting dates appear together.", reply: "How do I know which paper to trust?" },
         { line: "Read the stamp: who issued it, and has anything replaced it? Then decide what the family hears. Exceptions are Felicia’s.", reply: "Open the light table" },
       ],
       steps: [

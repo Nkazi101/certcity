@@ -103,6 +103,16 @@ export function buildStLouisGround(kit: ModelKit, ground: THREE.Group, district:
     const laneWidth = (start: Point, end: Point) => start[1] === -48 && end[1] === -48 ? 1.79 : .98;
     plaza(0,0,63,27);
     for(const x of [-29,0,13.1,22.7]) crosswalk(kit,ground,x,0,5.4,true);
+    for (const x of [-17.2, -15.4, -4.24]) {
+      const cafe = kit.group(ground, [x, .09, 3.35]);
+      kit.cylinder(cafe, [0, .35, 0], .091, .7, kit.material("#43554f"));
+      kit.cylinder(cafe, [0, .716, 0], .8, .07, kit.material("#dfaf77"));
+      for (const side of [-1, 1]) {
+        kit.box(cafe, [side * .57, .23, 0], [.33, .46, .36], kit.material("#427b74"));
+        kit.box(cafe, [side * .73, .68, 0], [.048, .47, .36], kit.material("#427b74"));
+      }
+      kit.cylinder(cafe, [0, .82, 0], .12, .15, kit.material("#fff1cc"));
+    }
     const shopWalk: Point[] = [[-30,4.24],[2.75,4.24],[3.3,4.5],[6.6,4.5],[7.15,4.24],[31,4.24]];
     path(shopWalk,.58);
     const stop = kit.group(ground, [delmarStop.x, .069, delmarStop.z]);
@@ -173,6 +183,13 @@ export function buildStLouisGround(kit: ModelKit, ground: THREE.Group, district:
     const arena=district.id==="enterprise";
     plaza(0,0,arena?37:42,arena?27:56);
     const offset=arena ? 13 : -5;
+    for (const x of [-10.4, -7.2, 1.9, 6.7, 10.3]) {
+      const banner = kit.group(ground, [x, .09, arena ? 10.15 : -2.12]);
+      kit.cylinder(banner, [0, 1.65, 0], .065, 3.3, kit.material("#48565e"));
+      kit.box(banner, [.33, 2.48, 0], [.62, 1.52, .045], kit.material(arena ? "#285b91" : "#af3435"));
+      for (const y of [1.88, 3.08]) kit.box(banner, [.33, y, 0], [.63, .08, .054], kit.material("#efbd6b"));
+      kit.box(banner, [.33, 2.48, 0], [.26, .26, .061], kit.material("#fff1d5")).rotation.z = Math.PI / 4;
+    }
     crosswalk(kit,ground,arena?11.27:15.45,offset,5.0,true);
     crosswalk(kit,ground,arena?14.4:19,offset+3.7,5.3);
     if (arena) {
@@ -217,6 +234,17 @@ export function buildStLouisGround(kit: ModelKit, ground: THREE.Group, district:
     );
   } else if (district.id==="forest-park") {
     artHillMonument(kit, ground);
+    // Match the cubic slope, including the taper towards Grand Drive on the east side.
+    for (const x of [-15, 10]) {
+      const climb: Point[] = Array.from({ length: 30 }, (_, i) => [x, -4 + .47 * i]);
+      streetRibbon(kit, ground, climb, 1.08, "#e6c89f",
+        (_, z) => .156 + 2.36 * THREE.MathUtils.smoothstep(z, -5, 9), "pavers");
+      for (const z of [-2.9, .2, 3.3, 6.4]) {
+        const y = .125 + 2.36 * THREE.MathUtils.smoothstep(z, -5, 9);
+        const verge = kit.group(ground, [x - Math.sign(x) * .92, y, z]);
+        kit.shrub(verge, 0, 0, 1.18, z > 0);
+      }
+    }
     const clearOfRoad = (x: number, z: number, padding = .75) => !hasStreetAt(district.x+x, district.z+z, padding);
     // Fit the compact cutaway into a larger wooded landscape.
     for (let i=0;i<14;i++) {
@@ -278,6 +306,13 @@ export function buildStLouisGround(kit: ModelKit, ground: THREE.Group, district:
       ],.82),speed:2.5,phase:24},
     );
   } else if (district.id === "washu") {
+    for (const z of [-11, -8, -5, 5, 8, 11]) {
+      const wall = kit.group(ground, [3.14, .1, z]);
+      for (let i = 0; i < 8; i++) {
+        kit.foliage(wall, [0, .16 + i * .37, .2 * Math.sin(i * .99 + z)],
+          [.44, .64, 1.28 - .1 * i], i % 2 ? "#54755a" : "#789059");
+      }
+    }
     // A pedestrian axis runs east from Brookings through Tisch Park to Skinker.
     plaza(4.5,0,5.6,11.7);
     grass(23.4,0,29.8,19.1,1);
@@ -305,6 +340,15 @@ export function buildStLouisGround(kit: ModelKit, ground: THREE.Group, district:
       {model:"sedan",path:lane([[-136,-17],[-107,-17],[-108,-9],[-109,2],[-109,27.5],[-136,27.5],[-135,21],[-135,-7],[-136,-11]],.80),speed:2.45,phase:30},
     );
   } else {
+    const sculpture = kit.group(ground, [-12.8, .09, 9.14]);
+    kit.box(sculpture, [0, .15, 0], [2.02, .3, 1.2], kit.material("#c9bba9"));
+    for (const side of [-1, 1]) {
+      const arc = kit.box(sculpture, [side * .38, 1.59, 0], [.37, 2.8, .52],
+        kit.material(side === 1 ? "#ca5c35" : "#396b78"), true);
+      arc.rotation.z = side * .26;
+      arc.rotation.y = side * .46;
+    }
+    kit.sphere(sculpture, [0, 3.36, 0], [.94, .94, .94], kit.material("#dfaa49"));
     // Touhill, Millennium and the library occupy different terraces on North Campus.
     plaza(0,9.65,18.6,4.16);
     plaza(-12.5,11.1,12.5,5.8);

@@ -35,7 +35,7 @@ function arch(kit: ModelKit, scene: THREE.Scene) {
   const colors: number[] = [];
   const faces: number[] = [];
   const rings = Array.from({ length: segments + 1 }, (_, index) => section(2 * index / segments - 1));
-  const across = 8;
+  const across = 12;
   const blueShade = new THREE.Color("#8faccf");
   const sunTint = new THREE.Color("#f6d2b0");
   const silver = ["#e5dfd6", "#aebfd7", "#dee8ef"].map((color) => new THREE.Color(color));
@@ -55,7 +55,7 @@ function arch(kit: ModelKit, scene: THREE.Scene) {
         const satinEdge = Math.pow(Math.abs(2 * u - 1), 5);
         paint.copy(silver[face]).lerp(blueShade, .34 * (1 - horizon) * u)
           .lerp(sunTint, reflectedLight * (face === 1 ? .29 : .61))
-          .multiplyScalar((.89 + .17 * satinEdge) * joint);
+          .multiplyScalar((.87 + .22 * satinEdge + .09 * Math.cos(u * 9 + t * 2)) * joint);
         colors.push(paint.r, paint.g, paint.b);
         if (i === segments || column === across) continue;
         const a = first + i * (across + 1) + column;
@@ -73,7 +73,7 @@ function arch(kit: ModelKit, scene: THREE.Scene) {
   const steel = kit.material("#eff5f6");
   steel.vertexColors = true;
   steel.metalness = .24;
-  steel.roughness = .34;
+  steel.roughness = .28;
   steel.emissive.set("#93abc2");
   steel.emissiveIntensity = .16;
   steel.side = THREE.DoubleSide;

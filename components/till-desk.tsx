@@ -9,6 +9,7 @@
 // places are marked in the room. Then they fill in the posting card one page at a time (the form Claude fills in, how
 // the check adds, and where each kind of reading goes), and month-end close runs on it beside the old importer. The
 // bookkeeping counter answers in 3D (lib/scene/till-room.ts) through RoomReaction.till; `?work=panel` keeps the older panel.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -452,7 +453,7 @@ function TalkCard({ initial, configured, migrated, save, onScene, onClosing, foo
   onClosing: () => void; footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
   memory: TillMemory;
 }) {
-  const [draft, setDraft] = useState<Card>(initial);
+  const [draft, setDraft] = useSetupDraft<Card>(pack.id, initial);
   const [ran, setRan] = useState<{ card: FullCard; result: DayResult<Reading> } | null>(null);
   const [viewing, setViewing] = useState<string>("form");
   const playback = usePlayback(ran?.result.steps ?? null, 700);
@@ -779,7 +780,7 @@ function CardBuilder({ initial, configured, save, onScene, onClose, footer }: {
   onClose: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Partial<Record<Kind, Route>>>(kindRules(initial));
+  const [draft, setDraft] = useSetupDraft<Partial<Record<Kind, Route>>>(pack.id, kindRules(initial));
   const [result, setResult] = useState<DayResult<Reading> | null>(null);
   const played = useTillDay(result, 700, onScene);
   const briefing = useBriefing("setup", !configured);

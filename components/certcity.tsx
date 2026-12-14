@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronRight,
+  Search, Compass, ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronRight,
   CircleHelp, ClipboardList, GraduationCap, Map, MapPin, MessagesSquare, X, Wrench,
 } from "lucide-react";
 import Link from "next/link";
@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { dispatchName, places, stations } from "../lib/world";
 import { defaultDistrict, districts } from "../lib/scene/districts";
 import type { DistrictId } from "../lib/scene/districts";
-import type { MissionRoomReplay } from "../lib/scene/renderer";
+import type { CityCamera, MissionRoomReplay } from "../lib/scene/renderer";
 import type { PlaceId, StationId } from "../lib/world";
 import { baselineShift, dispatchProgressKey, meetsDispatchGoal, readDispatch, runShift } from "../lib/shift";
 import type { DispatchPolicy } from "../lib/shift";
@@ -34,7 +34,6 @@ import { activeAssignmentKey, readActiveAssignment, readCityAssignment, saveActi
 import { subscribeToProgress } from "../lib/progress-storage";
 import { recordPracticeMilestone } from "../lib/practice-measurement";
 import { AccountButton, useAccount } from "./account";
-import { PlaceConversation } from "./city-visits";
 import { CityCertificationDialog, MissionJournal } from "./academy/city-certifications";
 import type { BuildingStation } from "./academy/building-assignment";
 import { lensForMission } from "../lib/claude/assignment-lens";
@@ -50,38 +49,49 @@ import { workLayout } from "../lib/claude/cases/layouts";
 import { roomCaseOutcome, roomFirstAction, stationName, stationPlace } from "../lib/claude/cases/presentation";
 import { labFor } from "../lib/labs";
 import { decemberBlueprint, decemberVersion } from "../lib/claude/december-blueprints";
-import { missionGuideCases } from "../lib/claude/curriculum/city-guide";
-import { readReadiness, readinessKey } from "../lib/claude/readiness";
-import { FirstRunSetup, firstRunDone, markFirstRunDone } from "./first-run-setup";
-import { DispatchDesk } from "./dispatch-desk";
-import { MissionDesk } from "./mission-desk";
-import { NightDesk } from "./night-desk";
-import { CommandMapDesk } from "./command-map-desk";
-import { ToolCribDesk } from "./tool-crib-desk";
-import { EvidenceWallDesk } from "./evidence-wall-desk";
-import { FileShelfDesk } from "./file-shelf-desk";
-import { MarketLanesDesk } from "./market-lanes-desk";
-import { BookingPipelineDesk } from "./booking-pipeline-desk";
+import { guideObjectives } from "../lib/claude/curriculum/city-placements";
+import { savedGuideVersion, readinessKey } from "../lib/claude/progress-keys";
+import { firstRunDone, markFirstRunDone } from "../lib/first-run";
 import { missionDesks } from "./missions/desks";
-import { missionPacks, packForMission } from "../lib/missions/packs";
-import { heldDay, missionRulesKey, readMissionState } from "../lib/missions/storage";
+import { missionPacks, packForMission } from "../lib/missions/mission-index";
+import { readHeldDay, missionRulesKey } from "../lib/missions/storage";
 import { useRestoreGate } from "./restore-gate";
+import { draftKey } from "../lib/activity-drafts";
+import { lastMission, rememberMission } from "../lib/city-resume";
+import { CityFeedback } from "./city-feedback";
 import { CityWelcome } from "./city-welcome";
 import { TodayWork } from "./today/today-work";
 import { decemberGuideStart } from "../lib/exam-date";
 import { useTodaysWork } from "./today/use-today";
-import { ExamDatePrompt } from "./today/exam-date-prompt";
 import type { TodayItem } from "../lib/today/plan";
 import type { RoomReaction } from "../lib/scene/room-reactions";
-import { FrontOfficeShift } from "./front-office-shift";
-import { Glossed } from "./glossary/peek";
 import { missionStagesOf } from "../lib/missions/progress";
 import { heardBriefings, stageNow } from "../lib/missions/briefed";
-import { BriefingProvider } from "./missions/briefing";
+import { BriefingProvider } from "./missions/briefing-scope";
 import { shiftStorageKey } from "../lib/shifts/storage";
 import type { MissionStages } from "../lib/missions/progress";
 import { IllustratedPortrait } from "./illustrated-portrait";
 import { previewConversations } from "../lib/city-dialogue";
+
+const ResumeQuestions = dynamic(() => import("./missions/mission-frame").then(m => m.ResumeQuestions), { ssr: false });
+const FirstRunSetup = dynamic(() => import("./first-run-setup").then(m => m.FirstRunSetup), { ssr: false });
+const ExamDatePrompt = dynamic(() => import("./today/exam-date-prompt").then(m => m.ExamDatePrompt), { ssr: false });
+const PlaceConversation = dynamic(() => import("./city-visits").then(m => m.PlaceConversation), { ssr: false });
+const DispatchDesk = dynamic(() => import("./dispatch-desk").then(m => m.DispatchDesk), { ssr: false });
+const MissionDesk = dynamic(() => import("./mission-desk").then(m => m.MissionDesk), { ssr: false });
+const NightDesk = dynamic(() => import("./night-desk").then(m => m.NightDesk), { ssr: false });
+const CommandMapDesk = dynamic(() => import("./command-map-desk").then(m => m.CommandMapDesk), { ssr: false });
+const ToolCribDesk = dynamic(() => import("./tool-crib-desk").then(m => m.ToolCribDesk), { ssr: false });
+const EvidenceWallDesk = dynamic(() => import("./evidence-wall-desk").then(m => m.EvidenceWallDesk), { ssr: false });
+const FileShelfDesk = dynamic(() => import("./file-shelf-desk").then(m => m.FileShelfDesk), { ssr: false });
+const MarketLanesDesk = dynamic(() => import("./market-lanes-desk").then(m => m.MarketLanesDesk), { ssr: false });
+const BookingPipelineDesk = dynamic(() => import("./booking-pipeline-desk").then(m => m.BookingPipelineDesk), { ssr: false });
+const FrontOfficeShift = dynamic(() => import("./front-office-shift").then(m => m.FrontOfficeShift), { ssr: false });
+const Glossed = dynamic(() => import("./glossary/peek").then(m => m.Glossed), { ssr: false });
+const CertificationDialog = dynamic(() => import("./certification-dialog").then((module) => module.CertificationDialog), { ssr: false });
+const BuildingAssignmentDialog = dynamic(() => import("./academy/building-assignment").then((module) => module.BuildingAssignmentDialog), { ssr: false });
+const CityAssignmentDialog = dynamic(() => import("./academy/assignment").then((module) => module.CityAssignmentDialog), { ssr: false });
+const MissionWorkbench = dynamic(() => import("./academy/mission-workbench").then((module) => module.MissionWorkbench), { ssr: false });
 
 type View = "city" | "depot" | "mission";
 
@@ -91,10 +101,6 @@ const cityMarkers = places.map((place) => ({
 
 }));
 // Dialogs that carry question content load in their own chunks after first paint, keeping the city's first load light.
-const CertificationDialog = dynamic(() => import("./certification-dialog").then((module) => module.CertificationDialog), { ssr: false });
-const BuildingAssignmentDialog = dynamic(() => import("./academy/building-assignment").then((module) => module.BuildingAssignmentDialog), { ssr: false });
-const CityAssignmentDialog = dynamic(() => import("./academy/assignment").then((module) => module.CityAssignmentDialog), { ssr: false });
-const MissionWorkbench = dynamic(() => import("./academy/mission-workbench").then((module) => module.MissionWorkbench), { ssr: false });
 
 const libraryTrack = tracks.find(({ id }) => id === "architect-foundations")!;
 const referenceDesk = missionsFor(libraryTrack.id).find(({ id }) => id === "library-search")!;
@@ -106,15 +112,18 @@ function canEnterMission(_mission: Mission, _records: PortfolioRecords, _legacy:
   return true;
 }
 
-function replaceMissionLocation(mission?: Mission, guideObjective?: string | null) {
+function replaceMissionLocation(mission?: Mission, guideObjective?: string | null, sample = false) {
   const url = new URL(window.location.href);
   const preserveGuide = mission && (url.searchParams.get("pathway") === mission.track || url.searchParams.get("assignment") === mission.place);
   url.searchParams.delete("study");
+  url.searchParams.delete("shift");
+  if (sample) url.searchParams.set("sample", "1");
+  else url.searchParams.delete("sample");
   if (mission) {
     url.searchParams.set("pathway", mission.track);
     url.searchParams.set("mission", mission.id);
   } else {
-    if (!url.searchParams.has("mission")) return;
+
     url.searchParams.delete("mission");
     url.searchParams.delete("pathway");
   }
@@ -143,14 +152,32 @@ function CityInspector({ selected, district, onSelect, onMission, onTalk, onDist
   onDistrict: () => void;
 }) {
   const place = places.find(({ id }) => id === selected);
-  const districtPlaces = places.filter((site) => site.district === district);
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const districtPlaces = places.filter(site => term
+    ? [site.name, site.person, site.role, districts.find(d => d.id === site.district)?.name].join(" ").toLowerCase().includes(term)
+    : site.district === district);
+  const [size, setSize] = useState<"compact" | "medium" | "full">("medium");
+  const expanded = size === "full";
+
   // The case you can do now leads, so arriving at a building always shows its open door first.
   const rank = (mission: Mission) => missionCompleted(mission, records, legacy) ? 1
     : unmetMissions(mission, records, legacy).length || missingExpertise(mission, records).length ? 2 : 0;
   const local = missions.filter((mission) => mission.place === selected).sort((a, b) => rank(a) - rank(b));
 
+  const completed = local.filter(m => missionCompleted(m, records, legacy));
+  const lastSuccess = completed[completed.length - 1];
+
   return (
-    <aside className="inspector city-inspector" aria-labelledby="places-heading">
+    <aside className="inspector city-inspector" data-sheet-size={size} aria-labelledby="places-heading">
+      <div className="panel-sizes">
+        <button type="button" className="icon-button" aria-label={size === "compact" ? "Show place details" : "Minimize place details"}
+          onClick={() => setSize(size === "compact" ? "medium" : "compact")}>
+          <ChevronDown size={18} style={{ transform: size === "compact" ? "rotate(180deg)" : undefined }} />
+        </button>
+        <button type="button" className="icon-button" aria-label={expanded ? "Restore panel size" : "Expand place details"}
+          onClick={() => setSize(expanded ? "medium" : "full")}>{expanded ? "−" : "+"}</button>
+      </div>
       <header className="inspector-header">
         <div className="inspector-heading">
           {place ? (
@@ -172,7 +199,8 @@ function CityInspector({ selected, district, onSelect, onMission, onTalk, onDist
               <p>{place.role}</p>
             </div>
           </div>
-          <p className="body-copy">{place.activity}</p>
+          {lastSuccess && <p className="welcome-back">Welcome back, and thanks for helping with “{lastSuccess.title}”.</p>}
+          {!local.length && <p className="body-copy">{place.activity}</p>}
           {"address" in place && <p className="place-address"><MapPin size={14} aria-hidden="true" />{place.address}</p>}
           {place.id === "olive-library" && (
             <button className="button button-outline" type="button" onClick={() => onTalk(place.id)}>
@@ -183,8 +211,8 @@ function CityInspector({ selected, district, onSelect, onMission, onTalk, onDist
             const done = missionCompleted(mission, records, legacy);
             const unmet = unmetMissions(mission, records, legacy);
             const missing = missingExpertise(mission, records);
-            const later = !done && (unmet.length || missing.length);
-            return <div className="assignment-card" key={mission.id}>
+            const later = !done && (unmet.length > 0 || missing.length > 0);
+            return <div className="assignment-card" data-state={done ? "done" : later ? "later" : "active"} key={mission.id}>
               <span className="small-label">{done ? "Mission done" : later ? "Later mission · open any time" : "Open mission"}</span>
               <h3>{mission.title}</h3>
               <p>{mission.brief}</p>
@@ -203,27 +231,31 @@ function CityInspector({ selected, district, onSelect, onMission, onTalk, onDist
         </div>
       ) : (
         <>
-          {!districtPlaces.length && <div className="inspector-body district-empty">
+          <label className="city-search"><Search size={17} aria-hidden="true" />
+            <input type="search" aria-label="Search all places and people" placeholder="Search all places and people" value={query}
+              onChange={e => setQuery(e.target.value)} /></label>
+          {term && <p role="status" className="search-count">{districtPlaces.length ? `${districtPlaces.length} matches across the city` : "No matches. Try another name."}</p>}
+          {!term && !districtPlaces.length && <div className="inspector-body district-empty">
             <p>Explore this neighborhood on the map, or switch districts to find a building you can enter.</p>
             <button className="button button-outline" type="button" onClick={onDistrict}>
               <MapPin size={16} aria-hidden="true" /> Choose a district
             </button>
           </div>}
-          <ul className="places-list" aria-label="Places in this district">
-            {districtPlaces.map(({ id, name, role, color, icon: Icon }) => {
+          <ul className="places-list" aria-label={term ? "Search results" : "Places in this district"}>
+            {districtPlaces.map(({ id, name, role, person, district: home, color, icon: Icon }) => {
               const readyCount = available.filter(({ place }) => place === id).length;
               return <li key={id}>
                 <button className="place-row" type="button" onClick={() => onSelect(id)}>
                   <span className="place-icon" data-color={color}><Icon size={18} aria-hidden="true" /></span>
                   <span className="place-row-copy">
-                    <strong>{name}</strong><span>{role}</span>
+                    <strong>{name}</strong><span>{person} · {term ? districts.find(d => d.id === home)?.name : role}</span>
                     {readyCount > 0 && <span className="place-availability">{readyCount} {readyCount === 1 ? "mission" : "missions"} open</span>}
                   </span>
                   <ChevronRight size={16} className="row-chevron" aria-hidden="true" />
                 </button>
               </li>;
             })}
-            {citySigns.flatMap(({ kind, name, href, placements }) => placements.filter((placement) => placement.district === district).map(({ location }) => (
+            {!term && citySigns.flatMap(({ kind, name, href, placements }) => placements.filter((placement) => placement.district === district).map(({ location }) => (
               <li key={location}>
                 <a className="place-row" href={href} target="_blank" rel="noopener noreferrer">
                   <span className="place-icon"><ArrowUpRight size={18} aria-hidden="true" /></span>
@@ -345,6 +377,11 @@ export function CertCity() {
   const [guideObjective, setGuideObjective] = useState<string>();
   const [completedAssignments, setCompletedAssignments] = useState<Partial<Record<CityAssignmentId, boolean>>>({});
   const [selectedCertification, setSelectedCertification] = useState<Track | null>(null);
+  const cameraMemory = useRef<CityCamera | null>(null);
+  const [previewTrack, setPreviewTrack] = useState<Track | null>(null);
+  const [sampling, setSampling] = useState(false);
+  const [remoteRevision, setRemoteRevision] = useState<Record<string, number>>({});
+  const [recent, setRecent] = useState<string | null>(null);
   const [setupTrack, setSetupTrack] = useState<Track | null>(null);
   const focusQuest = useRef(false);
   const [certificationPage, setCertificationPage] = useState<CertificationPage | null>(null);
@@ -381,7 +418,7 @@ export function CertCity() {
   const certificationMission = view === "mission" ? interiorMission : null;
   const lensQuestion = certificationMission ? lensForMission(certificationMission) : undefined;
   const interior = interiorMission ? missionExperiences[interiorMission.id] : undefined;
-  const guideCases = currentGuide && interiorMission ? missionGuideCases(interiorMission.track, interiorMission.id) : [];
+  const guideCases = currentGuide && interiorMission ? guideObjectives(interiorMission.track, interiorMission.id) : [];
   const workId = activeMission?.kind === "workbench" && hasAssignmentWork(activeMission.id) ? activeMission.id : undefined;
   const exercise = interiorMission ? caseworkFor(interiorMission.id) : undefined;
   const caseRecord = interiorMission ? records[interiorMission.id] : undefined;
@@ -432,12 +469,18 @@ export function CertCity() {
     const record = records[id];
     return record?.caseDraft || record?.workDraft || (!record?.casework && record?.draft);
   });
-  const nextMission = draftMission ?? available.find((mission) => mission.place === selectedCertification?.place && mission.kind !== "workbench") ?? available[0];
+  const today = useTodaysWork(loaded && !sampling ? selectedCertification : null, records, legacy);
+  const daily = today?.items.find(item => !item.done);
+  const action = daily?.action;
+  const planned = action?.type === "mission" ? missions.find(m => m.id === action.missionId) : undefined;
+  const resume = missions.find(m => m.id === recent && !missionCompleted(m, records, legacy)) ?? draftMission;
+  const showResume = !!resume && (resume.id !== planned?.id || action?.type !== "mission" || !!action.study);
+  const nextMission = resume ?? planned ?? available.find((mission) => mission.place === selectedCertification?.place && mission.kind !== "workbench") ?? available[0];
   const nextPlace = nextMission && places.find(({ id }) => id === nextMission.place);
   const libraryComplete = missionCompleted(referenceDesk, records, legacy);
-  const today = useTodaysWork(loaded ? selectedCertification : null, records, legacy);
+
   // The building that holds today's next case is the one the city highlights.
-  const todayPlace = today?.items.find(({ done, place }) => !done && place)?.place ?? nextPlace?.id ?? null;
+  const todayPlace = resume?.place ?? daily?.place ?? nextPlace?.id ?? null;
   const worldProgress = useWorldProgress(records, legacy, selectedCertification?.id ?? null, todayPlace);
   const [datePrompt, setDatePrompt] = useState(false);
   const datePromptShown = useRef(false);
@@ -464,10 +507,6 @@ export function CertCity() {
     if (action.href.startsWith("/?shift=dispatch")) {
       enterDepot();
       openShift();
-      return;
-    }
-    if (action.href.startsWith("/?shift=front-office")) {
-      openFrontOffice();
       return;
     }
     if (action.href.startsWith("/?shift=front-office")) {
@@ -547,10 +586,19 @@ export function CertCity() {
     refreshPortfolio();
     return subscribeToProgress((key, local) => {
       if (local) return;
+      if (key === draftKey("resume")) { setRecent(lastMission()); return; }
+      // The day engines reconstruct the queue on mount. A background sync
+      // must not leave them editing the previous device's older queue.
+      if (key?.startsWith("certcity.shift.v1.draft-")) {
+        const id = key.match(/\.draft-(?:hand|counter|proof)-(.+)$/)?.[1];
+        if (id) setRemoteRevision(prev => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
+        return;
+      }
       if (key === dispatchProgressKey || key === null) setSavedPolicy(readDispatch());
       if (key === activeAssignmentKey) {
         const track = readActiveAssignment();
         if (track) {
+          setSampling(false);
           setSelectedCertification(track);
           certificationMenu.current?.close();
         }
@@ -566,7 +614,7 @@ export function CertCity() {
   useEffect(() => {
     if (!ready || !selectedCertification) return;
     const track = selectedCertification;
-    let seen = readReadiness(track)?.version;
+    let seen = savedGuideVersion(track);
     const pinned = pinnedGuides.current[track.id];
     if (pinned !== undefined) setCurrentGuide(pinned);
     else {
@@ -577,7 +625,7 @@ export function CertCity() {
     return subscribeToProgress((key, local) => {
       // Only this tab's own writes count, and only when the saved guide itself changed (not a practice answer).
       if (!local || key !== readinessKey(track)) return;
-      const version = readReadiness(track)?.version;
+      const version = savedGuideVersion(track);
       if (!version || version === seen) return;
       seen = version;
       pinGuide(track, version === decemberVersion);
@@ -590,16 +638,22 @@ export function CertCity() {
     const assignmentTrack = tracks.find(({ place }) => place === url.searchParams.get("assignment"));
     const pathwayTrack = tracks.find(({ id }) => id === url.searchParams.get("pathway"));
     const saved = readActiveAssignment();
-    const track = assignmentTrack ?? pathwayTrack ?? saved;
+    const last = lastMission();
+    setRecent(last);
+    const trial = !saved && !assignmentTrack && !pathwayTrack && last
+      ? tracks.find(t => missionsFor(t.id).some(m => m.id === last)) : undefined;
+    const sample = !!trial || (!!pathwayTrack && url.searchParams.has("sample"));
+    const track = assignmentTrack ?? pathwayTrack ?? saved ?? trial;
+    setSampling(sample);
     setLoaded(true);
     if (!track) return;
     setSelectedCertification(track);
-    if (saved) markFirstRunDone();
+    if (saved && !sample) markFirstRunDone();
     if (!url.searchParams.has("mission") && !assignmentTrack) {
-      if (!saved && !firstRunDone()) setSetupTrack(track);
+      if (!saved && !sample && !firstRunDone()) setSetupTrack(track);
       else focusQuest.current = true;
     }
-    if (assignmentTrack || pathwayTrack) saveActiveAssignment(track);
+    if (!sample && (assignmentTrack || pathwayTrack)) saveActiveAssignment(track);
     if (pathwayTrack && url.searchParams.has("mission")) {
       const mission = missionsFor(track.id).find(({ id }) => id === url.searchParams.get("mission"));
       const restored = readPortfolio(committedDispatchCheck);
@@ -610,10 +664,10 @@ export function CertCity() {
           ? missionsFor(track.id).filter(({ kind }) => kind === "original").map(({ id }) => id) : []),
       ]);
       setDistrict(places.find(({ id }) => id === track.place)!.district);
-      const linkedGuide = url.searchParams.get("guide") === decemberVersion && url.searchParams.has("objective") && mission && missionGuideCases(track.id, mission.id).length > 0;
+      const linkedGuide = url.searchParams.get("guide") === decemberVersion && url.searchParams.has("objective") && mission && guideObjectives(track.id, mission.id).length > 0;
       if (mission && canEnterMission(mission, restored, legacy)) {
         const study = mission.kind === "dispatch" && url.searchParams.get("study") === "followup" ? "followup" : undefined;
-        enterMission(mission, track, study, linkedGuide ? url.searchParams.get("objective") : undefined);
+        enterMission(mission, track, study, linkedGuide ? url.searchParams.get("objective") : undefined, false, sample);
       }
       else {
         replaceMissionLocation();
@@ -622,9 +676,12 @@ export function CertCity() {
       return;
     }
     if (!assignmentTrack) {
+      const lastPlace = missionsFor(track.id).find(m => m.id === last)?.place;
+      const arrival = pathwayTrack ? track.place : lastPlace ?? track.place;
+      setDistrict(places.find(({ id }) => id === arrival)!.district);
       if (pathwayTrack) {
-        setDistrict(places.find(({ id }) => id === track.place)!.district);
         url.searchParams.delete("pathway");
+        url.searchParams.delete("sample");
         window.history.replaceState(window.history.state, "", url);
       }
       return;
@@ -667,14 +724,37 @@ export function CertCity() {
   }, [view]);
 
   const inSchoolRoom = view === "mission" && interior?.kind === "school";
-  const interiorPack = view === "mission" ? packForMission(interiorMission?.id) : undefined;
+  const summary = view === "mission" ? packForMission(interiorMission?.id) : undefined;
+  // A visit to the front door is a good time to warm just this mission on unconstrained connections.
   useEffect(() => {
-    if (!interiorPack) setMissionDeskOpen(false);
-  }, [interiorPack]);
+    if (view !== "city" || !selectedPlace || !selectedCertification) return;
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const upcoming = missionPacks.find(pack => pack.place === selectedPlace && pack.track === selectedCertification.id);
+    if (!upcoming) return;
+    const timer = window.setTimeout(() => {
+      void upcoming.load().catch(() => {});
+      void import("../lib/scene/mission-rooms").then(({ missionRooms }) => upcoming.scene.shape ? missionRooms[upcoming.scene.shape]?.() : undefined).catch(() => {});
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [view, selectedPlace, selectedCertification]);
+  const [loadedPack, setLoadedPack] = useState<import("../lib/missions/kit").AnyPack>();
+  const [packError, setPackError] = useState(false);
+  const [retryPack, setRetryPack] = useState(0);
+  const interiorPack = summary && loadedPack?.id === summary.id ? loadedPack : undefined;
+  useEffect(() => {
+    if (!summary) return;
+    let live = true;
+    setPackError(false);
+    void summary.load().then(pack => { if (live) setLoadedPack(pack); }, () => { if (live) setPackError(true); });
+    return () => { live = false; };
+  }, [summary, retryPack]);
+  useEffect(() => {
+    if (!summary) setMissionDeskOpen(false);
+  }, [summary]);
   // Which buildings' big days the learner's rules have held: those missions count as done.
   useEffect(() => {
     if (!ready) return;
-    const read = () => setHeldMissions(new Set(missionPacks.filter((pack) => heldDay(readMissionState(pack))).map(({ missionId }) => missionId)));
+    const read = () => setHeldMissions(new Set(missionPacks.filter((pack) => readHeldDay(pack)).map(({ missionId }) => missionId)));
     read();
     const keys = new Set(missionPacks.map(missionRulesKey));
     return subscribeToProgress((key) => { if (key === null || keys.has(key)) read(); });
@@ -719,6 +799,7 @@ export function CertCity() {
     setView(next);
     if (next === "city") {
       setSelectedPlace(null);
+      if (cameraMemory.current) setDistrict(cameraMemory.current.district);
       replaceMissionLocation();
     }
     setDistrictMenu(false);
@@ -751,7 +832,9 @@ export function CertCity() {
     setInspecting(true);
   }
 
-  function selectPlace(id: PlaceId | null, focus = true) {
+  function selectPlace(id: PlaceId | null, focus = true, preview?: Track) {
+    const starter = !selectedCertification && id ? tracks.find(track => track.place === id) : undefined;
+    setPreviewTrack(preview ?? starter ?? null);
     setSelectedPlace(id);
     const place = places.find((site) => site.id === id);
     if (place) setDistrict(place.district);
@@ -760,7 +843,18 @@ export function CertCity() {
     if (focus) requestAnimationFrame(() => document.getElementById("places-heading")?.focus());
   }
 
+  function tryCase(track: Track, chosen?: Mission) {
+    const mission = chosen ?? missionsFor(track.id).find(m => m.kind === "original" || m.kind === "dispatch");
+    if (!mission) return;
+    setSelectedCertification(track);
+    setSampling(true);
+    setPreviewTrack(null);
+    enterMission(mission, track, undefined, undefined, false, true);
+  }
+
   function chooseTrack(track: Track) {
+    setSampling(false);
+    setPreviewTrack(null);
     certificationMenu.current?.close();
     setSelectedCertification(track);
     saveActiveAssignment(track);
@@ -789,19 +883,24 @@ export function CertCity() {
   function openMission(mission: Mission, track = selectedCertification, fromSteps = false, study?: "check" | "followup") {
     if (!track || mission.track !== track.id || !canEnterMission(mission, records, legacy)) return;
     if (track !== selectedCertification) {
+      setSampling(false);
       setSelectedCertification(track);
       saveActiveAssignment(track);
     }
     setRequestedMission(null);
     journal.current?.close();
     fromLibrarySteps.current = fromSteps;
-    enterMission(mission, track, study);
+    enterMission(mission, track, study, undefined, false, sampling && track === selectedCertification);
   }
 
-  function enterMission(mission: Mission, track: Track, study?: "check" | "followup", requestedObjective?: string | null, forShift = false) {
+  function enterMission(mission: Mission, track: Track, study?: "check" | "followup", requestedObjective?: string | null, forShift = false, sample = false) {
     // Walking in for the daily shift isn't starting the case.
     if (!study && !forShift) recordPracticeMilestone("started", track.id, "city");
-    replaceMissionLocation(mission, requestedObjective);
+    if (!forShift && !study) {
+      setRecent(mission.id);
+      rememberMission(mission);
+    }
+    replaceMissionLocation(mission, requestedObjective, sample);
     setRoomReplay(null);
     setLabResult(null);
     if (mission.kind === "dispatch") {
@@ -819,7 +918,7 @@ export function CertCity() {
     setCityAssignment(mission.kind === "original" ? track : null);
     const roomHasStations = hasAssignmentWork(mission.id) || !!caseworkFor(mission.id) || !!labFor(mission.id);
     setTaskConversationOpen(!study && requestedObjective === undefined && !roomHasStations);
-    setGuideObjective(missionGuideCases(track.id, mission.id).some(([id]) => id === requestedObjective) ? requestedObjective! : undefined);
+    setGuideObjective(guideObjectives(track.id, mission.id).some(id => id === requestedObjective) ? requestedObjective! : undefined);
     if (requestedObjective !== undefined) pinGuide(track, true);
     // Walking into a room for the first time, someone is already talking: the briefing opens on arrival. Read the saved
     // record directly, since a deep link can arrive before the portfolio state has loaded.
@@ -885,21 +984,21 @@ export function CertCity() {
 
   function closeInspector() {
     setInspecting(false);
-    if (view === "city") setSelectedPlace(null);
+    if (view === "city") { setSelectedPlace(null); setPreviewTrack(null); }
     requestAnimationFrame(() => document.getElementById("places-toggle")?.focus());
   }
 
   useEffect(() => {
     if (!inspecting && !districtMenu) return;
     function dismiss(event: KeyboardEvent) {
-      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (event.key !== "Escape" || document.querySelector("dialog[open], .city-tool-panel:popover-open")) return;
       if (districtMenu) {
         setDistrictMenu(false);
         document.getElementById("district-toggle")?.focus();
         return;
       }
       setInspecting(false);
-      if (view === "city") setSelectedPlace(null);
+      if (view === "city") { setSelectedPlace(null); setPreviewTrack(null); }
       document.getElementById("places-toggle")?.focus();
     }
     function closeDistrictMenuOutside(event: PointerEvent) {
@@ -919,7 +1018,9 @@ export function CertCity() {
   }
 
   function visitDistrict(id: DistrictId) {
+    setPreviewTrack(null);
     setDistrict(id);
+    cameraMemory.current = null;
     setDistrictVisit((visit) => visit + 1);
     setDistrictMenu(false);
     setInspecting(false);
@@ -951,10 +1052,11 @@ export function CertCity() {
 
   const districtLabel = districts.find(({ id }) => id === district)?.name;
   const showWelcome = view === "city" && !inspecting && !selectedCertification && !welcomeDismissed;
+  const previewMissions = previewTrack ? missionsFor(previewTrack.id) : missions;
   const DistrictHeading = showWelcome ? "div" : "h1";
 
   return (
-    <div className="game-shell" data-view={view}>
+    <div className="game-shell" data-view={view} data-inspecting={inspecting || undefined} data-welcome={showWelcome || undefined}>
       <header className="world-hud">
         <div className="header-content">
           <button className="wordmark" type="button" aria-label="CertCity home" onClick={() => {
@@ -1006,7 +1108,7 @@ export function CertCity() {
                     requestAnimationFrame(() => document.getElementById("depot-heading")?.focus());
                   }
                 }}>
-                <MapPin size={17} aria-hidden="true" /> {view === "city" ? "Places" : "Stations"}
+                {view === "city" ? <><Compass size={18} aria-hidden="true" /> Explore</> : <><MapPin size={17} aria-hidden="true" /> Stations</>}
               </button>}
               {view === "city" && selectedCertification && (
                 <button className="nav-button assignments-nav" type="button" aria-haspopup="dialog" onClick={() => openJournal(false)}>
@@ -1020,6 +1122,10 @@ export function CertCity() {
               </button>
             </div>
             <div className="city-utility-actions">
+              {view === "city" && <button className="nav-button city-search-button" type="button" aria-label="Search places" onClick={() => {
+                selectPlace(null, false);
+                requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".city-search input")?.focus());
+              }}><Search size={18} aria-hidden="true" /></button>}
               <Link className="nav-button city-help-nav" href="/help" aria-label="Study help and contact" title="Study help">
                 <CircleHelp size={18} aria-hidden="true" />
               </Link>
@@ -1029,16 +1135,19 @@ export function CertCity() {
         </div>
       </header>
 
+      <CityFeedback view={view} title={view === "depot" ? "City Dispatch" : interiorMission?.title}
+        completed={view === "depot" ? shiftComplete : missionComplete} />
       <main className="game-world" data-restore="route">
           <p className="world-message restore-status" role="status" data-restore-status="route">Opening your place in CertCity…</p>
           {view === "city" ? (
             <WorldScene
               key="city"
+              cameraMemory={cameraMemory}
               kind="city"
               district={district}
               districtVisit={districtVisit}
               panelOpen={inspecting}
-              description="CertCity’s 3D city. Choose a building, move the camera, or open Places."
+              description="CertCity’s 3D city. Choose a building, move the camera, or open Explore."
               markers={markers}
               selected={selectedPlace}
               onSelect={selectPlace}
@@ -1068,7 +1177,7 @@ export function CertCity() {
               assignmentComplete={missionComplete}
               roomReplay={roomReplay}
               stationOutcomes={labResult === null ? undefined : { work: labResult ? "passed" : "failed" }}
-              roomReaction={inSchoolRoom && frontOfficeOpen ? schoolScene : interiorPack ? missionScene : inSchoolRoom ? schoolScene : null}
+              roomReaction={inSchoolRoom && frontOfficeOpen ? schoolScene : summary ? missionScene : inSchoolRoom ? schoolScene : null}
               panelOpen={buildingStation === "work" || buildingStation === "evidence" || buildingStation === "guide"}
               description={`${interior?.room ?? "Mission room"} interior for ${interiorMission?.title ?? "the assignment"}.`}
               markers={buildingMarkers}
@@ -1083,7 +1192,12 @@ export function CertCity() {
             <CityImpact savedShift={savedResult} savedAssignments={savedCityOutcomes} missions={impactMissions} inRoom={view === "mission"} dialog={impactDialog} />
           </div>
 
-          {view === "mission" && interior && interiorMission && !frontOfficeOpen && !missionDeskOpen && <aside className="building-work-dock" aria-label="Inside the building">
+          {view === "mission" && interior && interiorMission && summary && !interiorPack && (
+            <aside className="building-work-dock" role="status">
+              {packError ? <button className="button" onClick={() => setRetryPack(n => n + 1)}>Retry opening {summary.title}</button> : <span className="desk-skeleton">Opening the work station…</span>}
+            </aside>
+          )}
+          {view === "mission" && interior && interiorMission && (!summary || interiorPack) && !frontOfficeOpen && !missionDeskOpen && <aside className="building-work-dock" aria-label="Inside the building">
             <div className="building-arrival">
               <header><h2>{interior.room}</h2>{missionComplete && <span>Outcome saved</span>}</header>
               <p className="building-first-action" data-saved={!!localOutcome || undefined}>{interiorPack
@@ -1109,8 +1223,8 @@ export function CertCity() {
               </div>
             </div>
           </aside>}
-          {inSchoolRoom && frontOfficeOpen && <FrontOfficeShift onClose={() => setFrontOfficeOpen(false)} onScene={setSchoolScene} />}
-          {interiorPack && missionDeskOpen && briefingScope && <BriefingProvider value={briefingScope}>{(() => {
+          {inSchoolRoom && frontOfficeOpen && <FrontOfficeShift key={remoteRevision["front-office"]} onClose={() => setFrontOfficeOpen(false)} onScene={setSchoolScene} />}
+          {interiorPack && missionDeskOpen && briefingScope && <BriefingProvider value={briefingScope}><ResumeQuestions pack={interiorPack} key={interiorPack.id + ":" + (remoteRevision[interiorPack.id] ?? 0)}>{(() => {
             // Each building plays its mission its own way: Northline's migration as a night on the war-room wall, the
             // branch library's search on the map table, the repair shop's tools on the pegboards, Central Library's captions
             // on the exhibit wall, the printworks' cards on the shop's shelf, Market Hall's slips down the lanes,
@@ -1134,24 +1248,17 @@ export function CertCity() {
                 return registered ? <registered.Desk key={interiorPack.id} {...props} /> : <MissionDesk key={interiorPack.id} pack={interiorPack} {...props} />;
               }
             }
-          })()}</BriefingProvider>}
+          })()}</ResumeQuestions></BriefingProvider>}
 
           {datePrompt && selectedCertification && <ExamDatePrompt track={selectedCertification} person={starterPerson}
             onClose={() => setDatePrompt(false)} onDismiss={() => today?.dismissDate()} />}
-          {view === "depot" && shiftOpen && <DispatchDesk onClose={() => setShiftOpen(false)} onWorkload={setShiftHours} onScene={setShiftScene}
+          {view === "depot" && shiftOpen && <DispatchDesk key={remoteRevision.dispatch} onClose={() => setShiftOpen(false)} onWorkload={setShiftHours} onScene={setShiftScene}
             onPeakHeld={recordPeak}
             progress={(bridge) => <ModuleProgressCard completed={dispatchPreparationSteps(certification.progress, shiftComplete)} steps={dispatchSteps}
               pathway="pathway" onOpen={openCertification}>{bridge}</ModuleProgressCard>} />}
           {showWelcome && (
-            <CityWelcome ready={loaded}
-              onVisit={(place, track) => {
-                // Arrive outside the building, not inside it: the camera travels to it and its panel offers the case.
-                // Picking a person is the start, so the exam-setup sheet that follows choosing by exam is skipped.
-                markFirstRunDone();
-                setSelectedCertification(track);
-                saveActiveAssignment(track);
-                selectPlace(place);
-              }}
+            <CityWelcome ready={loaded} onStart={tryCase}
+              onVisit={(place, track) => selectPlace(place, true, track)}
               onExplore={() => {
                 setWelcomeDismissed(true);
                 requestAnimationFrame(() => document.getElementById("places-toggle")?.focus());
@@ -1159,15 +1266,15 @@ export function CertCity() {
               onChooseExam={() => openJournal(false)} />
           )}
           {view === "city" && loaded && selectedCertification && !inspecting && (
-            today && today.items.length > 0 ? <section className="city-next-assignment city-today" aria-label="Today’s work">
+            !showResume && today && today.items.length > 0 ? <section className="city-next-assignment city-today" aria-label="Today’s work">
               <div id="city-next-assignment" tabIndex={-1}>
-                <TodayWork view={today} compact onAction={startTodayItem} />
+                <TodayWork view={today} compact heading={resume ? "Resume mission" : "Today’s work"} onAction={startTodayItem} />
               </div>
             </section> : <section className="city-next-assignment" aria-label="Next mission">
               <button id="city-next-assignment" className="quest-hud" type="button" aria-haspopup={nextMission ? undefined : "dialog"}
                 onClick={() => nextMission ? openMission(nextMission) : openJournal(false)}>
                 <span className="quest-hud-copy">
-                  <span className="small-label">{draftMission ? "Resume mission" : nextMission ? "Next mission" : selectedCertification.code}</span>
+                  <span className="small-label">{resume ? "Resume mission" : nextMission ? "Next mission" : selectedCertification.code}</span>
                   <strong>{nextMission?.title ?? "Review your missions"}</strong>
                   <span className="quest-hud-place">{nextPlace && `${nextPlace.name} · `}<span className="quest-hud-progress">{missions.filter((mission) => missionCompleted(mission, records, legacy)).length} of {missions.length} done</span></span>
                 </span>
@@ -1181,15 +1288,16 @@ export function CertCity() {
                 <X size={19} aria-hidden="true" />
               </button>
               {inspecting && (view === "city"
-                ? <CityInspector selected={selectedPlace} district={district} onSelect={selectPlace} onMission={openMission}
-                    onTalk={setPlaceVisit} onDistrict={openDistrictMenu} missions={missions} available={available} records={records} legacy={legacy} />
+                ? <CityInspector key={selectedPlace ?? district} selected={selectedPlace} district={district} onSelect={selectPlace}
+                    onMission={mission => previewTrack ? tryCase(previewTrack, mission) : openMission(mission)}
+                    onTalk={setPlaceVisit} onDistrict={openDistrictMenu} missions={previewMissions} available={available} records={records} legacy={legacy} />
                 : <DepotInspector selected={station} onSelect={selectStation} onShift={openShift} lookupRepaired={shiftComplete} />)}
             </div>
           )}
       </main>
 
 
-      <CityCertificationDialog dialog={certificationMenu} selected={selectedCertification} onSelect={chooseTrack} />
+      <CityCertificationDialog dialog={certificationMenu} selected={sampling ? null : selectedCertification} onSelect={chooseTrack} />
       {setupTrack && <FirstRunSetup key={setupTrack.id} track={setupTrack} caseTitle={selectedCertification?.id === setupTrack.id ? nextMission?.title : undefined}
         onGuide={(version) => pinGuide(setupTrack, version === decemberVersion)}
         onFirstCase={() => {
@@ -1202,6 +1310,9 @@ export function CertCity() {
           requestAnimationFrame(() => document.getElementById("city-next-assignment")?.focus());
         }} />}
       {selectedCertification && <MissionJournal dialog={journal} track={selectedCertification} records={records} legacy={legacy}
+        nextId={nextMission?.id} resume={!!resume} sampling={sampling} today={today}
+        onToday={item => { journal.current?.close(); startTodayItem(item); }}
+        onImpact={() => impactDialog.current?.showModal()}
         progress={journalProgress} onToggleProgress={() => setJournalProgress((current) => !current)} currentGuide={currentGuide} requestedMission={requestedMission} onMission={openMission} onStudy={(mission, page) => openMission(mission, selectedCertification, false, page)}
         dispatchDueAt={certification.progress.followup ? null : certification.dueAt ?? (certification.progress.first ? followupAt(certification.progress.first) : null)}
         onChangeTrack={() => {
@@ -1214,7 +1325,7 @@ export function CertCity() {
           onRoomReplay={(replay, preview) => setRoomReplay({ replay, preview })} onLabResult={setLabResult}
           onClose={() => {
             setRoomReplay((latest) => latest ? { ...latest, preview: null } : null);
-            if (buildingStation === "guide") replaceMissionLocation(interiorMission);
+            if (buildingStation === "guide") replaceMissionLocation(interiorMission, undefined, sampling);
             if (openPriorReplay.current) {
               openPriorReplay.current = false;
               setBuildingStation("work");
@@ -1267,7 +1378,7 @@ export function CertCity() {
           },
         } : undefined}
         onClose={() => setPlaceVisit(null)} />}
-      <CertificationDialog dialog={certificationDialog} page={certificationPage} progress={certification.progress} currentGuide={currentGuide}
+      {certificationPage && <CertificationDialog dialog={certificationDialog} page={certificationPage} progress={certification.progress} currentGuide={currentGuide}
         shiftComplete={shiftComplete} sessionOnly={certification.sessionOnly} mission={certificationMission}
         startStudy={certification.startStudy} studyPending={certification.studyPending}
         studyError={certification.studyError} retryStudy={certification.retryStudy} studyDueAt={certification.dueAt}
@@ -1288,7 +1399,7 @@ export function CertCity() {
           const error = await certification.update({ kind: "submit", stage, answers });
           if (!error) refreshPortfolio();
           return error;
-        }} />
+        }} />}
       <ExamLens key={`lens:${certificationMission?.id ?? "dispatch"}`} dialog={examLens} question={lensQuestion}
         onPractice={() => {
           if (certificationMission && lensQuestion) void recordMissionLens(certificationMission, lensQuestion.id, true).then(refreshPortfolio);

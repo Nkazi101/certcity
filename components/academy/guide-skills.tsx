@@ -1,5 +1,7 @@
 "use client";
 
+import { fingerprint } from "../../lib/activity-drafts";
+import { useActivityDraft } from "../use-activity-draft";
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import Link from "next/link";
@@ -27,7 +29,8 @@ export function GuideDecision({ track, activity, completed, onPractice, onAdvanc
 }) {
   const [objective, source, caseFile, , explanation] = activity;
   const choices = useMemo(() => guideChoices(activity), [activity]);
-  const [choice, setChoice] = useState<number | null>(null);
+  const [choice, setChoice, clear] = useActivityDraft<number | null>("guide-" + track.id + "-" + objective, null,
+    value => value !== null && Number.isInteger(value) && !!choices[value], fingerprint([caseFile, choices.map(c => c.text)]));
   const [result, setResult] = useState<number | null>(null);
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -38,9 +41,9 @@ export function GuideDecision({ track, activity, completed, onPractice, onAdvanc
     if (choice === null) return;
     setResult(choice);
     setTries((count) => count + 1);
-    if (!choices[choice].correct || completed) return;
+    if (!choices[choice].correct || completed) { clear(); return; }
     setBusy(true);
-    await onPractice(objective);
+    if (await onPractice(objective)) clear();
     setBusy(false);
   }}>
     <fieldset className="academy-entry-question">

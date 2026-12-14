@@ -1,5 +1,6 @@
 // The assistant's rules and the days it worked on them, saved through progress storage under a shift key so they follow a
 // signed-in account. `attempts` is a collection merged by id (see lib/progress-merge.ts); `rules` is the latest version.
+import { clearDraft } from "../activity-drafts";
 import { readProgressItem, writeProgressItem } from "../progress-storage";
 import { parseRules } from "./dispatch-rules";
 import type { DispatchRules } from "./dispatch-rules";
@@ -48,7 +49,12 @@ export function readRulesState(): DispatchRulesState {
 
 export function saveRulesState(state: DispatchRulesState) {
   try {
-    return writeProgressItem(dispatchRulesKey, JSON.stringify(state));
+    const stored = writeProgressItem(dispatchRulesKey, JSON.stringify(state));
+    if (stored && state.attempts.at(-1)?.day === "normal") {
+      clearDraft("setup-" + "dispatch");
+      clearDraft("page-" + "dispatch");
+    }
+    return stored;
   } catch {
     return false;
   }

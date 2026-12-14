@@ -26,6 +26,7 @@ export type Environment = {
   update: (time: number) => void;
   dispose?: () => void;
   focusDistrict?: (id: import("./districts").DistrictId) => void;
+  detail?: (pixelsPerUnit: number, x: number, z: number) => void;
   cameraNear?: (x: number, z: number) => void;
   setWorkload?: (staffHours: number) => void;
   /** Rooms with a waiting line and callback bench (lib/scene/room-reactions.ts). */

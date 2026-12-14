@@ -13,6 +13,7 @@
 // Layout A on all three stages (components/missions/talk-hand.tsx, plan-layouts.tsx); `?work=panel` keeps the older
 // panel with its seven calls on every plan. The room answers in 3D (lib/scene/race-room.ts), where Jordan and Ana work
 // each plan's instrument and guests come and go at the kiosk.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -217,7 +218,7 @@ function TalkScorecard({ initial, configured, remade, save, onScene, onWeekend, 
   onWeekend: () => void; footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; handled: ReadonlySet<Concept>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
   const met = useMemo(() => metKinds(shifts, handled), [shifts, handled]);
-  const [draft, setDraft] = useState<Settings>(initial);
+  const [draft, setDraft] = useSetupDraft<Settings>(pack.id, initial);
   const [ran, setRan] = useState<{ settings: Settings; result: DayResult<Reading> } | null>(null);
   const [viewing, setViewing] = useState<SettingId>("gate");
   // While a page is open its instrument shows its example (the rail in the order picked); while the week plays the
@@ -504,7 +505,7 @@ function ScorecardStage({ initial, configured, save, onScene, onWeekend, footer 
   onWeekend: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Scorecard>(initial);
+  const [draft, setDraft] = useSetupDraft<Scorecard>(pack.id, initial);
   const [ran, setRan] = useState<Scorecard | null>(null);
   const [steps, setSteps] = useState<readonly DayStep<Reading>[] | null>(null);
   const idle = useMemo(() => sceneOf(startingInstruments(), null, null, null), []);

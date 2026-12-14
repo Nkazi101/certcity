@@ -1,3 +1,4 @@
+import { useAnswerDraft } from "../use-activity-draft";
 import { ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -11,7 +12,7 @@ import { ExternalLink } from "./chrome";
 export function CitySkillCheck({ trackId, practiceHref, onSaved }: { trackId: CityAssignmentId; practiceHref: string; onSaved: () => void }) {
   const questions = cityChecks[trackId];
   const [attempt, setAttempt] = useState(() => readCityCheck(trackId, questions));
-  const [answers, setAnswers] = useState<Record<string, string[]>>({});
+  const [answers, setAnswers, clearAnswers] = useAnswerDraft("check-" + trackId, questions);
   const [shown, setShown] = useState(false);
   const [error, setError] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
@@ -65,7 +66,7 @@ export function CitySkillCheck({ trackId, practiceHref, onSaved }: { trackId: Ci
           const result = saveCityCheck(trackId, questions, answers);
           setError(!result.saved);
           setAttempt(result.answers);
-          if (result.saved) onSaved();
+          if (result.saved) { clearAnswers(); onSaved(); }
           requestAnimationFrame(() => title.current?.focus());
         }}>
           <p>Apply the same decision in a different setting.</p>

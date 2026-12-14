@@ -43,6 +43,14 @@ export const portraitLooks: Record<string, Look> = {
   inez: { style: "bun", base: "sofia", skin: "#c48b62", hair: "#2c1d16", top: "#8a4f4f", under: "#efe1c6", trousers: "#2f3a33", cap: null, accessories: ["bun", "earrings", "lanyard"], turn: -.14 },
 };
 
+// A place preview may know only the resident's name. Use the same identity in
+// the journal, conversations and room so the face never depends on the route.
+const residentIds: Record<string, string> = {
+  "Arturo Silva": "arturo", "DeShawn Price": "deshawn", "Frank Okafor": "frank",
+  "Jordan Chen": "jordan", "Lina Ortiz": "lina", "Nia Brooks": "nia", "Priya Shah": "priya",
+  "Arun Mehta": "arun", "Jo Rivera": "jo", "Inez Vega": "inez", "Nolan Price": "nolan", "Micah Evans": "micah",
+};
+
 /** A portrait look: authored for named regulars, otherwise derived from the name so it never changes. */
 export type Drawn = { skin: string; hair: string; top: string; under: string; style: HairStyle; cap?: string | null; accessories: readonly Accessory[] };
 
@@ -64,7 +72,7 @@ export function mix(color: string, other: string, amount: number) {
 }
 
 export function portraitLook(id: string | undefined, name: string): Drawn {
-  const authored = id ? portraitLooks[id] : undefined;
+  const authored = portraitLooks[residentIds[name] ?? id ?? ""];
   if (authored) {
     return { skin: authored.skin, hair: authored.hair, top: authored.top, under: authored.under ?? mix(authored.top, "#ffffff", .55),
       style: authored.style ?? "short", cap: authored.cap, accessories: authored.accessories };
@@ -92,7 +100,7 @@ type Partial3D = Partial<import("./people").Look>;
 /** The 3D city look for someone with a portrait, so the person you walk up to matches the face you talk to. */
 export function dressedFromPortrait(id: string | undefined, name: string): Partial3D {
   const drawn = portraitLook(id, name);
-  const authored = id ? portraitLooks[id] : undefined;
+  const authored = portraitLooks[residentIds[name] ?? id ?? ""];
   const glasses = drawn.accessories.includes("glasses") || drawn.accessories.includes("round-glasses");
   return {
     ...dressedHair[drawn.style], skin: drawn.skin, hair: drawn.hair, top: drawn.top, under: drawn.under,

@@ -11,6 +11,7 @@
 //     last choice marked); then a normal morning on the learner's spec, each miss naming the page that caused it.
 //   Three desks: the whole research day on the spec, opening on a guess, beside last quarter's setup.
 // `?work=panel` keeps the older panel (further down) for comparison. The room answers in 3D (lib/scene/forms-room.ts).
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, FastForward, MapPin, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -266,7 +267,7 @@ function TalkSpec({ initial, configured, replay, save, onScene, onDay, footer, s
   save: (next: Spec, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onDay: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Spec>(initial);
+  const [draft, setDraft] = useSetupDraft<Spec>(pack.id, initial);
   const [ran, setRan] = useState<{ spec: Spec; result: DayResult<FormItem> } | null>(null);
   const [view, setView] = useState<PageId | null>(null);
   // Last quarter's setup on a normal morning, played in the room while its result is read (a first visit opens on it).
@@ -563,7 +564,7 @@ function SpecStage({ initial, configured, save, onScene, onDay, footer }: {
   onDay: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Partial<Spec>>(initial);
+  const [draft, setDraft] = useSetupDraft<Partial<Spec>>(pack.id, initial);
   const [steps, setSteps] = useState<readonly DayStep<FormItem>[] | null>(null);
   const playback = usePlayback(steps, 800);
   const shaped = useMemo(() => shapedOfSteps(playback.done), [playback.done]);

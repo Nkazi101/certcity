@@ -9,6 +9,7 @@
 // Saturday runs through it; then graduation Saturday, beside the old desk. The floor is 3D (lib/scene/pipeline-room.ts):
 // Malik keeps the request point, the kiosk and the papers tray, Sara her desk, the calendar and the doors.
 // Design: research/mission-briefs/room-booking.md. `?work=panel` keeps the older panel.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowDown, ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -286,7 +287,7 @@ function TalkBuild({ initial, configured, save, onScene, onGraduation, footer, s
   save: (build: Build, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onGraduation: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Build>(initial);
+  const [draft, setDraft] = useSetupDraft<Build>(pack.id, initial);
   const [ran, setRan] = useState<{ build: Build; result: DayResult<Booking> } | null>(null);
   const [viewing, setViewing] = useState<StationId | null>(null);
   // The old desk on a normal Saturday, shown once before the first page on a first visit.
@@ -630,7 +631,7 @@ function StepLine({ step }: { step: DayStep<Booking> }) {
 function Builder({ initial, built, save, onScene, onGraduation, footer }: {
   initial: Build; built: boolean; save: (next: Build, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onGraduation: () => void; footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Build>(initial);
+  const [draft, setDraft] = useSetupDraft<Build>(pack.id, initial);
   const [steps, setSteps] = useState<readonly DayStep<Booking>[] | null>(null);
   const playback = usePanelPlayback(steps, 900, draft, onScene);
   const briefing = useBriefing("setup", !built);

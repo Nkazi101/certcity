@@ -10,7 +10,8 @@
 //     so nothing said there is ever out of reach.
 import { CornerRightDown, MessagesSquare } from "lucide-react";
 import type { ReactNode } from "react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { BriefingScope } from "./briefing-scope";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { heardBriefings, markBriefingHeard } from "../../lib/missions/briefed";
 import type { BriefingStage } from "../../lib/missions/briefed";
@@ -21,13 +22,6 @@ import { GlossaryScope, Glossed } from "../glossary/peek";
 import bar from "./briefing.module.css";
 
 export type StageKey = BriefingStage;
-
-/**
- * Set by the city around the open desk: which mission it is (so a briefing heard once doesn't open by itself again), and
- * whether the building's entry bar asked to hear the briefing (the open stage's briefing then opens straight away).
- */
-const BriefingScope = createContext<{ packId: string; replay: boolean; onReplayed: () => void } | null>(null);
-export const BriefingProvider = BriefingScope.Provider;
 
 const speakerOf = (pack: AnyPack, stage: StageKey) => stage === "hand" ? pack.people.brief : stage === "setup" ? pack.people.setup : pack.people.bigDay;
 
@@ -66,6 +60,7 @@ export function MissionBriefing({ pack, stage, started, onStart, onClose }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const finishing = useRef(false);
   const [beat, setBeat] = useState(0);
+  const [history, setHistory] = useState(false);
   const guide = pack.guide?.[stage];
   useEffect(() => { if (guide) markBriefingHeard(pack.id, stage); }, [guide, pack.id, stage]);
   if (!guide) return null;
@@ -78,11 +73,18 @@ export function MissionBriefing({ pack, stage, started, onStart, onClose }: {
     <ConversationFrame dialog={dialog} title={`Briefing · ${guide.name}`} name={person.name} role={person.role}
       portrait={person.portrait} speaking={line} step={beat}
       onClose={() => { const start = finishing.current && !started; finishing.current = false; onClose(); if (start) onStart(); }}>
-      {beat === 0 && stage === "hand" && <MissionOrientation missionId={pack.missionId} compact />}
+      <p className="briefing-step">Stage {stage === "hand" ? 1 : stage === "setup" ? 2 : 3} of 3 · {started ? "Welcome back" : "Briefing"}</p>
+      {history && <ol className="conversation-history">
+        {guide.talk.slice(0, beat).map((entry, i) => <li key={i}><strong>{person.name}</strong>
+          <p>{entry.line}</p><p><strong>You</strong> · {entry.reply}</p></li>)}
+      </ol>}
       <p className="conversation-line" role="status" tabIndex={-1}><Glossed text={line} /></p>
+      {stage === "hand" && <details className="mission-context"><summary>About this case</summary>
+        <MissionOrientation missionId={pack.missionId} compact /></details>}
       <div className="conversation-actions">
-        <ConversationAction primary onClick={() => last ? finish() : setBeat(beat + 1)}>{last && started ? "Back to the work" : reply}</ConversationAction>
-        {!last && <button className="button button-text" type="button" onClick={finish}>{started ? "Back to the work" : "Skip to the work"}</button>}
+        <ConversationAction primary onClick={finish}>{started ? "Back to the work" : last ? reply : "Start the task"}</ConversationAction>
+        {!last && <button className="button button-outline" type="button" onClick={() => { setHistory(false); setBeat(beat + 1); }}>{reply}</button>}
+        {beat > 0 && <button type="button" className="button button-text" aria-expanded={history} onClick={() => setHistory(!history)}>{history ? "Hide history" : "Conversation history"}</button>}
       </div>
       <p className={bar.beats} aria-label={`Part ${beat + 1} of ${guide.talk.length}`}>
         {guide.talk.map((_, index) => <span key={index} data-on={index <= beat || undefined} />)}

@@ -8,6 +8,7 @@
 // one line per page, weighs a normal morning beside build 53; then March volume (45,000 reviews), opening on a guess
 // about which limit the card comes closest to. The scale, the tray, the gauge and the price board answer in 3D
 // (lib/scene/scales-room.ts). `?work=panel` keeps the older panel.
+import { useSetupDraft } from "./use-activity-draft";
 import { ArrowRight, Check, FastForward, RotateCcw, Scale, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -285,7 +286,7 @@ function TalkCard({ initial, configured, replay, save, onScene, onMarch, footer,
   initial: Recipe; configured: boolean; replay: boolean; save: (next: Recipe, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onMarch: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Recipe>(initial);
+  const [draft, setDraft] = useSetupDraft<Recipe>(pack.id, initial);
   const [viewing, setViewing] = useState<Slot>("sack");
   const [ran, setRan] = useState<{ recipe: Recipe; result: DayResult<Weight>; old: DayResult<Weight> } | null>(null);
   const [opened, setOpened] = useState(false);
@@ -619,7 +620,7 @@ function WeightsCard({ initial, configured, save, onScene, onMarch, footer }: {
   onMarch: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Recipe>(initial);
+  const [draft, setDraft] = useSetupDraft<Recipe>(pack.id, initial);
   const [steps, setSteps] = useState<readonly DayStep<Weight>[] | null>(null);
   const complete = recipeComplete(draft);
   const editingScene = useMemo(() => reaction({ reading: complete ? readingOfRecipe(draft) : null, pinned: true, heading: "The weights card", rows: cardRows(draft), token: 0 }), [draft, complete]);

@@ -9,6 +9,7 @@
 //   Opening night: a guess, then the same release on the runbook beside the old setup.
 // Layout A on all three stages (components/missions/talk-hand.tsx, plan-layouts.tsx); `?work=panel` keeps the older
 // seating-chart panel. The room answers in 3D (lib/scene/seats-room.ts).
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -207,7 +208,7 @@ function TalkRunbook({ initial, start, configured, save, onScene, onNight, foote
 }) {
   // Met: on a counted day, on a practice day, or handled earlier this visit (no record holds those yet).
   const met = useMemo(() => metKinds(shifts, handled), [shifts, handled]);
-  const [draft, setDraft] = useState<Record<Concept, Route>>(initial);
+  const [draft, setDraft] = useSetupDraft<Record<Concept, Route>>(pack.id, initial);
   const [ran, setRan] = useState<{ runbook: Record<Concept, Route>; steps: readonly DayStep<IncidentItem>[]; served: number; correct: number } | null>(null);
   const [viewing, setViewing] = useState<Concept | null>(null);
   const playback = usePlayback(ran?.steps ?? null, 650);
@@ -514,7 +515,7 @@ function RunbookStage({ initial, configured, save, onScene, onNight, footer }: {
   onNight: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Runbook>(initial);
+  const [draft, setDraft] = useSetupDraft<Runbook>(pack.id, initial);
   const [ran, setRan] = useState<Record<Concept, Route> | null>(null);
   const [steps, setSteps] = useState<readonly DayStep<IncidentItem>[] | null>(null);
   const [slice, setSlice] = useState<Slice | null>(null);

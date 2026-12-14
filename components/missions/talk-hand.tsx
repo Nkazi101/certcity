@@ -6,8 +6,9 @@
 // question, the result on its own screen with Continue, then the day's recap and exam questions. What differs between
 // missions (research/mission-map.md) lives in the story, never here.
 import { RotateCcw } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { checkpoint, readCheckpoint, samePlan } from "./hand-checkpoint";
 import { orientationFor } from "../../lib/claude/orientations";
 import type { AnyPack, ItemCard } from "../../lib/missions/kit";
 import type { RoomReaction } from "../../lib/scene/room-reactions";
@@ -136,9 +137,42 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
 
   function start(practice: boolean) {
     const next = hand.start(practice);
+    checkpoint(pack.id, next, [], hand.practiceSeed.current, true);
     setEntries(next.tickets.flatMap((at, index) => at.items.map((item) => ({ ticket: index, item: item as I, done: false }))));
     setCursor(0); setDone([]); setReview(null); setOutcome(null); setHinted(new Set()); setBase(Date.now() % 1_000_000 * 100); setPhase("work");
   }
+
+  const restored = useRef(false);
+  const [draftStatus, setDraftStatus] = useState("");
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const draft = readCheckpoint(pack.id);
+    if (!draft || (!hand.available && draft.seed === undefined)) return;
+    const next = hand.start(draft.seed !== undefined, draft.seed);
+    try {
+      if (!samePlan(draft, next)) throw Error("Day changed");
+      const queue: Entry<I>[] = next.tickets.flatMap((at, ticket) => at.items.map(item => ({ ticket, item, done: false })));
+      const past: HandDone<I>[] = [];
+      let index = 0;
+      for (const { route } of draft.moves) {
+        const current = queue[index];
+        if (!current || !pack.routes.some(r => r.id === route)) throw Error("Unknown move");
+        const { item, ticket } = current;
+        const result = hand.decide(ticket, item, route, next);
+        past.push({ item, ticket, entry: index, concept: conceptOf(item, next.tickets[ticket]), correct: result.correct, route });
+        if (result.follow !== undefined) current.item = result.follow;
+        else { current.done = true; index++; }
+      }
+      if (!queue[index]) throw Error("Day finished");
+      setHinted(new Set(draft.moves.flatMap(({ hinted }, at) => hinted ? [at] : [])));
+      setCursor(index); setDone(past); setEntries(queue); setPhase("work");
+      setDraftStatus("Resumed on this device");
+    } catch {
+      hand.reset();
+      checkpoint(pack.id, next, []);
+    }
+  }, [hand, pack, conceptOf]);
 
   function pick(route: string, label: string) {
     if (!entry || !ticket || review) return;
@@ -153,7 +187,13 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
       why: note ? { who: who.name.split(" ")[0], note } : undefined });
     const remaining = entries.map((_, index) => index).filter((index) => index !== cursor && !entries[index].done);
     setReview({ choice: label, route, correct: result.correct, follow: result.follow as I | undefined, next: remaining[0] ?? null });
-    if (!result.follow && !remaining.length) hand.finish();
+    const finished = result.follow === undefined && !remaining.length;
+    if (plan && !finished) {
+      const saved = checkpoint(pack.id, plan, [...done, { route }].map((move, index) =>
+        ({ route: move.route, hinted: hinted.has(index) })), hand.practiceSeed.current);
+      setDraftStatus(saved ? "Saved on this device" : "Changes in memory only");
+    }
+    if (finished) hand.finish();
   }
 
   function proceed() {
@@ -248,7 +288,7 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
         onContinue: proceed, nextLabel: story.nextLabel,
         watch: typeof story.watch === "function" ? story.watch(entry.item, review.route) : story.watch,
         extra: story.resultExtra?.(entry.item, review.route, review.correct) } : null,
-      onBack: () => setPhase("brief"),
+      draftStatus, onBack: () => setPhase("brief"),
       skills, currentSkill: kit.objectiveOf(concept), skillBeforePick: story.skillBeforePick,
       onClose, title: story.title, step: done.length, job, names,
     };
@@ -268,7 +308,7 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
   };
 
   return <>
-    {briefing.open && <MissionBriefing pack={pack} stage="hand" started={phase !== "brief"} onStart={() => start(!hand.available)} onClose={briefing.hide} />}
+    {briefing.open && <MissionBriefing pack={pack} stage="hand" started={phase !== "brief"} onStart={() => underWay ? setPhase("work") : start(!hand.available)} onClose={briefing.hide} />}
     {phase === "brief" && <TalkIntro title={story.title} stages={stages} onClose={onClose} about={orientationFor(pack.missionId)?.text} job={job} skills={skills}
       person={{ name: opener.name, role: opener.role, portrait: opener.portrait,
         line: hand.available ? (first ? pack.copy.first : story.returning ?? pack.copy.first) : practiceDayLine("Today's work is done.") }}

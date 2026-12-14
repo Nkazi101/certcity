@@ -5,8 +5,11 @@
 // places are a row in the box for keyboards, screen readers and phones. Picking a place only selects it; the box then
 // says what that place does and asks for a confirm, so nobody clicks around until something works. The room is the
 // control here because the lesson is where a thing happens (research/mission-map.md, "a place").
+import { fingerprint } from "../../lib/activity-drafts";
+import { useActivityDraft, useDeskId } from "../use-activity-draft";
+import { localDate } from "../../lib/shifts/engine";
 import { ArrowRight, MapPin } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
 import { holdPlace, roomLayer, useRoomLabelsInView } from "./room-held";
@@ -29,6 +32,12 @@ export type RoomPlace = {
   lift?: number;
 };
 
+function usePendingChoice(choices: readonly { key: string; label: string }[], name?: string) {
+  const id = useDeskId();
+  return useActivityDraft<string | null>("pending-" + id, null, key => choices.some(c => c.key === key),
+    fingerprint([localDate(), name, choices.map(({ key, label }) => [key, label])]));
+}
+
 export function RoomAnswers({ places, flag, onPick, confirm = "Choose this" }: {
   places: readonly RoomPlace[];
   /** A marker that is information, not a choice ("Comes in here"). */
@@ -37,7 +46,7 @@ export function RoomAnswers({ places, flag, onPick, confirm = "Choose this" }: {
   /** The confirm button's words for the selected place. */
   confirm?: string | ((place: RoomPlace) => string);
 }) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = usePendingChoice(places);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   useEffect(() => { setLayer(roomLayer()); }, []);
   useRoomLabelsInView();
@@ -58,6 +67,7 @@ export function RoomAnswers({ places, flag, onPick, confirm = "Choose this" }: {
     {chosen && <div className={css.confirm} aria-live="polite">
       <p><strong>{chosen.label}</strong>{(chosen.term || chosen.where) && <> ({[chosen.term, chosen.where].filter(Boolean).join(", ")})</>}. <Glossed text={chosen.detail} /></p>
       <button type="button" className="button button-primary" onClick={() => {
+        setSelected(null);
         holdPlace(chosen.at ? { name: chosen.label, at: chosen.at, side: chosen.side, lift: chosen.lift } : null); onPick(chosen.key); }}>{typeof confirm === "function" ? confirm(chosen) : confirm}<ArrowRight size={16} aria-hidden="true" /></button>
     </div>}
     {layer && createPortal(<>
@@ -97,6 +107,11 @@ export function RoomChoices({ choices, flag, onPick, name }: {
   name: string;
 }) {
   // Lit holds a place name, not an answer, so two answers at one place light the same label.
+  const [pending, setPending] = usePendingChoice(choices, name);
+  const chosen = choices.find(choice => choice.key === pending);
+  const confirm = useRef<HTMLButtonElement>(null);
+  const source = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (pending) confirm.current?.focus(); }, [pending]);
   const [lit, setLit] = useState<string | null>(null);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   useEffect(() => { setLayer(roomLayer()); }, []);
@@ -106,11 +121,22 @@ export function RoomChoices({ choices, flag, onPick, name }: {
   const one = labels.length === 1 && choices.every(({ place }) => place);
   return <>
     <div className={css.movesCompact} role="group" aria-label={name} data-room-answers>
-      {choices.map(({ key, label, detail, place }) => <button key={key} type="button" onClick={() => { holdPlace(place ?? null); onPick(key); }}
+      {choices.map(({ key, label, detail, place }) => <button key={key} type="button" aria-pressed={chosen?.key === key} onClick={event => {
+        source.current = event.currentTarget;
+        setPending(chosen?.key === key ? null : key);
+      }}
         onPointerEnter={() => setLit(place?.name ?? null)} onPointerLeave={() => setLit(null)} onFocus={() => setLit(place?.name ?? null)} onBlur={() => setLit(null)}>
         <strong>{label}</strong>{detail && <span><Glossed text={detail} inert /></span>}
         {place && <small className={css.choicePlace}><MapPin size={12} aria-hidden="true" />{place.name}</small>}
+        {chosen?.key === key && <span className={css.picked}>✓ Selected</span>}
       </button>)}
+      {chosen && <div className={css.answerConfirm}>
+        <span>{chosen.label}</span>
+        <button className="button button-text" type="button" onClick={() => { setPending(null); source.current?.focus(); }}>Undo</button>
+        <button className="button button-primary" type="button" ref={confirm} onClick={() => {
+          setPending(null); holdPlace(chosen.place ?? null); onPick(chosen.key);
+        }}>Confirm</button>
+      </div>}
     </div>
     {layer && createPortal(<>
       {flag && <div className={css.place} data-world-at={flag.at.join(",")} data-flag data-room-label style={{ "--lift": "28px" } as CSSProperties}><span className={css.flagMarker}>{flag.label}</span></div>}

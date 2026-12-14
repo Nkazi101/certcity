@@ -49,7 +49,7 @@ function HairFront({ look }: { look: Drawn }) {
   }
 }
 
-export function IllustratedPortrait({ id, name, speaking, className = "" }: { id?: string; name: string; speaking?: string; className?: string }) {
+export function IllustratedPortrait({ id, name, speaking, className = "", expression }: { expression?: "pleased" | "concerned"; id?: string; name: string; speaking?: string; className?: string }) {
   const look = useMemo(() => portraitLook(id, name), [id, name]);
   const [talking, setTalking] = useState(false);
 
@@ -92,8 +92,8 @@ export function IllustratedPortrait({ id, name, speaking, className = "" }: { id
           <rect x="56" y="76" width="88" height="13" rx="6.5" fill={mix(cap ?? "#3d5a4a", "#000000", .18)} /></>}
         {cap && !has("beanie") && <><path d="M60 80 C60 50 80 40 100 40 C120 40 140 50 140 80 Z" fill={cap} />
           <path d="M98 76 C114 73 138 75 154 84 C137 87 113 85 98 82 Z" fill={mix(cap, "#000000", .2)} /></>}
-        <path d="M77 88 Q85 83.5 93 87" stroke={mix(hair, "#000000", .1)} strokeWidth="3.4" strokeLinecap="round" fill="none" />
-        <path d="M107 87 Q115 83.5 123 88" stroke={mix(hair, "#000000", .1)} strokeWidth="3.4" strokeLinecap="round" fill="none" />
+        <path d={expression === "concerned" ? "M77 89 Q85 87 93 82" : "M77 88 Q85 83.5 93 87"} stroke={mix(hair, "#000000", .1)} strokeWidth="3.4" strokeLinecap="round" fill="none" />
+        <path d={expression === "concerned" ? "M107 82 Q115 87 123 89" : "M107 87 Q115 83.5 123 88"} stroke={mix(hair, "#000000", .1)} strokeWidth="3.4" strokeLinecap="round" fill="none" />
         <g className="p-eyes">
           <ellipse cx="85" cy="100" rx="4.1" ry="5" fill="#241815" />
           <ellipse cx="115" cy="100" rx="4.1" ry="5" fill="#241815" />
@@ -103,7 +103,7 @@ export function IllustratedPortrait({ id, name, speaking, className = "" }: { id
         <path d="M100 104 Q96.5 113 101 115.5" stroke={shade} strokeWidth="2.4" strokeLinecap="round" fill="none" />
         <ellipse cx="78" cy="114" rx="7" ry="4.5" fill="#e2725b" opacity=".2" />
         <ellipse cx="122" cy="114" rx="7" ry="4.5" fill="#e2725b" opacity=".2" />
-        <path className="p-mouth-smile" d="M91 123 Q100 129.5 109 123" stroke={lip} strokeWidth="2.8" strokeLinecap="round" fill="none" />
+        <path className="p-mouth-smile" d={expression === "pleased" ? "M88 121 Q100 135 112 121" : expression === "concerned" ? "M91 126 Q100 121 109 126" : "M91 123 Q100 129.5 109 123"} stroke={lip} strokeWidth="2.8" strokeLinecap="round" fill="none" />
         <ellipse className="p-mouth-open" cx="100" cy="125" rx="6.5" ry="4.6" fill={lip} />
         {has("glasses") && <g stroke="#2b2420" strokeWidth="2.6" fill="#ffffff" fillOpacity=".14">
           <rect x="72" y="91" width="26" height="19" rx="7" /><rect x="102" y="91" width="26" height="19" rx="7" />

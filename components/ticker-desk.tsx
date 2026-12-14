@@ -10,6 +10,7 @@
 //   Proof night: a guess, then the night on the decoder beside the old console.
 // Layout A on all three stages (components/missions/talk-hand.tsx, plan-layouts.tsx); `?work=panel` keeps the older
 // panel. The printshop answers in 3D (lib/scene/ticker-room.ts): tape, tray, preview, rack, gate, screens, rule board.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -216,7 +217,7 @@ function TalkDecoder({ initial, configured, save, onScene, onNight, footer, stag
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; handled: ReadonlySet<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
   const met = useMemo(() => metKinds(shifts, handled), [shifts, handled]);
-  const [draft, setDraft] = useState<Decoder>(initial);
+  const [draft, setDraft] = useSetupDraft<Decoder>(pack.id, initial);
   const [ran, setRan] = useState<{ decoder: Decoder; result: DayResult<Slip> } | null>(null);
   const [viewing, setViewing] = useState<SettingId | null>(null);
   // The old console on a normal proof, shown once before the first page on a first visit.
@@ -529,7 +530,7 @@ function DecoderStage({ initial, configured, save, onScene, onNight, footer }: {
   onNight: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Partial<Decoder>>(initial);
+  const [draft, setDraft] = useSetupDraft<Partial<Decoder>>(pack.id, initial);
   const [steps, setSteps] = useState<readonly DayStep<Slip>[] | null>(null);
   const playback = usePlayback(steps, 700);
   const handled = useMemo(() => handledOf(playback.done), [playback.done]);

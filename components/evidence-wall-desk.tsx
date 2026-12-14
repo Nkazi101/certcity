@@ -12,6 +12,7 @@
 //   The exhibit opening: a guess about which limit the card comes closest to, then 26 visitors and caption requests before
 //     noon with a crowd at the wall, against the old desk on the same morning.
 // The room answers in 3D (lib/scene/wall-room.ts). `?work=panel` keeps the older panel (Room / LoopCard / Opening).
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, BookOpen, Check, FastForward, RotateCcw, Users, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -243,7 +244,7 @@ function TalkLoopCard({ initial, configured, replay, save, onRan, onScene, onOpe
 }) {
   // A card written on an earlier visit is decided again from a blank card: the old desk's picks show only in its own run,
   // and the learner's last picks aren't marked, so a replay is a fresh decision, not recognition.
-  const [draft, setDraft] = useState<Partial<DeskCard>>(replay ? {} : initial);
+  const [draft, setDraft] = useSetupDraft<Partial<DeskCard>>(pack.id, replay ? {} : initial);
   const [viewing, setViewing] = useState<SettingId>(settingOrder.includes(focus as SettingId) ? focus as SettingId : "loop");
   const [ran, setRan] = useState<{ card: DeskCard; result: DayResult<Turn> } | null>(null);
   // The old desk's afternoon, played in the room when the learner runs it from the opening page.
@@ -721,7 +722,7 @@ function LoopCard({ state, save, onScene, onOpening, footer }: {
   onOpening: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Rules>(state.rules);
+  const [draft, setDraft] = useSetupDraft<Rules>(pack.id, state.rules);
   const [steps, setSteps] = useState<readonly DayStep<Turn>[] | null>(null);
   const playback = usePanelPlayback(steps, 900, false, onScene);
   const complete = rulesComplete(anyPack, draft);

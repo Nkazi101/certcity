@@ -17,6 +17,7 @@ global.window = {
     get length() { return data.size; },
     key: (index) => [...data.keys()][index] ?? null,
     getItem: (key) => data.get(key) ?? null,
+    removeItem: key => data.delete(key),
     setItem: (key, value) => { data.set(key, value); },
   },
   addEventListener: events.addEventListener.bind(events),
@@ -76,6 +77,60 @@ async function checkCloudSync() {
   assert.deepEqual(new Set(recoveryCopies().map(({ value }) => value)), new Set([choiceA, choiceB]));
 }
 
+function checkActivityDrafts() {
+  const { checkpoint, readCheckpoint, samePlan } = require("../components/missions/hand-checkpoint.ts");
+  const { draftKey, saveDraft, clearDraft } = require("../lib/activity-drafts.ts");
+  const { readProof, saveProof } = require("../lib/shifts/proof-draft.ts");
+  const { isProgressKey } = require("../lib/progress-storage.ts");
+  const { missionPacks } = require("../lib/missions/packs/index.ts");
+  const { planShift, emptyShiftState, proofFor, localDate, proofKeys } = require("../lib/shifts/engine.ts");
+  setProgressUser("draft-test");
+  const draft = draftKey("hand-old");
+  const old = "certcity.hand-draft.v1.draft-test.old";
+  const move = { route: "route", hinted: false };
+  const legacy = { tickets: ["1"], moves: [move], date: localDate() };
+  data.set(old, JSON.stringify(legacy));
+  assert.deepEqual(readCheckpoint("old"), legacy);
+  assert(readAccountSave("draft-test", draft)?.pending);
+  assert(!data.has(old));
+  const left = readProgressItem(draft);
+  saveDraft("hand-old", { ...legacy, moves: [move, move] });
+  const right = readProgressItem(draft);
+  clearDraft("hand-old");
+  const cleared = readProgressItem(draft);
+  assert.equal(mergeProgressValues(draft, left, right, cleared), null, "stale offline edit needs conflict resolution");
+  assert.equal(mergeProgressValues(draft, left, left, cleared), cleared);
+  data.set(old, JSON.stringify(legacy));
+  assert.equal(readCheckpoint("old"), undefined, "a migrated local save cannot revive cleared work");
+  saveDraft("hand-old", { ...legacy, date: "1998-10-01" });
+  assert.equal(readCheckpoint("old"), undefined);
+  saveDraft("hand-old", { ...legacy, moves: [false] });
+  assert.equal(readCheckpoint("old"), undefined);
+  for (const pack of missionPacks) {
+    const state = emptyShiftState();
+    const seed = 348;
+    const plan = planShift(pack.content, state, 1, seed);
+    const activity = "hand-" + pack.id;
+    assert(isProgressKey(draftKey(activity)));
+    assert(checkpoint(pack.id, plan, [move], seed));
+    const saved = readCheckpoint(pack.id);
+    assert(samePlan(saved, planShift(pack.content, state, 1, saved.seed)), pack.id);
+    assert(!samePlan(saved, { ...plan, tickets: plan.tickets.map(t => ({ ...t, items: [] })) }));
+    clearDraft(activity);
+    assert.equal(readCheckpoint(pack.id), undefined);
+    const questions = proofFor(pack.content, state, plan, []);
+    if (!questions.length) continue;
+    state.shifts.push({ id: "completed", proof: {} });
+    saveProof(pack.id, "completed", questions, [], proofKeys(questions[0]), true);
+    const review = readProof(pack.id, state, pack.content.proofQuestions);
+    assert.equal(review?.results[questions[0].id], true, pack.id);
+    assert.equal(readProof(pack.id, state, []), undefined);
+    state.shifts[0].proof = review.results;
+    assert.equal(readProof(pack.id, state, pack.content.proofQuestions), undefined);
+  }
+  console.log("Draft migration, atomic conflict handling, completion and replay across " + missionPacks.length + " mission packs passed.");
+}
+
 async function verify() {
   const result = JSON.parse(mergeProgressValues(key, base, phone, laptop));
   assert.deepEqual(result.draft.answers, { q1: ["a"], q2: ["b"] });
@@ -125,6 +180,7 @@ async function verify() {
   assert.deepEqual(JSON.parse(readProgressItem(key)).draft.answers, { q1: ["a"], q2: ["b"] });
   assert.equal(recoveryCopies().length, 0);
   await checkCloudSync();
+  checkActivityDrafts();
   console.log("Progress merge, conflicting drafts, versioned archives, account isolation and backup recovery passed.");
 }
 

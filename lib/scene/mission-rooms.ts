@@ -5,7 +5,6 @@
 import type * as THREE from "three";
 import type { ModelKit } from "./model-kit";
 import type { RoomReaction } from "./room-reactions";
-import { buildEditionsRoom } from "./editions-room";
 import type { EditionsScene } from "./editions-room";
 
 export type MissionRoom = {
@@ -28,71 +27,15 @@ export type MissionRoom = {
 export type RoomResident = ReturnType<typeof import("./actors").makePerson>;
 export type MissionRoomBuilder = (kit: ModelKit, scene: THREE.Scene, room: THREE.Group, residents?: readonly RoomResident[]) => MissionRoom;
 
-import { buildRecipeRoom } from "./recipe-room";
-
-import { buildRedactionRoom } from "./redaction-room";
-
-import { buildKitRoom } from "./kit-room";
-
-import { buildScoreboardRoom } from "./scoreboard-room";
-
-import { buildFreshchatRoom } from "./freshchat-room";
-
-import { buildTickerRoom } from "./ticker-room";
-
-import { buildFormsRoom } from "./forms-room";
-
-import { buildRailyardRoom } from "./railyard-room";
-
-import { buildBreakersRoom } from "./breakers-room";
-
-import { buildHearingRoom } from "./hearing-room";
-
-import { buildCatalogRoom } from "./catalog-room";
-
-import { buildBinderRoom } from "./binder-room";
-
-import { buildGlasswareRoom } from "./glassware-room";
-
-import { buildAuditRoom } from "./audit-room";
-
-import { buildWatchRoom } from "./watch-room";
-
-import { buildTubesRoom } from "./tubes-room";
-
-import { buildKeysRoom } from "./keys-room";
-
-import { buildFreightRoom } from "./freight-room";
-
-import { buildScalesRoom } from "./scales-room";
-
-import { buildEngineRoom } from "./engine-room";
 import type { EngineScene } from "./engine-room";
 
-import { buildConsoleRoom } from "./console-room";
-
-import { buildRaceRoom } from "./race-room";
-
-import { buildSeatsRoom } from "./seats-room";
-
-import { buildTillRoom } from "./till-room";
-
-import { buildLightTableRoom } from "./light-table-room";
-
 // The CCAR-F mechanics: each desk sends its scene under the key that equals its shape.
-import { buildNightRoom } from "./night-room";
 import type { NightScene } from "./night-room";
-import { buildMapRoom } from "./map-room";
 import type { MapScene } from "./map-room";
-import { buildCribRoom } from "./crib-room";
 import type { CribScene } from "./crib-room";
-import { buildWallRoom } from "./wall-room";
 import type { WallScene } from "./wall-room";
-import { buildShelfRoom } from "./shelf-room";
 import type { ShelfScene } from "./shelf-room";
-import { buildLanesRoom } from "./lanes-room";
 import type { LanesScene } from "./lanes-room";
-import { buildPipelineRoom } from "./pipeline-room";
 import type { PipelineScene } from "./pipeline-room";
 
 /** What a room built around its own scene returns: `set` takes that scene, and the optional hooks mean what they mean on
@@ -114,45 +57,45 @@ function keyed<T>(key: string, build: (kit: ModelKit, scene: THREE.Scene, room: 
   };
 }
 
-export const missionRooms: Readonly<Record<string, MissionRoomBuilder>> = {
-  editions: keyed<EditionsScene>("editions", buildEditionsRoom),
-  recipe: buildRecipeRoom,
-  redaction: buildRedactionRoom,
-  kit: buildKitRoom,
-  scoreboard: buildScoreboardRoom,
-  freshchat: buildFreshchatRoom,
-  ticker: buildTickerRoom,
-  forms: buildFormsRoom,
-  railyard: buildRailyardRoom,
-  breakers: buildBreakersRoom,
-  hearing: buildHearingRoom,
-  catalog: buildCatalogRoom,
-  binder: buildBinderRoom,
-  glassware: buildGlasswareRoom,
-  audit: buildAuditRoom,
-  watch: buildWatchRoom,
-  tubes: buildTubesRoom,
-  keys: buildKeysRoom,
-  freight: buildFreightRoom,
-  scales: buildScalesRoom,
-  engine: keyed<EngineScene>("engine", buildEngineRoom),
-  console: buildConsoleRoom,
-  race: buildRaceRoom,
-  seats: buildSeatsRoom,
-  till: buildTillRoom,
-  lighttable: buildLightTableRoom,
+export const missionRooms: Readonly<Record<string, () => Promise<MissionRoomBuilder>>> = {
+  editions: () => import("./editions-room").then(m => keyed<EditionsScene>("editions", m.buildEditionsRoom)),
+  recipe: () => import("./recipe-room").then(m => m.buildRecipeRoom),
+  redaction: () => import("./redaction-room").then(m => m.buildRedactionRoom),
+  kit: () => import("./kit-room").then(m => m.buildKitRoom),
+  scoreboard: () => import("./scoreboard-room").then(m => m.buildScoreboardRoom),
+  freshchat: () => import("./freshchat-room").then(m => m.buildFreshchatRoom),
+  ticker: () => import("./ticker-room").then(m => m.buildTickerRoom),
+  forms: () => import("./forms-room").then(m => m.buildFormsRoom),
+  railyard: () => import("./railyard-room").then(m => m.buildRailyardRoom),
+  breakers: () => import("./breakers-room").then(m => m.buildBreakersRoom),
+  hearing: () => import("./hearing-room").then(m => m.buildHearingRoom),
+  catalog: () => import("./catalog-room").then(m => m.buildCatalogRoom),
+  binder: () => import("./binder-room").then(m => m.buildBinderRoom),
+  glassware: () => import("./glassware-room").then(m => m.buildGlasswareRoom),
+  audit: () => import("./audit-room").then(m => m.buildAuditRoom),
+  watch: () => import("./watch-room").then(m => m.buildWatchRoom),
+  tubes: () => import("./tubes-room").then(m => m.buildTubesRoom),
+  keys: () => import("./keys-room").then(m => m.buildKeysRoom),
+  freight: () => import("./freight-room").then(m => m.buildFreightRoom),
+  scales: () => import("./scales-room").then(m => m.buildScalesRoom),
+  engine: () => import("./engine-room").then(m => keyed<EngineScene>("engine", m.buildEngineRoom)),
+  console: () => import("./console-room").then(m => m.buildConsoleRoom),
+  race: () => import("./race-room").then(m => m.buildRaceRoom),
+  seats: () => import("./seats-room").then(m => m.buildSeatsRoom),
+  till: () => import("./till-room").then(m => m.buildTillRoom),
+  lighttable: () => import("./light-table-room").then(m => m.buildLightTableRoom),
   // Northline's war room: a night on a timeline.
-  night: keyed<NightScene>("night", buildNightRoom),
+  night: () => import("./night-room").then(m => keyed<NightScene>("night", m.buildNightRoom)),
   // Lucas Branch Library: a ward map on a table, workers walking to the stacks.
-  map: keyed<MapScene>("map", buildMapRoom),
+  map: () => import("./map-room").then(m => keyed<MapScene>("map", m.buildMapRoom)),
   // Sam's Repair Shop: pegboards on the back wall, a lamp per station, phones on the repair bench.
-  crib: keyed<CribScene>("crib", buildCribRoom),
+  crib: () => import("./crib-room").then(m => keyed<CribScene>("crib", m.buildCribRoom)),
   // Central Library's reading room: caption frames, Claude's turn as a token, a crowd on opening day.
-  wall: keyed<WallScene>("wall", buildWallRoom),
+  wall: () => import("./wall-room").then(m => keyed<WallScene>("wall", m.buildWallRoom)),
   // The printworks: a second press, the shop's file shelf, lamps where each card loads.
-  shelf: keyed<ShelfScene>("shelf", buildShelfRoom),
+  shelf: () => import("./shelf-room").then(m => keyed<ShelfScene>("shelf", m.buildShelfRoom)),
   // Market Hall's closing: lanes on the floor, Paul's slots, the ledger board over the counter.
-  lanes: keyed<LanesScene>("lanes", buildLanesRoom),
+  lanes: () => import("./lanes-room").then(m => keyed<LanesScene>("lanes", m.buildLanesRoom)),
   // The community center's bookings: gates on a track, the room calendar, the doors on the day.
-  pipeline: keyed<PipelineScene>("pipeline", buildPipelineRoom),
+  pipeline: () => import("./pipeline-room").then(m => keyed<PipelineScene>("pipeline", m.buildPipelineRoom)),
 };

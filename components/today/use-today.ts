@@ -7,12 +7,12 @@ import type { ExamVersion } from "../../lib/claude/december-blueprints";
 import { missionMappings } from "../../lib/claude/missions";
 import { missionCompleted, missionsFor, portfolioEvidence } from "../../lib/claude/pathway";
 import type { PortfolioRecords } from "../../lib/claude/pathway";
-import { progressKey } from "../../lib/claude/progress-keys";
+import { progressKey, readinessKey } from "../../lib/claude/progress-keys";
 import type { readProgress as ReadProgress } from "../../lib/claude/progress";
 import type { benchmarkEvidence as BenchmarkEvidence } from "../../lib/claude/benchmark";
-import { cityEvidenceFor, emptyReadiness, readReadiness, readinessKey } from "../../lib/claude/readiness";
+
 import { daysUntilExam, examDateKey, guideForExamDate, inCramWindow, readExamDate } from "../../lib/exam-date";
-import { subscribeToProgress } from "../../lib/progress-storage";
+import { readProgressItem, subscribeToProgress } from "../../lib/progress-storage";
 import { missionSteps, planToday } from "../../lib/today/plan";
 import type { PlanInput, TodayItem } from "../../lib/today/plan";
 import { shiftKeys, shiftsForToday } from "../../lib/today/shifts";
@@ -22,7 +22,18 @@ import { places } from "../../lib/world";
 
 const placeNames = Object.fromEntries(places.map(({ id, name }) => [id, name]));
 
+type ReadinessSummary = {
+  version: ExamVersion;
+  met: boolean;
+  timed: boolean;
+  practical: boolean;
+  retention: boolean;
+  city: boolean;
+  weak: string[];
+};
+
 export type TodayView = {
+  readiness: ReadinessSummary;
   items: (TodayItem & { done: boolean })[];
   more: TodayItem[];
   doneCount: number;
@@ -35,29 +46,44 @@ export type TodayView = {
 };
 
 type Snapshot = {
+  summary: ReadinessSummary;
   input: PlanInput;
   attempts: number;
   capstones: number;
   examDate: string | null;
 };
 
+const loadPlanner = async () => {
+  const [readiness, { capstoneEvidence }] = await Promise.all([import("../../lib/claude/readiness"), import("../../lib/claude/capstones")]);
+  return { ...readiness, capstoneEvidence };
+};
+type Planner = Awaited<ReturnType<typeof loadPlanner>>;
 type Scoring = { benchmarkEvidence: typeof BenchmarkEvidence; readProgress: typeof ReadProgress };
 
-function readSnapshot(track: Track, records: PortfolioRecords, legacy: ReadonlySet<string>, now: number, state: TodayState, { benchmarkEvidence, readProgress }: Scoring): Snapshot {
+function readSnapshot(track: Track, records: PortfolioRecords, legacy: ReadonlySet<string>, now: number, state: TodayState, scoring: Scoring | null,
+  { readReadiness, emptyReadiness, cityEvidenceFor, capstoneEvidence }: Planner): Snapshot {
   const examDate = readExamDate(track.id);
   const readiness = readReadiness(track) ?? emptyReadiness;
-  const attempts = readProgress(track)?.attempts ?? [];
+  const attempts = scoring?.readProgress(track)?.attempts ?? [];
   const version: ExamVersion = readiness.version ?? (decemberBlueprint(track) ? (examDate ? guideForExamDate(examDate) : decemberVersion) : "july-2026");
   const missions = missionsFor(track.id);
   const starter = missions.find(({ kind }) => kind === "original" || kind === "dispatch");
   const portfolio = portfolioEvidence(track, records, legacy);
   const city = cityEvidenceFor(track, version, portfolio.applied, portfolio.covered);
   const cram = inCramWindow(examDate, now);
-  const benchmark = benchmarkEvidence(track, version, readiness, attempts, now, { cram, city });
+  const benchmark = scoring?.benchmarkEvidence(track, version, readiness, attempts, now, { cram, city }) ?? {
+    timed: null, repeated: null, confirmation: null, practical: capstoneEvidence(track.id, version, readiness.capstones, now),
+  };
   const timed = benchmark.timed ?? benchmark.repeated;
   const weakDomains = (timed?.domains ?? []).filter(({ status }) => status === "below").sort((left, right) => left.correct / Math.max(1, left.total) - right.correct / Math.max(1, right.total))
     .map(({ id, title }) => ({ id, title }));
   return {
+    summary: {
+      version, met: "met" in benchmark && benchmark.met === true,
+      timed: !!benchmark.timed?.met, practical: !!benchmark.practical.capstone,
+      retention: !!(benchmark.practical.transfer || benchmark.confirmation), city: city.met,
+      weak: weakDomains.map(domain => domain.title),
+    },
     examDate, attempts: attempts.length, capstones: readiness.capstones.length,
     input: {
       track, now, examDate, daysLeft: examDate ? daysUntilExam(examDate, now) : null, missions, records, legacy,
@@ -91,16 +117,24 @@ function measure(item: TodayItem, snapshot: Snapshot): number {
  */
 export function useTodaysWork(track: Track | null, records: PortfolioRecords, legacy: ReadonlySet<string>): TodayView | null {
   const [tick, setTick] = useState(0);
-  // Practice-exam scoring needs every question; load it after first paint. The day's list waits for it, so it's never
-  // fixed without knowing whether a practice exam has been taken.
+  // No exam record means there is no attempt to score. If a synced record arrives, wait for
+  // the scoring code before fixing today's list, including on a switch between tracks.
+  const [planner, setPlanner] = useState<Planner | null>(null);
+  useEffect(() => {
+    if (!track || planner) return;
+    let live = true;
+    void loadPlanner().then(module => { if (live) setPlanner(module); }).catch(() => {});
+    return () => { live = false; };
+  }, [track, tick, planner]);
   const [scoring, setScoring] = useState<Scoring | null>(null);
   useEffect(() => {
+    if (!track || scoring || !readProgressItem(progressKey(track))) return;
     let live = true;
     void Promise.all([import("../../lib/claude/benchmark"), import("../../lib/claude/progress")]).then(([benchmark, progress]) => {
       if (live) setScoring({ benchmarkEvidence: benchmark.benchmarkEvidence, readProgress: progress.readProgress });
-    });
+    }).catch(() => { /* Retry when the saved data changes or the next refresh runs. */ });
     return () => { live = false; };
-  }, []);
+  }, [track, tick, scoring]);
   const legacyKey = [...legacy].sort().join();
   useEffect(() => {
     if (!track) return;
@@ -114,10 +148,10 @@ export function useTodaysWork(track: Track | null, records: PortfolioRecords, le
   }, [track]);
 
   const view = useMemo(() => {
-    if (!track || !scoring || typeof window === "undefined") return null;
+    if (!track || !planner || typeof window === "undefined" || (!scoring && readProgressItem(progressKey(track)))) return null;
     const now = Date.now();
     const state = readToday(track.id);
-    const snapshot = readSnapshot(track, records, new Set(legacyKey ? legacyKey.split(",") : []), now, state, scoring);
+    const snapshot = readSnapshot(track, records, new Set(legacyKey ? legacyKey.split(",") : []), now, state, scoring, planner);
     const plan = planToday(snapshot.input, placeNames);
     const id = localDay(now);
     let day = state.days.find((entry) => entry.id === id);
@@ -135,7 +169,7 @@ export function useTodaysWork(track: Track | null, records: PortfolioRecords, le
     const nextState: TodayState = { ...state, days: [...state.days.filter((entry) => entry.id !== id), day] };
     const chosen = new Set(items.map(({ key }) => key));
     return {
-      items, more: [...plan.today, ...plan.more].filter(({ key }) => !chosen.has(key)).slice(0, 4),
+      readiness: snapshot.summary, items, more: [...plan.today, ...plan.more].filter(({ key }) => !chosen.has(key)).slice(0, 4),
       doneCount: items.filter(({ done }) => done).length,
       minutesLeft: items.filter(({ done }) => !done).reduce((sum, { minutes }) => sum + minutes, 0),
       budget: plan.budget, streak: todayStreak(nextState, now),
@@ -144,7 +178,7 @@ export function useTodaysWork(track: Track | null, records: PortfolioRecords, le
     };
     // tick re-reads storage when progress changes elsewhere.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [track, records, legacyKey, tick, scoring]);
+  }, [track, records, legacyKey, tick, scoring, planner]);
 
   // Store the day's list (and newly finished items) after render, never during it.
   useEffect(() => {

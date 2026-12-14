@@ -1,5 +1,7 @@
 "use client";
 
+import { readProof, saveProof } from "../lib/shifts/proof-draft";
+import { fingerprint, clearDraft, readDraft, saveDraft } from "../lib/activity-drafts";
 import { ArrowRight, Check, PhoneCall, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
@@ -124,7 +126,86 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   const followed = useRef(new Set<string>());
   const heading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => setState(readShiftState<C>(desk.id)), [desk.id]);
+  const prior = useRef<string[][]>([]);
+  const counterKey = "counter-" + desk.id;
+  type Move = { ticket: number; route: string } | { ticket: number; item: string; slot: string };
+  const moves = useRef<Move[]>([]);
+  const seed = useRef<number | undefined>(undefined);
+  function persist(advanced: boolean) {
+    if (!plan) return;
+    saveDraft(counterKey, { date: localDate(), seed: seed.current, signature: fingerprint(plan.tickets), moves: moves.current, advanced });
+  }
+  function remember(move: Move) {
+    if (!plan) return;
+    moves.current.push(move);
+    persist(false);
+  }
+  function rememberProof(picks: string[], checked: boolean) {
+    if (recordId) saveProof(desk.id, recordId, proof, prior.current, picks, checked);
+  }
+
+  useEffect(() => {
+    const saved = readShiftState<C>(desk.id);
+    setState(saved);
+    const review = readProof(desk.id, saved, content.proofQuestions);
+    if (review) {
+      prior.current = review.prior;
+      setProof(review.questions); setProofIndex(review.index); setProofPicks(review.picks);
+      setProofChecked(review.checked); setProofResults(review.results); setSaved(saved);
+      setRecordId(review.record.id); setPractice(!!review.record.practice); setPhase("proof");
+      return;
+    }
+    const draft = readDraft<{ date: string; seed?: number; signature: string; moves: Move[]; advanced?: boolean }>(counterKey,
+      d => d.date === localDate() && (d.seed === undefined ? shiftAvailableToday(saved) : Number.isSafeInteger(d.seed))
+        && Array.isArray(d.moves) && d.moves.length > 0 && d.moves.length <= 500);
+    if (!draft) return;
+    const n = nextShiftNumber(saved);
+    const number = draft.seed === undefined ? n : Math.max(content.unlockOrder.length, n);
+    const next = planShift(content, saved, number, draft.seed ?? n);
+    if (draft.signature !== fingerprint(next.tickets)) return;
+    const made: Decision[] = [];
+    const scenes: Record<string, ReactionKind> = {};
+    let at = 0;
+    let follow: I | undefined;
+    let result: Shown<I> | null = null;
+    let pairs: Record<string, string> = {};
+    const repeats = new Set<string>();
+    for (const move of draft.moves) {
+      if (result) { at++; result = null; pairs = {}; }
+      const ticket = next.tickets[at];
+      if (!ticket || !move || typeof move !== "object" || move.ticket !== at) return;
+      if ("route" in move) {
+        const route = desk.routes.find(r => r.id === move.route);
+        if (!route || ticket.kind === "pair") return;
+        const item = follow ?? ticket.items[0];
+        const answer = routeResult(ticket, item, route.id, repeats, made.length);
+        made.push(answer.decision);
+        scenes[ticket.id] = answer.kind;
+        follow = answer.outcome.follow;
+        if (follow) repeats.add(desk.itemKey(follow));
+        else result = answer.outcome;
+      } else {
+        if (!desk.pair || ticket.kind !== "pair" || !ticket.items.some(i => desk.itemKey(i) === move.item)
+          || !desk.pair.slots(ticket).some(s => s.id === move.slot)) return;
+        if (pairs[move.item] || Object.values(pairs).includes(move.slot)) return;
+        pairs[move.item] = move.slot;
+        if (Object.keys(pairs).length < ticket.items.length) continue;
+        const answer = pairResult(ticket, [...ticket.items].reverse(), pairs, made.length);
+        made.push(...answer.decisions);
+        result = answer.outcome;
+        scenes[ticket.id] = result.correct ? "served" : "callback";
+      }
+    }
+    if (draft.advanced && result && at + 1 < next.tickets.length) {
+      at++; result = null; pairs = {};
+    }
+    const queue = follow ? [follow] : next.tickets[at].kind === "pair" && Object.keys(pairs).length
+      ? [...next.tickets[at].items].reverse() : !desk.reveal && !result ? [...next.tickets[at].items] : [];
+    moves.current = draft.moves; seed.current = draft.seed; followed.current = repeats;
+    setPlan(next); setTicketIndex(at); setQueue(queue); setPaired(pairs); setPractice(draft.seed !== undefined);
+    setSelected(queue.map(desk.itemKey).find(key => !pairs[key]) ?? null);
+    setOutcome(result); setKinds(scenes); setDecisions(made); setPhase("work");
+  }, [desk.id]);
 
   const ticket = plan?.tickets[ticketIndex] ?? null;
   const owed = (made: readonly Decision[]) => made.reduce((sum, { cost }) => sum + cost, 0);
@@ -172,7 +253,9 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     const number = asPractice ? Math.max(content.unlockOrder.length, shiftNumber) : shiftNumber;
     setPractice(asPractice);
     setSerial((value) => value + 1);
-    const next = planShift(content, state, number, asPractice ? Date.now() % 100_000 : number);
+    moves.current = [];
+    seed.current = asPractice ? Date.now() % 100_000 : undefined;
+    const next = planShift(content, state, number, seed.current ?? number);
     setPlan(next);
     setKinds({});
     followed.current = new Set();
@@ -206,18 +289,25 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     }, reduce ? 0 : 650);
   }
 
+  function routeResult(ticket: ShiftTicket<C, I>, item: I, choice: R, repeats: Set<string>, count: number) {
+    const result = desk.consequence(item, choice);
+    const before = desk.baseline && !repeats.has(desk.itemKey(item)) ? desk.baseline(item) : undefined;
+    const decision: Decision = { ticketId: ticket.id, correct: result.correct, cost: result.cost, counts: result.counts,
+      ...(before && { baseline: { cost: before.cost, counts: before.counts } }) };
+    const reaction = result.follow ? "" : pick(result.correct ? desk.reactions.happy : desk.reactions.unhappy, count);
+    return { decision, kind: result.scene ?? (result.correct ? "served" : "callback") as ReactionKind,
+      outcome: { ...result, ticketId: ticket.id, reaction } };
+  }
+
   function route(choice: R) {
     if (!ticket || outcome || ticket.kind === "pair") return;
     const item = queue[0];
     if (!item) return;
-    const result = desk.consequence(item, choice);
-    const before = desk.baseline && !followed.current.has(desk.itemKey(item)) ? desk.baseline(item) : undefined;
-    const decision: Decision = { ticketId: ticket.id, correct: result.correct, cost: result.cost, counts: result.counts,
-      ...(before && { baseline: { cost: before.cost, counts: before.counts } }) };
+    const { outcome: result, kind, decision } = routeResult(ticket, item, choice, followed.current, decisions.length);
+    remember({ ticket: ticketIndex, route: choice });
     setDecisions((current) => [...current, decision]);
-    setKinds((current) => ({ ...current, [ticket.id]: result.scene ?? (result.correct ? "served" : "callback") }));
+    setKinds((current) => ({ ...current, [ticket.id]: kind }));
     if (result.flash) setFlash({ token: Date.now(), ...result.flash });
-    const reaction = pick(result.correct ? desk.reactions.happy : desk.reactions.unhappy, decisions.length);
     if (result.follow) {
       followed.current.add(desk.itemKey(result.follow));
       setOutcome({ ...result, ticketId: ticket.id, reaction: "" });
@@ -229,7 +319,7 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
       return;
     }
     setQueue([]);
-    setOutcome({ ...result, ticketId: ticket.id, reaction });
+    setOutcome(result);
     setWhy(false);
   }
 
@@ -239,9 +329,19 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     const item = queue.find((entry) => desk.itemKey(entry) === selected);
     if (!item) return;
     const next = { ...paired, [selected]: slotId };
+    remember({ ticket: ticketIndex, item: selected, slot: slotId });
     setPaired(next);
     setSelected(queue.map(desk.itemKey).find((key) => !next[key]) ?? null);
     if (Object.keys(next).length < queue.length) return;
+    const answer = pairResult(ticket, queue, next, decisions.length);
+    setKinds((current) => ({ ...current, [ticket.id]: answer.outcome.correct ? "served" : "callback" }));
+    setDecisions((current) => [...current, ...answer.decisions]);
+    setOutcome(answer.outcome);
+    setWhy(false);
+  }
+
+  function pairResult(ticket: ShiftTicket<C, I>, queue: I[], next: Record<string, string>, count: number) {
+    const pair = desk.pair!;
     const wrong = queue.find((entry) => next[desk.itemKey(entry)] !== pair.slotOf(entry));
     // The replaced system paired results by arrival order: the first result to the first call, and so on.
     const slots = pair.slots(ticket);
@@ -250,13 +350,11 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
       return { ticketId: ticket.id, correct, cost: correct ? 0 : 3,
         ...(desk.baseline && { baseline: { cost: slots[index]?.id === pair.slotOf(entry) ? 0 : 3 } }) };
     });
-    setKinds((current) => ({ ...current, [ticket.id]: pairDecisions.every(({ correct }) => correct) ? "served" : "callback" }));
-    setDecisions((current) => [...current, ...pairDecisions]);
-    setOutcome({
+    return { decisions: pairDecisions, outcome: {
       ticketId: ticket.id, correct: !wrong, cost: owed(pairDecisions), text: pair.outcome(ticket, wrong),
-      reaction: pick(!wrong ? desk.reactions.happy : desk.reactions.unhappy, decisions.length),
-    });
-    setWhy(false);
+      reaction: pick(!wrong ? desk.reactions.happy : desk.reactions.unhappy, count),
+    } };
+
   }
 
   function nextTicket() {
@@ -264,6 +362,7 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     setOutcome(null);
     setPaired({});
     if (ticketIndex + 1 < plan.tickets.length) {
+      persist(true);
       setTicketIndex(ticketIndex + 1);
       arrive(plan.tickets[ticketIndex + 1]);
       return;
@@ -277,7 +376,7 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     const latest = readShiftState<C>(desk.id);
     const counted = !practice && shiftAvailableToday(latest);
     const next = recordShift(latest, plan, decisions, {}, localDate(), !counted);
-    saveShiftState(desk.id, next);
+    if (saveShiftState(desk.id, next)) clearDraft(counterKey);
     if (!counted) setPractice(true);
     setRecordId(next.shifts.at(-1)!.id);
     setSaved(next);
@@ -287,6 +386,7 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   }
 
   function startProof() {
+    prior.current = [];
     setProofIndex(0);
     setProofPicks([]);
     setProofChecked(false);
@@ -297,12 +397,15 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   function checkProof() {
     const question = proof[proofIndex];
     if (!question || !proofReady(question, proofPicks)) return;
+    rememberProof(proofPicks, true);
     setProofResults((current) => ({ ...current, [question.id]: proofRight(question, proofPicks) }));
     setProofChecked(true);
   }
 
   function nextProof() {
     if (proofIndex + 1 < proof.length) {
+      prior.current.push(proofPicks);
+      rememberProof([], false);
       setProofIndex(proofIndex + 1);
       setProofPicks([]);
       setProofChecked(false);
@@ -311,10 +414,10 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     // Add the answers to the shift's saved record.
     const latest = readShiftState<C>(desk.id);
     const next = { ...latest, shifts: latest.shifts.map((record) => record.id === recordId ? { ...record, proof: { ...record.proof, ...proofResults } } : record) };
-    saveShiftState(desk.id, next);
+    if (saveShiftState(desk.id, next)) clearDraft("proof-" + desk.id);
     setSaved(next);
     setState(next);
-    setPhase("done");
+    setPhase(plan ? "done" : "brief");
   }
 
   // Pointer drag: pick up an item and drop it on a target (tapping a target works too).
@@ -436,7 +539,7 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
         <p className={styles.howto}>The exam asks about what you just did. Question {proofIndex + 1} of {proof.length}.</p>
         <fieldset className={styles.question}>
           <legend>{renderCode(proof[proofIndex].prompt)}{chooseLine(proof[proofIndex]) && <span className={styles.choose}> {chooseLine(proof[proofIndex])}</span>}</legend>
-          <ProofChoices question={proof[proofIndex]} picks={proofPicks} checked={proofChecked} name={`proof-${desk.id}`} optionClass={styles.option} onPicks={setProofPicks} />
+          <ProofChoices question={proof[proofIndex]} picks={proofPicks} checked={proofChecked} name={`proof-${desk.id}`} optionClass={styles.option} onPicks={values => { setProofPicks(values); rememberProof(values, false); }} />
         </fieldset>
         {proofChecked && isMultiResponse(proof[proofIndex]) && <p className={styles.howto}>{proofRight(proof[proofIndex], proofPicks) ? "Right: you picked every answer." : "Not quite: the green ones are the answers. It counts only with all of them."}</p>}
         {proofChecked && <p className={styles.explain}>{renderCode(proof[proofIndex].explanation)}</p>}

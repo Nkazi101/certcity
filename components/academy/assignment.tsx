@@ -1,3 +1,4 @@
+import { useActivityDraft } from "../use-activity-draft";
 import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
@@ -27,12 +28,14 @@ export function CityAssignmentDialog({ dialog, assignment, mission, record, expe
   moduleProgress: ReactNode;
   enterWork?: boolean;
 }) {
-  const [choices, setChoices] = useState<Record<string, number>>(savedChoices ?? {});
-  const [result, setResult] = useState<ReplayResult | null>(() => savedChoices ? assignment.replay(savedChoices) : null);
-  const [saved, setSaved] = useState(!!savedChoices);
+  const [choices, setChoices, clear, resumed] = useActivityDraft<Record<string, number>>("assignment-" + mission.id, savedChoices ?? {},
+    values => Object.entries(values).every(([key, index]) => Number.isInteger(index) && assignment.controls.some(c => c.id === key && c.choices[index] !== undefined)));
+  const remaining = assignment.controls.findIndex(c => choices[c.id] === undefined);
+  const [result, setResult] = useState<ReplayResult | null>(() => remaining < 0 ? assignment.replay(choices) : null);
+  const [saved, setSaved] = useState(!!savedChoices && !resumed);
   const [failed, setFailed] = useState(false);
-  const [beat, setBeat] = useState<Beat>(enterWork ? savedChoices ? "result" : "evidence" : "greeting");
-  const [position, setPosition] = useState(0);
+  const [beat, setBeat] = useState<Beat>(resumed ? remaining < 0 ? "result" : "choices" : enterWork ? savedChoices ? "result" : "evidence" : "greeting");
+  const [position, setPosition] = useState(Math.max(0, remaining));
   const [savingInterview, setSavingInterview] = useState(false);
   const [journeyError, setJourneyError] = useState(false);
   const decisionHeading = useRef<HTMLParagraphElement>(null);
@@ -78,7 +81,7 @@ export function CityAssignmentDialog({ dialog, assignment, mission, record, expe
     const persisted = onComplete(choices);
     setSaved(persisted);
     setFailed(!persisted);
-    if (persisted) onTaskSaved();
+    if (persisted) { clear(); onTaskSaved(); }
   }
 
   const personName = currentInterview?.name ?? person;

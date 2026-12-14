@@ -10,6 +10,7 @@
 // a normal morning on it; stage 3 is enrollment week beside the old office, which sent every draft as written. The front
 // office answers in 3D (lib/scene/light-table-room.ts). Layout A (the conversation box over the room) is the default;
 // `?work=panel` keeps the older panel.
+import { useActivityDraft, useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
@@ -204,11 +205,22 @@ function StaleFollowUp({ sheet }: { sheet: ReplySheet }) {
 function TableWork({ sheet, laid, onLay, pick, question }: { sheet: ReplySheet; laid: readonly PaperId[]; onLay: (paper: PaperId) => void; pick: (route: string, label: string) => void; question: string }) {
   const on = laid.at(-1) ?? null;
   const { shown } = answersFor(sheet);
+  const [open, setOpen] = useState(false);
+  const selected = deskPapers.find(p => p.id === on);
   return <>
-    <div className={styles.slide} role="group" aria-label="Slide the reply onto a paper on the light table">
-      <span className={styles.slideLabel}>Slide onto:</span>
+    <div className={styles.sources}>
+      <button type="button" className={styles.sourceToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Close sources" : selected ? "Compare another source" : "Check a source"}
+        <span>{selected?.short ?? `${deskPapers.length} papers`}</span>
+      </button>
+    {open && <div className={styles.slide} role="group" aria-label="Compare the reply with a source">
       {deskPapers.map((paper) => <button key={paper.id} type="button" className={styles.slidePaper} aria-pressed={on === paper.id}
-        data-tried={(laid.includes(paper.id) && on !== paper.id) || undefined} title={paper.stamp} onClick={() => onLay(paper.id)}>{paper.short}</button>)}
+        data-tried={(laid.includes(paper.id) && on !== paper.id) || undefined} title={paper.stamp} onClick={event => {
+          event.currentTarget.closest("div")?.parentElement?.querySelector("button")?.focus({ preventScroll: true });
+          onLay(paper.id);
+          setOpen(false);
+        }}>{paper.short}</button>)}
+    </div>}
     </div>
     <RoomChoices key={sheet.id} name={question} choices={shown.map((entry) => ({ key: entry.key, label: entry.label, place: placeOfRoute(entry.route) }))}
       onPick={(key) => { const chosen = shown.find((entry) => entry.key === key)!; pick(chosen.route, chosen.label); }} />
@@ -221,7 +233,8 @@ function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClo
   progress?: (bridge: ReactNode | null, skills?: ReactNode) => ReactNode; first: boolean; stages: StageNav; onClose: () => void; onNext: () => void; currentGuide: boolean;
 }) {
   // The papers the reply in front of you has been laid on, latest last (it arrives hovering, with Claude's source on it).
-  const [laid, setLaid] = useState<{ key: string; papers: readonly PaperId[] } | null>(null);
+  const [laid, setLaid] = useActivityDraft<{ key: string; papers: readonly PaperId[] } | null>("papers-" + pack.id, null,
+    item => !!item && typeof item.key === "string" && Array.isArray(item.papers) && item.papers.every(id => deskPapers.some(p => p.id === id)));
   const story = useMemo<HandStory<ReplySheet>>(() => {
     const papersOf = (sheet: ReplySheet): readonly PaperId[] => laid?.key === keyOf(sheet) ? laid.papers : [];
     const layOn = (sheet: ReplySheet, paper: PaperId) => {
@@ -233,14 +246,14 @@ function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClo
       title: "The light table",
       open: "Open the light table",
       // Answers on show are labels only (each answers the question on its own); their details are on stage 2's pages.
-      intro: "Claude names the paper it used. Slide the reply onto papers to see what lines up.",
+      intro: "Check the source, then choose what to tell the family.",
       returning: "More replies are on the light table. Check where each one came from, then decide what the family hears.",
       conceptOf: (sheet) => sheet.kind,
       // The same person speaks for every reply, so the speaker never gives a kind away.
       speaker: (sheet) => ({ name: jordan.name, role: jordan.role, portrait: jordan.portrait, line: `${sheet.family} asked: “${sheet.asks}” Claude’s reply goes out at noon.` }),
       box: (sheet) => boxOf(sheet, papersOf(sheet)),
       question,
-      custom: ({ item, pick }) => <TableWork sheet={item} laid={papersOf(item)} onLay={(paper) => layOn(item, paper)} pick={pick} question={question(item)} />,
+      custom: ({ item, pick }) => <TableWork key={keyOf(item)} sheet={item} laid={papersOf(item)} onLay={(paper) => layOn(item, paper)} pick={pick} question={question(item)} />,
       more: (sheet) => answersFor(sheet).folded.map(({ key, route, label, detail }) => ({ key, route, label, detail })),
       hints: (sheet) => [lookFirst[groupOf(sheet)], theRule[sheet.kind]],
       rightRule: (concept) => saidRules[concept as Concept],
@@ -320,7 +333,7 @@ function TalkChecklist({ initial, configured, save, onScene, onWeek, footer, sta
   focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
   // Opens on what you saved before, narrowed to what each page offers (a choice a page no longer offers opens blank).
-  const [draft, setDraft] = useState<Partial<Record<Concept, Route>>>(() => onPages(initial));
+  const [draft, setDraft] = useSetupDraft<Partial<Record<Concept, Route>>>(pack.id, () => onPages(initial));
   const changed = useMemo(() => new Set(checklistPages.filter((page) => page.kinds.some((kind) => initial[kind] && !page.options.includes(initial[kind] as Route))).map(({ id }) => id)), [initial]);
   const [viewing, setViewing] = useState<View | null>(checklistPages[0].view);
   const [ran, setRan] = useState<{ rules: Record<string, string>; result: DayResult<ReplySheet> } | null>(null);
@@ -654,7 +667,7 @@ function Checklist({ initial, configured, save, onScene, onWeek, footer }: {
   footer?: ReactNode;
 }) {
   // Opens on what you saved before, or blank: never on a filled-in answer.
-  const [draft, setDraft] = useState<Partial<Record<string, string>>>(() => Object.fromEntries(checklistRows.flatMap(({ id, options }) =>
+  const [draft, setDraft] = useSetupDraft<Partial<Record<string, string>>>(pack.id, () => Object.fromEntries(checklistRows.flatMap(({ id, options }) =>
     options.some((option) => option.id === initial[id]) ? [[id, initial[id] as string]] : [])));
   const [steps, setSteps] = useState<readonly DayStep<ReplySheet>[] | null>(null);
   const [ran, setRan] = useState<Record<string, string> | null>(null);

@@ -8,6 +8,7 @@
 // her drawer, and Sam carries the phone to the repair bench (lib/scene/crib-room.ts). Then you hang the three boards and
 // place the three servers, one per page, and a normal day runs on them; then launch day, beside the old setup, with Sam's
 // audit at close. Design: research/mission-briefs/repair-counter.md. `?work=panel` keeps the older panel.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, Coins, FastForward, Lock, PhoneCall, RotateCcw, Smartphone, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -491,7 +492,7 @@ function TalkBoards({ initial, configured, replay, save, onScene, onLaunch, foot
   save: (next: Loadout, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onLaunch: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Loadout>(initial);
+  const [draft, setDraft] = useSetupDraft<Loadout>(pack.id, initial);
   const [viewing, setViewing] = useState<SettingId>("counter");
   const [ran, setRan] = useState<{ loadout: Loadout; result: CribResult } | null>(null);
   const playback = usePlayback(ran?.result.steps ?? null, 800);
@@ -862,7 +863,7 @@ function Loadouts({ initial, hung, save, onScene, onLaunch, footer }: {
   onLaunch: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Loadout>(initial);
+  const [draft, setDraft] = useSetupDraft<Loadout>(pack.id, initial);
   const [board, setBoard] = useState<Station>("counter");
   const [steps, setSteps] = useState<readonly DayStep<Request>[] | null>(null);
   const playback = usePanelPlayback(steps, 900, draft, onScene);

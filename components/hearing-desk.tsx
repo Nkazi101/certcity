@@ -8,6 +8,7 @@
 // the rollout map's lamps, the board behind the bench (lib/scene/hearing-room.ts). Then the brief, ADR-014, one line a
 // page, opening on the sponsor's draft; then the council session, thirty questions on it, opening on a guess
 // (research/mission-briefs/permit-hearing.md).
+import { useSetupDraft } from "./use-activity-draft";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { goalLabels } from "../lib/missions/kit";
@@ -343,7 +344,7 @@ function TalkBrief({ initial, configured, save, onScene, onCouncil, footer, stag
   initial: Brief; configured: boolean; save: (brief: Brief, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onCouncil: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Brief>(initial);
+  const [draft, setDraft] = useSetupDraft<Brief>(pack.id, initial);
   const [ran, setRan] = useState<{ brief: Brief; result: DayResult<Matter> } | null>(null);
   const [view, setView] = useState<string | null>(null);
   const playback = usePlayback(ran?.result.steps ?? null, 1000);

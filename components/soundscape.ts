@@ -55,6 +55,16 @@ class Soundscape {
   private timers: number[] = [];
   private listeners = new Set<() => void>();
   private wanted = false;
+  private level = .65;
+
+  get volume() { return this.level; }
+
+  setVolume(level: number) {
+    this.level = Math.min(1, Math.max(0, level));
+    try { localStorage.setItem("certcity.volume.v1", String(this.level)); } catch { /* Session only. */ }
+    this.apply();
+    this.notify();
+  }
   private gestureArmed = false;
 
   /** Whether the learner has chosen to hear the city. */
@@ -65,6 +75,10 @@ class Soundscape {
   init() {
     if (this.gestureArmed || typeof window === "undefined") return;
     this.wanted = readPreference();
+    try {
+      const stored = Number(localStorage.getItem("certcity.volume.v1") ?? .65);
+      if (stored >= 0 && stored <= 1) this.level = stored;
+    } catch { /* Use the default volume. */ }
     if (!this.wanted) return;
     this.gestureArmed = true;
     const resume = () => {
@@ -229,7 +243,7 @@ class Soundscape {
     for (const bed of ["wind", "hum", "water"] as const) {
       this.beds[bed]?.gain.setTargetAtTime(this.levels[bed] * scale[bed], now, 1.3);
     }
-    this.master.gain.setTargetAtTime(this.mix.calm ? .28 : .85, now, this.mix.calm ? .35 : .9);
+    this.master.gain.setTargetAtTime(this.level * (this.mix.calm ? .28 : .85), now, this.mix.calm ? .35 : .9);
   }
 
   private schedule() {

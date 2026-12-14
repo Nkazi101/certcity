@@ -49,9 +49,8 @@ function dressedLook([coat, skin, hair]: [string, string, string], look: number)
 }
 
 /**
- * A city person. Full-tier kits also give it a dressed, rigged body (people.ts) that follows walk / sit / work; the block
- * figure built here is its stand-in while that loads, on the lean tier and at far zoom. `identity` overrides the
- * dressed look for named people.
+ * Every actor uses the production rig in people.ts. The lightweight joints drive walk, sit, work and
+ * prop placement. The meshes built on those joints are only shown if the rig files fail to load.
  */
 export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [string, string, string], size = 1, look = 0, build = 1, identity?: Partial<Look>) {
   const person = kit.group(parent, [0, 0, 0]);
@@ -119,7 +118,7 @@ export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [strin
   // The rotations makePerson's own walk / sit set; anything a scene adds beyond them is a gesture the dressed body copies.
   const settled = new Map([head, chest, ...arms, ...forearms].map((joint) => [joint as THREE.Object3D, joint.rotation.clone()]));
   const settle = (joints: readonly THREE.Object3D[]) => joints.forEach((joint) => settled.get(joint)?.copy(joint.rotation));
-  const dressed = kit.people?.add(person, stand, { head, chest, arms, forearms, settled }, { ...dressedLook(colors, look), ...identity }, build);
+  const dressed = kit.people.add(person, stand, { head, chest, arms, forearms, settled }, { ...dressedLook(colors, look), ...identity }, build);
 
   return {
     person,
@@ -129,22 +128,22 @@ export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [strin
     forearms,
     /** Loop a clip on the clock (e.g. "Idle_Talking_Loop") until walk / sit / work says otherwise. */
     act(clip: string, seat?: number) {
-      dressed?.pose(seat === undefined ? { clip } : { clip, seat: seat / size });
+      dressed.pose(seat === undefined ? { clip } : { clip, seat: seat / size });
     },
-    /** Runs once the dressed body replaces the block figure; never on the lean tier. */
+    /** Runs when the rig is ready. */
     whenDressed(run: () => void) {
-      dressed?.whenDressed(run);
+      dressed.whenDressed(run);
     },
     /** A prop attached to this figure that it carries (tray, parcel, print): it follows the dressed hands. */
     hold(object: THREE.Object3D) {
-      dressed?.hold(object);
+      dressed.hold(object);
     },
     /** A block-figure part (badge, apron box, hat) that the dressed body replaces; hidden once it is dressed. */
     wear(object: THREE.Object3D) {
-      dressed?.wear(object);
+      dressed.wear(object);
     },
     sit(height: number) {
-      dressed?.pose({ clip: "Sitting_Idle_Loop", seat: height / size });
+      dressed.pose({ clip: "Sitting_Idle_Loop", seat: height / size });
       chest.position.y = height / size;
       for (const [i, leg] of legs.entries()) {
         leg.position.y = chest.position.y;
@@ -153,7 +152,7 @@ export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [strin
       }
     },
     walk(phase: number, stride = 1) {
-      dressed?.pose(stride < .2 ? { clip: "Idle_Loop" } : { clip: "Walk_Loop", cycle: phase / (Math.PI * 2) });
+      dressed.pose(stride < .2 ? { clip: "Idle_Loop" } : { clip: "Walk_Loop", cycle: phase / (Math.PI * 2) });
       // Standing back up after sit(): the legs return to the hips.
       for (const leg of legs) leg.position.y = .53;
       const swing = Math.sin(phase) * .47 * stride;
@@ -164,12 +163,16 @@ export function makePerson(kit: ModelKit, parent: THREE.Object3D, colors: [strin
       knees[0].rotation.x = Math.max(0, -swing) * .64;
       knees[1].rotation.x = Math.max(0, swing) * .64;
       forearms.forEach((elbow, i) => { elbow.rotation.x = -.09 * stride + Math.min(0, arms[i].rotation.x) * .38; });
-      chest.position.y = .56 + Math.abs(Math.sin(phase)) * .025 * stride;
+      chest.position.y = .56 + Math.abs(Math.sin(phase)) * .026 * stride;
+      if (kit.city) {
+        chest.rotation.z = Math.cos(phase) * .026 * stride;
+        chest.rotation.y = swing * .13;
+      }
       settle([...arms, ...forearms]);
     },
     work(phase: number, task: "general" | "type" | "scan" | "pack" = "general") {
       // The task's own arm rhythm (typing, scanning, packing) plays on the dressed arms over a calm standing idle.
-      dressed?.pose({ clip: "Idle_Loop", busy: true });
+      dressed.pose({ clip: "Idle_Loop", busy: true });
       const wave = Math.sin(phase);
       const rhythm = {
         general: [-.55 + wave * .23, -.73 + Math.cos(phase * 1.1) * .20, wave * .065],

@@ -12,6 +12,7 @@
 //   A quiet weekend: a guess, then thirty events with nobody online, beside the old fleet on the same weekend.
 // Layout A on all three stages (components/missions/talk-hand.tsx, plan-layouts.tsx); `?work=panel` keeps the older
 // seven-control panel. The room answers in 3D (lib/scene/console-room.ts).
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -234,7 +235,7 @@ function TalkSettings({ initial, configured, save, onScene, onWeekend, footer, s
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; handled: ReadonlySet<Concept>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
   const met = useMemo(() => metKinds(shifts, handled), [shifts, handled]);
-  const [draft, setDraft] = useState<SceneFile>(initial);
+  const [draft, setDraft] = useSetupDraft<SceneFile>(pack.id, initial);
   const [ran, setRan] = useState<{ scene: SceneFile; result: DayResult<FleetEvent> } | null>(null);
   const [viewing, setViewing] = useState<Concept | null>(null);
   const playback = usePlayback(ran?.result.steps ?? null, 650);
@@ -543,7 +544,7 @@ function SceneFileStage({ initial, configured, save, onScene, onWeekend, footer 
   onWeekend: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<SceneFile>(initial);
+  const [draft, setDraft] = useSetupDraft<SceneFile>(pack.id, initial);
   const [ran, setRan] = useState<SceneFile | null>(null);
   const [steps, setSteps] = useState<readonly DayStep<FleetEvent>[] | null>(null);
   const playback = useDayScene(steps, 650, ran ?? draft, "A NORMAL WEEKDAY", onScene);

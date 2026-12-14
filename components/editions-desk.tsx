@@ -8,6 +8,7 @@
 // request card, back to Claude). Then the request card Claude composes from, one part per page, with a normal Friday on
 // it; then Holiday Monday, opening on a guess about Inez's tray time, with the outbox at 6 p.m. and vendors arriving
 // where their edition told them. The room answers in 3D (lib/scene/editions-room.ts). `?work=panel` keeps the old panel.
+import { useSetupDraft } from "./use-activity-draft";
 import { ArrowRight, Check, FastForward, Newspaper, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -273,7 +274,7 @@ function TalkCard({ initial, configured, save, onScene, onHoliday, footer, stage
   initial: Card; configured: boolean; save: (next: Card, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onHoliday: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Card>(initial);
+  const [draft, setDraft] = useSetupDraft<Card>(pack.id, initial);
   const [viewing, setViewing] = useState<SlotId>("vendors");
   const [ran, setRan] = useState<{ card: Card; result: DayResult<Strip> } | null>(null);
   const [opened, setOpened] = useState(false);
@@ -629,7 +630,7 @@ function RequestCard({ initial, configured, save, onScene, onHoliday, footer }: 
   onHoliday: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Card>(initial);
+  const [draft, setDraft] = useSetupDraft<Card>(pack.id, initial);
   const [ran, setRan] = useState<Card | null>(null);
   const [steps, setSteps] = useState<readonly DayStep<Strip>[] | null>(null);
   const playback = useDayScene(steps, 650, ran ?? draft, "Friday", onScene);

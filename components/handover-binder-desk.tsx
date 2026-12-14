@@ -11,6 +11,7 @@
 //   Devon's night: r23, W-31, thirty things worked from the binder alone, beside the old handoff. Before it runs you
 //     predict how often the old handoff leaves residents at the door.
 // Design: research/mission-briefs/handover-binder.md.
+import { useSetupDraft } from "./use-activity-draft";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { goalLabels } from "../lib/missions/kit";
@@ -438,7 +439,7 @@ function TalkBinder({ initial, configured, save, onScene, onNight, footer, stage
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
   const replay = configured && !focus;
-  const [draft, setDraft] = useState<Binder>(() => replay ? {} as Binder : initial);
+  const [draft, setDraft] = useSetupDraft<Binder>(pack.id, () => replay ? {} as Binder : initial);
   const [viewing, setViewing] = useState<Concept>(pages[0].kind);
   const [steps, setSteps] = useState<readonly DayStep<Event>[] | null>(null);
   // The old handoff's evening, shown in the room while its result is read (before the first page).

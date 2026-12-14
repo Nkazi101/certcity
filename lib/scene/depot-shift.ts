@@ -10,10 +10,11 @@ export type ShiftScene = RoomReaction;
 // z .66…1.72, and the camera looks from +x/+z, so customers line up in the open aisle beside the counter's east end:
 // the front customer stands at that end, the rest queue behind them toward the back wall where nothing hides them.
 const aisle = -2.32;
+const stagger = aisle + .25;
 const lane = -1.45;
 export const depotReactionLayout: ReactionLayout = {
   floor: .31,
-  slots: [[aisle, 1.12], [aisle, .34], [aisle, -.44], [aisle, -1.22], [aisle, -2], [aisle, -2.78], [aisle, -3.36]],
+  slots: [[aisle, 1.12], [stagger, .34], [aisle, -.44], [stagger, -1.22], [aisle, -2], [stagger, -2.78], [aisle, -3.51]],
   deskFacing: -Math.PI / 2,
   entrance: [lane, 7.6],
   arrival: [[lane, 2.05]],

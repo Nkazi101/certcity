@@ -7,6 +7,7 @@
 // and one question about it has three direct answers. The room marks where the answer acts before you decide, and shows
 // what it did after. Then the protocol, one setting per page, with a normal evaluation run; then canary week, beside
 // last month's gate, opening on a guess about that gate's score. The bench answers in 3D (lib/scene/glassware-room.ts).
+import { useSetupDraft } from "./use-activity-draft";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -292,7 +293,7 @@ function TalkProtocol({ initial, configured, save, onScene, onWeek, footer, stag
   initial: Protocol; configured: boolean; save: (protocol: Protocol, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onWeek: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Protocol>(initial);
+  const [draft, setDraft] = useSetupDraft<Protocol>(pack.id, initial);
   const [ran, setRan] = useState<{ protocol: Protocol; result: DayResult<BenchItem> } | null>(null);
   const [view, setView] = useState<Place | null>(null);
   const playback = usePlayback(ran?.result.steps ?? null, 700);

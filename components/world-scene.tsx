@@ -1,9 +1,9 @@
 "use client";
 
-import { Camera, Crosshair, MessageCircle, Minus, Plus, RotateCw } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, SlidersHorizontal, CloudSun, CloudRain, Snowflake, Camera, Check, Expand, Shrink, Crosshair, MessageCircle, Minus, Plus, RotateCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { MissionRoomReplay, SceneKind, SceneProgress, TimeMode, WorldAmbience, WorldControls } from "../lib/scene/renderer";
+import type { CityCamera, MissionRoomReplay, SceneKind, SceneProgress, TimeMode, WorldAmbience, WorldControls } from "../lib/scene/renderer";
 import type { RoomReaction, StationOutcome } from "../lib/scene/room-reactions";
 import { defaultDistrict } from "../lib/scene/districts";
 import type { DistrictId } from "../lib/scene/districts";
@@ -11,7 +11,7 @@ import type { MissionRoom } from "../lib/scene/mission-interior";
 import { cityLight, cityLightAttribute } from "../lib/city-light";
 import { recordClientHealth } from "../lib/client-health";
 import { useAccount } from "./account";
-import { readTimeMode, SoundButton, TimeOfDayButton } from "./world-ambience";
+import { readTimeMode, SoundButton, VolumeControl, TimeOfDayButton } from "./world-ambience";
 import { soundscape } from "./soundscape";
 import { useRoomLabelsInView } from "./missions/room-held";
 
@@ -29,6 +29,7 @@ type SceneProps<T extends string> = {
   missionRoom?: MissionRoom;
   district?: DistrictId;
   districtVisit?: number;
+  cameraMemory?: { current: CityCamera | null };
   panelOpen?: boolean;
   staffHours?: number;
   /** Depot only: the daily shift's customer line and callbacks. */
@@ -50,8 +51,19 @@ type SceneProps<T extends string> = {
   progress?: SceneProgress;
 };
 
+async function roomFactory(kind: SceneKind, room?: MissionRoom): Promise<import("../lib/scene/renderer").RoomFactory | undefined> {
+  if (kind === "city") return;
+  if (kind === "depot") return (await import("../lib/scene/depot")).buildDepot;
+  const [{ buildMissionInterior }, { missionRooms }, { packForMission }] = await Promise.all([
+    import("../lib/scene/mission-interior"), import("../lib/scene/mission-rooms"), import("../lib/missions/mission-index"),
+  ]);
+  const shape = packForMission(room?.missionId)?.scene.shape;
+  const builder = shape ? await missionRooms[shape]?.() : undefined;
+  return (kit, scene) => buildMissionInterior(kit, scene, room ?? { kind: "office", room: "Assignment room" }, builder);
+}
+
 export function WorldScene<T extends string>({
-  kind, missionRoom, district = defaultDistrict, districtVisit = 0, panelOpen = false, staffHours = 16, shiftScene = null, roomReaction, stationOutcomes, assignmentComplete = false, roomReplay, description, markers, selected, onSelect, onTalk, conversationMarker, assignmentStatuses, progress,
+  kind, missionRoom, cameraMemory, district = defaultDistrict, districtVisit = 0, panelOpen = false, staffHours = 16, shiftScene = null, roomReaction, stationOutcomes, assignmentComplete = false, roomReplay, description, markers, selected, onSelect, onTalk, conversationMarker, assignmentStatuses, progress,
 }: SceneProps<T>) {
   const { user } = useAccount();
   const host = useRef<HTMLDivElement>(null);
@@ -74,6 +86,19 @@ export function WorldScene<T extends string>({
   // A mission room's "Talk to …" and station buttons stay on screen and above the work sheet, like its labels.
   useRoomLabelsInView(kind === "mission");
   const progressRef = useRef(progress);
+  const [weather, setWeather] = useState<"clear" | "rain" | "snow">("clear");
+  const WeatherIcon = weather === "clear" ? CloudSun : weather === "rain" ? CloudRain : Snowflake;
+  const nextWeather = weather === "clear" ? "rain" : weather === "rain" ? "snow" : "clear";
+  const [exploring, setExploring] = useState(false);
+  useEffect(() => {
+    if (!exploring) return;
+    const exit = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExploring(false);
+    };
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
+  }, [exploring]);
+  useEffect(() => { if (panelOpen || selected) setExploring(false); }, [panelOpen, selected]);
   const [timeMode, setTimeMode] = useState<TimeMode>("auto");
   const timeModeRef = useRef<TimeMode>("auto");
   const [ambience, setAmbience] = useState<WorldAmbience | null>(null);
@@ -92,7 +117,7 @@ export function WorldScene<T extends string>({
     const changed = district !== districtRef.current || districtVisit !== districtVisitRef.current;
     districtRef.current = district;
     districtVisitRef.current = districtVisit;
-    if (changed) world.current?.focusDistrict(district, Boolean(selected));
+    if (changed) world.current?.focusDistrict(district);
     selection.current = selected;
     world.current?.select(selected);
   }, [district, districtVisit, selected]);
@@ -108,7 +133,15 @@ export function WorldScene<T extends string>({
 
   useEffect(() => {
     world.current?.refreshMarkers();
-  }, [panelOpen, assignmentStatuses, conversationId, state]);
+    if (kind === "city" && cameraMemory && world.current) cameraMemory.current = world.current.remember();
+  }, [panelOpen, assignmentStatuses, conversationId, state, cameraMemory, kind]);
+  useEffect(() => {
+    const parent = host.current?.closest(".game-world");
+    if (!parent || kind !== "city") return;
+    const resize = new ResizeObserver(() => world.current?.refreshMarkers());
+    parent.querySelectorAll(".city-welcome,.inspection-panel,.city-next-assignment,.camera-hud").forEach(el => resize.observe(el));
+    return () => resize.disconnect();
+  }, [panelOpen, state, kind, progress?.next, exploring]);
 
   useEffect(() => {
     progressRef.current = progress;
@@ -256,14 +289,16 @@ export function WorldScene<T extends string>({
 
     async function start() {
       try {
-        const { mountWorld } = await import("../lib/scene/renderer");
+        const [{ mountWorld }, factory] = await Promise.all([import("../lib/scene/renderer"), roomFactory(kind, missionRoom)]);
         if (!container || disposed) return;
         world.current = mountWorld(container, kind, districtRef.current, () => elements.current, (id, action) => {
           if (!elements.current.has(id)) return;
+          setExploring(false);
           soundscape.tick(action === "talk" ? 1.2 : 1);
           if (action === "talk" && talkCallback.current) talkCallback.current(id as T);
           else selectCallback.current(id as T);
-        }, report, missionRoom, () => report(true));
+        }, report, missionRoom, () => report(true), factory);
+        if (cameraMemory?.current) world.current.restore(cameraMemory.current);
         world.current.select(selection.current);
         world.current.setTimeMode(timeModeRef.current);
         if (progressRef.current) world.current.setProgress(progressRef.current);
@@ -284,19 +319,20 @@ export function WorldScene<T extends string>({
     void start();
     return () => {
       disposed = true;
+      if (cameraMemory && world.current) cameraMemory.current = world.current.remember();
       world.current?.dispose();
       world.current = null;
     };
   }, [kind, missionRoom?.kind, missionRoom?.room, missionRoom?.missionId, missionRoom?.workId, missionRoom?.surface]);
 
   return (
-    <section ref={sceneElement} className="world-scene" aria-label={description} data-scene={kind} data-world-state={state} data-station-open={kind === "mission" && panelOpen || undefined}>
+    <section ref={sceneElement} className="world-scene" aria-label={description} data-scene={kind} data-exploring={exploring || undefined} data-world-state={state} data-station-open={kind === "mission" && panelOpen || undefined}>
       <div className="world-renderer" ref={host} />
       {state !== "ready" && (
         <p className="world-message" role="status">
           {state === "loading" ? kind === "mission" ? `Opening ${missionRoom?.room ?? "the assignment"}…` : "Opening the neighborhood…"
             : kind === "mission" ? "Use the buttons below to talk to people, read the mission file or open the work station."
-              : "The 3D view is unavailable. Use Places or Stations to continue."}
+              : "The 3D view is unavailable. Use Explore or Stations to continue."}
         </p>
       )}
       <div className="world-markers" data-ready={state === "ready"}>
@@ -309,6 +345,7 @@ export function WorldScene<T extends string>({
               else elements.current.delete(id);
             }}
             data-color={color}
+            data-next={progress?.next === id || undefined}
             data-nearby={!home || home === district}
             data-assignment={assignment || undefined}
             type="button"
@@ -321,7 +358,7 @@ export function WorldScene<T extends string>({
               onSelect(id);
             }}
           >
-            <Icon size={15} strokeWidth={2.25} aria-hidden="true" />
+            {assignmentStatuses?.[id] === "Mission done" ? <Check size={16} aria-hidden="true" /> : <Icon size={15} strokeWidth={2.25} aria-hidden="true" />}
             <span>{name}</span>
           </button>
         ))}
@@ -342,6 +379,28 @@ export function WorldScene<T extends string>({
             <span className="camera-hint-mouse">Drag to move · Scroll to zoom</span>
             <span className="camera-hint-touch">Drag to move · Pinch to zoom</span>
           </span>
+          <div className="zoom-tools" role="group" aria-label="View controls">
+            {kind === "city" && <button type="button" aria-label="Camera controls" popoverTarget="city-camera">
+              <Camera size={19} aria-hidden="true" />
+            </button>}
+            <button type="button" aria-label="Environment and sound" popoverTarget="city-environment">
+              <SlidersHorizontal size={18} aria-hidden="true" />
+            </button>
+            {kind === "city" && !panelOpen && <button type="button" className="explore-toggle"
+              aria-label={exploring ? "Show city controls" : "Hide city controls"} title={exploring ? "Show city controls (Esc)" : "Hide city controls"}
+              onClick={() => setExploring(!exploring)}>
+              {exploring ? <Shrink size={17} aria-hidden="true" /> : <Expand size={17} aria-hidden="true" />}
+            </button>}
+          </div>
+          <div id="city-camera" popover={kind === "city" ? "auto" : undefined} className={kind === "city" ? "city-tool-panel" : undefined}
+            onKeyDown={event => {
+              const direction = { ArrowLeft: [72, 0], ArrowRight: [-72, 0], ArrowUp: [0, 72], ArrowDown: [0, -72] }[event.key];
+              if (direction) {
+                event.preventDefault();
+                world.current?.pan(direction[0], direction[1]);
+              }
+            }}>
+            {kind === "city" && <strong>Camera</strong>}
           <div className="zoom-tools" role="group" aria-label="Camera controls">
             <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => world.current?.zoom(1 / 1.24)}>
               <Minus size={17} aria-hidden="true" />
@@ -361,9 +420,27 @@ export function WorldScene<T extends string>({
               <Crosshair size={17} aria-hidden="true" />
             </button>
           </div>
-          <div className="zoom-tools" role="group" aria-label="Atmosphere">
+            {kind === "city" && <div className="zoom-tools" role="group" aria-label="Move camera">
+              <button type="button" aria-label="Pan left" onClick={() => world.current?.pan(72, 0)}><ArrowLeft size={17} /></button>
+              <button type="button" aria-label="Pan up" onClick={() => world.current?.pan(0, 72)}><ArrowUp size={17} /></button>
+              <button type="button" aria-label="Pan down" onClick={() => world.current?.pan(0, -72)}><ArrowDown size={17} /></button>
+              <button type="button" aria-label="Pan right" onClick={() => world.current?.pan(-72, 0)}><ArrowRight size={17} /></button>
+            </div>}
+          </div>
+          <div id="city-environment" className="city-tool-panel" popover="auto">
+            <strong>Environment</strong>
+            <div className="environment-actions">
+            {kind === "city" && <button type="button" aria-label={`Weather: ${weather}. Change to ${nextWeather}`}
+              title={`Weather: ${weather}. Change to ${nextWeather}`} onClick={() => {
+                setWeather(nextWeather);
+                world.current?.setWeather(nextWeather);
+              }}>
+              <WeatherIcon size={17} aria-hidden="true" /> {weather}
+            </button>}
             {kind === "city" && <TimeOfDayButton mode={timeMode} label={ambience?.label ?? "Day"} onChange={setTimeMode} />}
             <SoundButton />
+            </div>
+            <VolumeControl />
           </div>
         </div>
       )}

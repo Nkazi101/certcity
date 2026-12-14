@@ -11,6 +11,7 @@
 // (lib/scene/freshchat-room.ts): the station screens, the Project binder, the memory boxes, the cables from the stations
 // to the drive, the grate on the circulation drawer, the tray for what stays out, and the patrons who walk in, wait for
 // their answer and leave or go to the service desk. Layout A is the default; `?work=panel` keeps the older panel.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, BookOpen, Cable, Check, FastForward, FilePlus2, MessageSquarePlus, PenLine, RotateCcw, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -316,7 +317,7 @@ function TalkProject({ initial, configured, replay, save, onScene, onMonday, foo
   save: (next: ProjectSetup, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onMonday: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<ProjectSetup>(initial);
+  const [draft, setDraft] = useSetupDraft<ProjectSetup>(pack.id, initial);
   const [viewing, setViewing] = useState<SettingId>("rules");
   const [ran, setRan] = useState<{ setup: ProjectSetup; result: DayResult<DeskItem> } | null>(null);
   const playback = usePlayback(ran?.result.steps ?? null, 800);
@@ -720,7 +721,7 @@ function ProjectStage({ initial, configured, save, onScene, onMonday, footer }: 
   onMonday: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<ProjectSetup>(initial);
+  const [draft, setDraft] = useSetupDraft<ProjectSetup>(pack.id, initial);
   const [tested, setTested] = useState<{ setup: ProjectSetup; result: DayResult<DeskItem> } | null>(null);
   const playback = usePlayback(tested?.result.steps ?? null, 800);
   const view = useMemo(() => benchOf(tested?.setup ?? draft), [tested, draft]);

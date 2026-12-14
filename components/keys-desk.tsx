@@ -8,6 +8,7 @@
 // room shows each key as the day's answers have left it. Then the key cabinet, one setting per page (each assistant's
 // key is a board of teeth), with a normal Tuesday; then Renewals launch week beside the old gateway, opening on a guess.
 // The shop answers in 3D (lib/scene/keys-room.ts). `?work=panel` keeps the older panel.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, BadgeCheck, Check, Coins, FastForward, KeyRound, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -280,7 +281,7 @@ function TalkKeyCabinet({ initial, configured, save, onScene, onWeek, footer, st
   initial: Cabinet; configured: boolean; save: (next: Cabinet, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onWeek: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Cabinet>(initial);
+  const [draft, setDraft] = useSetupDraft<Cabinet>(pack.id, initial);
   const [ran, setRan] = useState<{ cabinet: Cabinet; result: WeekResult } | null>(null);
   const [view, setView] = useState<SettingId | null>(null);
   const playback = usePlayback(ran?.result.steps ?? null, 800);
@@ -588,7 +589,7 @@ function Choice<T extends string>({ legend, seed, options, value, onPick, tone }
 function KeyCabinet({ initial, configured, save, onScene, onWeek, footer }: {
   initial: Cabinet; configured: boolean; save: (next: Cabinet, run?: MissionRun) => void; onScene: MissionDeskProps["onScene"]; onWeek: () => void; footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Cabinet>(initial);
+  const [draft, setDraft] = useSetupDraft<Cabinet>(pack.id, initial);
   const [client, setClient] = useState<Assistant>("triage");
   const [result, setResult] = useState<WeekResult | null>(null);
   const playback = usePlayback(result?.steps ?? null, 800);

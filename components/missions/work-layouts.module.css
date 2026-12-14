@@ -669,3 +669,35 @@
   .talk [data-room-answers] button, .talk .movesCompact button, .roomAnswers .placeRow button { min-height: 44px; }
   .roomAnswers .confirm :global(.button) { min-height: 44px; }
 }
+
+.talk .movesCompact button[aria-pressed="true"] { background: var(--green-3); border-color: var(--green-9); box-shadow: inset 3px 0 var(--green-9); }
+.movesCompact .picked { font-weight: 600; color: var(--green-11); }
+.answerConfirm {
+  grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center;
+  background: var(--stone-1); padding: 6px 0; border-top: 1px solid var(--stone-6);
+}
+.answerConfirm > span { flex: 1 1 105px; font: 600 var(--fs-2)/1.35 var(--sans); }
+.talk .movesCompact .answerConfirm button { display: inline-flex; width: auto; min-height: 44px; padding: 8px 12px; }
+.talk .movesCompact .answerConfirm :global(.button-primary) { background: var(--green-9); color: var(--stone-1); }
+.skillFold { display: grid; justify-items: start; }
+.skillFold summary { font: 600 var(--fs-2)/1.4 var(--sans); cursor: pointer; color: var(--green-11); padding-block: 12px; }
+.skillFold[open] { flex-basis: 100%; order: 5; }
+.talk .talkTop { flex-wrap: wrap; }
+.talk .slip { background: var(--stone-2); border-color: var(--stone-5); border-left: 3px solid var(--gold-9); padding: 10px 12px; }
+.talk .question { font-size: var(--fs-3); line-height: 1.4; }
+.talk .intro { color: var(--green-11); font-size: var(--fs-2); }
+.talk[data-review]:not([data-lowered]) .line { font-size: var(--fs-3); }
+@media (pointer: coarse), (max-width: 700px) {
+  .talk .talkTop :is(button, summary), .talk .textAction, .talk .slip summary, .talk .ask button { min-height: 44px; }
+  .talk .talkTop :is(.close,.back) { min-width: 44px; }
+  .talk .movesCompact button { min-height: 44px; }
+}
+.talk .movesCompact .answerConfirm :global(.button-text) { color: var(--green-11); border: 1px solid var(--green-6); background: var(--stone-1); }
+.save { display: block; font-size: var(--fs-1); color: var(--green-11); }
+.talk .talkFoot:has(.save) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.talk .talkFoot:has(.save) > :last-child { flex: 1 1 auto; }
+@media (max-height: 650px) and (max-width: 700px) {
+  .talk:not([data-review]) .intro { display: none; }
+  .talk:not([data-review]) .talkTop { gap: 3px; }
+  .talk:not([data-review]) .talkTitle { font-size: 14px; }
+}

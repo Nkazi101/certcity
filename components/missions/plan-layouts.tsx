@@ -4,6 +4,8 @@
 // and its answers, and the day's numbers as a line, in the conversation box over the room. Stage 2 asks one setting at
 // a time (one thing per page, GOV.UK) instead of a six-part form two screens long; stage 3 opens with a prediction, so
 // the learner decides something before watching, and ends on what the day proved (peak-end).
+import { useDeskId } from "../use-activity-draft";
+import { readDraft, saveDraft } from "../../lib/activity-drafts";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, FastForward, RotateCcw, X } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
@@ -338,15 +340,18 @@ export function TalkPlan({ title, stages, job, skills, person, settings, onPick,
   const picksFrom = typeof opensOn === "string" ? opensOn : typeof opensOn === "object" ? opensOn.picks ?? "saved" : "saved";
   const first = Math.min(Math.max(0, opensAt ?? 0), settings.length - 1);
   const focused = focus ? settings.findIndex(({ id }) => id === focus) : -1;
-  const start = focused >= 0 ? focused : first;
+  const desk = useDeskId();
+  const [resume] = useState(() => desk && readDraft("setup-" + desk, () => true, null)
+    ? readDraft<number>("page-" + desk, n => Number.isInteger(n) && n >= 0 && n < settings.length) ?? first : undefined);
+  const start = focused >= 0 ? focused : resume ?? first;
   // An "old" start, decided when the stage opens: the rows' saved picks, kept for this visit (see useLastChoice).
-  const [freshRows] = useState(() => picksFrom === "old" && focused < 0 ? new Map<string, { last: string; done: boolean }>() : null);
+  const [freshRows] = useState(() => resume === undefined && picksFrom === "old" && focused < 0 ? new Map<string, { last: string; done: boolean }>() : null);
   // The pages that show "Your last choice": picked on by the learner this visit, or opened from a failed run.
   const [compared, setCompared] = useState<ReadonlySet<string>>(() => new Set());
   const compare = (id: string) => setCompared((before) => before.has(id) ? before : new Set([...before, id]));
   const [index, setIndex] = useState(start);
   // The opening: "before" until the old setup is run, "after" while its result is read, then the pages.
-  const [opened, setOpened] = useState<"before" | "after" | null>(() => opening && !focus ? "before" : null);
+  const [opened, setOpened] = useState<"before" | "after" | null>(() => opening && !focus && resume === undefined ? "before" : null);
   // Once every setting has been seen (or a run has happened), running is the main action from any setting.
   const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set([start]));
   const [ranOnce, setRanOnce] = useState(false);
@@ -355,7 +360,7 @@ export function TalkPlan({ title, stages, job, skills, person, settings, onPick,
   const [pagesOpen, setPagesOpen] = useState(false);
   const pagesId = useId();
   const questionId = useId();
-  const go = (next: number) => { setOpened(null); setPagesOpen(false); setIndex(next); setSeen((before) => new Set([...before, next])); };
+  const go = (next: number) => { if (desk) saveDraft("page-" + desk, next); setOpened(null); setPagesOpen(false); setIndex(next); setSeen((before) => new Set([...before, next])); };
   useEffect(() => { if (run) setRanOnce(true); }, [run]);
   const setting = settings[index];
   const viewing = run || (opening && opened) ? null : setting.id;

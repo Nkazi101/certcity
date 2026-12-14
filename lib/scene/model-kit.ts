@@ -96,6 +96,8 @@ export class ModelKit {
   private readonly actorBatches: CityBatches;
   private readonly shadowAnchors: THREE.Object3D[] = [];
   private shadowLayer!: THREE.InstancedMesh;
+  private readonly bud = this.geometry(new THREE.IcosahedronGeometry(.5, 0));
+  private readonly stem = this.geometry(new THREE.CylinderGeometry(.5, .5, 1, 6));
   private readonly pole = this.geometry(new THREE.CylinderGeometry(.42, .5, 1, 12));
   private readonly round = this.geometry(new THREE.CylinderGeometry(.5, .5, 1, 20));
   private readonly panel = this.geometry(new THREE.PlaneGeometry(1, 1));
@@ -103,35 +105,24 @@ export class ModelKit {
 
   /**
    * Phone and low-power tier, set by the renderer before the scene is built. Scene code reads it to skip small props,
-   * thin out crowds and keep cheap stand-ins instead of multi-material models, keeping draw calls low.
+   * thin out crowds and simplify scenery, keeping draw calls low.
    */
   lean = false;
 
-  private dressedPeople?: People;
-
-  /**
-   * Whether city people get dressed, rigged bodies. Set by the renderer from the device class (phones keep the block
-   * figures), separately from `lean`, which also reacts to reported CPU cores that some browsers randomise.
-   */
-  dressPeople = true;
-
-  /** Dressed, rigged bodies for city people; makePerson registers its figures here. */
-  get people(): People | undefined {
-    if (!this.dressPeople) return undefined;
-    return this.dressedPeople ??= new People();
-  }
+  readonly people: People;
 
   /** Pose the dressed people for this frame. */
-  tickPeople(time: number) {
-    this.dressedPeople?.tick(time);
+  tickPeople(time: number, camera: THREE.Camera, pixelsPerUnit: number) {
+    this.people.tick(time, camera, pixelsPerUnit);
   }
 
   constructor(readonly city = false) {
+    this.people = new People(city);
     this.cityBatches = city ? new CityBatches() : undefined;
     this.actorBatches = this.cityBatches ?? new CityBatches();
     this.shadowLayer = this.createShadowLayer(256);
     this.beveledBox = this.geometry(new RoundedBoxGeometry(1, 1, 1, city ? 1 : 2, city ? .065 : .075));
-    this.ball = this.geometry(new THREE.SphereGeometry(.5, city ? 8 : 12, city ? 6 : 9));
+    this.ball = this.geometry(new THREE.SphereGeometry(.5, city ? 7 : 12, city ? 5 : 9));
     this.leaves = this.geometry(canopyGeometry(city));
   }
 
@@ -180,7 +171,14 @@ export class ModelKit {
   }
 
   box(parent: THREE.Object3D, position: Position, size: Position, material: Material, rounded = false) {
-    return this.mesh(parent, rounded ? this.beveledBox : this.boxGeometry, material, position, size);
+    return this.mesh(parent, rounded && (!this.city || Math.min(...size) > (this.lean ? .33 : .16)) ? this.beveledBox : this.boxGeometry, material, position, size);
+  }
+
+  // Flat facade details keep their painted front, without five hidden sides or a shadow draw.
+  pane(parent: THREE.Object3D, position: Position, size: Position, material: Material) {
+    const pane = this.mesh(parent, this.panel, material, [position[0], position[1], position[2] + size[2] / 2], [size[0], size[1], 1]);
+    pane.castShadow = false;
+    return pane;
   }
 
   ground(parent: THREE.Object3D, x: number, z: number, width: number, depth: number, material: Material, y = .015) {
@@ -233,7 +231,7 @@ export class ModelKit {
   }
 
   sphere(parent: THREE.Object3D, position: Position, size: Position, material: Material) {
-    return this.mesh(parent, this.ball, material, position, size);
+    return this.mesh(parent, this.city && Math.max(...size) < .28 ? this.bud : this.ball, material, position, size);
   }
 
   foliage(parent: THREE.Object3D, position: Position, size: Position, color: string) {
@@ -243,14 +241,14 @@ export class ModelKit {
       material = new THREE.MeshStandardMaterial({ color: this.city ? cityColor(color, "leaves") : color, vertexColors: true, roughness: this.city ? .91 : 1 });
       this.materials.set(key, material);
     }
-    const foliage = this.mesh(parent, this.leaves, material, position, size);
+    const foliage = this.mesh(parent, this.city && (this.lean || size[0] < .63) ? this.bud : this.leaves, material, position, size);
     foliage.rotation.y = (position[0] * 1.4 + position[2] * 2) % Math.PI;
     foliage.userData.sway = 1;
     return foliage;
   }
 
   cylinder(parent: THREE.Object3D, position: Position, width: number, height: number, material: Material, tapered = false) {
-    return this.mesh(parent, tapered ? this.pole : this.round, material, position, [width, height, width]);
+    return this.mesh(parent, this.city && width < .38 ? this.stem : tapered ? this.pole : this.round, material, position, [width, height, width]);
   }
 
   group(parent: THREE.Object3D, position: Position, angle = 0) {
@@ -279,10 +277,10 @@ export class ModelKit {
     const window = this.group(parent, position, turn);
     const trim = this.material("#efdbb7");
     const frame = this.material("#4e6b64");
-    this.box(window, [0, 0, .025], [width + .15, height + .14, .105], trim);
-    this.box(window, [0, 0, .085], [width, height, .045], this.material(warm ? "#e9b875" : "#69999c")).userData.glow = warm ? 1.15 : 1;
-    this.box(window, [0, 0, .117], [width, .045, .032], frame);
-    this.box(window, [0, 0, .117], [.043, height, .032], frame);
+    this.pane(window, [0, 0, .025], [width + .15, height + .14, .105], trim);
+    this.pane(window, [0, 0, .085], [width, height, .045], this.material(warm ? "#e9b875" : "#69999c")).userData.glow = warm ? 1.15 : 1;
+    this.pane(window, [0, 0, .117], [width, .045, .032], frame);
+    this.pane(window, [0, 0, .117], [.043, height, .032], frame);
     this.box(window, [0, -height / 2 - .083, .119], [width + .23, .105, .25], trim);
   }
 
@@ -357,9 +355,17 @@ export class ModelKit {
     const random = seededRandom(seed);
     const tree = this.group(parent, [x, .04, z]);
     tree.scale.setScalar(size);
+    if (this.city) {
+      const shape = Math.abs(seed) % 6;
+      const spread = [1.18, .77, .92, 1.06, .67, 1][shape];
+      tree.scale.multiply(new THREE.Vector3(spread, [1, 1.28, .86, 1.1, 1.43, 1][shape], .88 + .14 * spread));
+      tree.rotation.y = random() * Math.PI;
+    }
     this.contactShadow(tree, 0, 0, 2.71, 2.43, .01);
     this.cylinder(tree, [0, .58, 0], .29, 1.18, this.material("#805634"), true);
-    const colors = this.city
+    const month = new Date().getMonth();
+    const colors = this.city && seed % 4 === 1 && (month === 3 || month === 4) ? ["#ab6461", "#e6a99c", "#f4c9b0"] :
+      this.city && seed % 3 !== 0 && month >= 9 && month <= 10 ? ["#a54d33", "#d48339", "#eda84a"] : this.city
       ? seed % 9 === 0 ? ["#9f502d", "#d59a4c", "#bd733c"] :
         seed % 3 === 0 ? ["#385d55", "#789568", "#526d50"] : ["#2e645a", "#609778", "#9aa966"]
       : seed % 9 === 0 ? ["#b57c35", "#dfa44c", "#cd8f37"] :
@@ -368,8 +374,9 @@ export class ModelKit {
       const angle = i * 2.4;
       const radius = i ? .39 + random() * .35 : 0;
       const width = i === 0 ? 1.28 : .75 + random() * .81;
-      this.foliage(tree, [Math.cos(angle) * radius, i ? 1.35 + random() * .83 : 2.13, Math.sin(angle) * radius],
-        [width, width * .97, width * .94], colors[i % colors.length]);
+      const y = i ? 1.35 + random() * .83 : 2.13;
+      this.foliage(tree, [Math.cos(angle) * radius, y, Math.sin(angle) * radius],
+        [width, width * .97, width * .94], colors[this.city ? y > 1.98 ? 2 : y > 1.65 ? 1 : 0 : i % colors.length]);
     }
     return tree;
   }
@@ -487,7 +494,7 @@ export class ModelKit {
   }
 
   dispose() {
-    this.dressedPeople?.dispose();
+    this.people.dispose();
     this.shadowLayer.dispose();
     if (this.actorBatches !== this.cityBatches) this.actorBatches.dispose();
     this.cityBatches?.dispose();

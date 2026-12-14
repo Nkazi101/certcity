@@ -35,6 +35,39 @@ transformed.y += sin(flapTime * 11.0 + seed) * .28 * wing;`);
     group.add(birds);
   }
 
+  // One draw for rain or snow. Wrap drops in world space so the shower stays put during pans.
+  const drops = options.birds ? 1350 : 540;
+  const field = new THREE.BufferGeometry();
+  const seeds = new Float32Array(drops * 3);
+  for (let i = 0; i < seeds.length; i++) seeds[i] = THREE.MathUtils.euclideanModulo(Math.sin(i * 74.21) * 918.63, 1);
+  field.setAttribute("position", new THREE.BufferAttribute(seeds, 3));
+  const weather = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { elapsed: flap, snow: { value: 0 }, focus: { value: new THREE.Vector3() } },
+    vertexShader: `
+      uniform float elapsed, snow;
+      uniform vec3 focus;
+      void main() {
+        float t = elapsed * mix(.65, .068, snow) * (.8 + position.x * .45);
+        vec3 p = vec3(position.x * 65. + elapsed + snow * sin(position.y * 53. + elapsed),
+                      fract(position.y - t) * 22., position.z * 65.);
+        p.xz = mod(p.xz - focus.xz + 32.5, 65.) - 32.5 + focus.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+        gl_PointSize = mix(7., 2. + 2. * position.x, snow);
+      }`,
+    fragmentShader: `
+      uniform float snow;
+      void main() {
+        vec2 uv = gl_PointCoord - .5;
+        uv.x += .18 * uv.y;
+        uv.x *= mix(5., 1., snow);
+        gl_FragColor = vec4(.9,.94,1., (1. - smoothstep(.12,.5,length(uv))) * mix(.43,.84,snow));
+      }`,
+  });
+  const precipitation = new THREE.Points(field, weather);
+  precipitation.visible = precipitation.frustumCulled = false;
+  group.add(precipitation);
+
   const leafGeometry = new THREE.PlaneGeometry(.17, .12);
   const leafMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: .95, depthWrite: false,
     forceSinglePass: true });
@@ -44,7 +77,10 @@ transformed.y += sin(flapTime * 11.0 + seed) * .28 * wing;`);
     speed: .32 + (Math.sin(i * 13.1) * .5 + .5) * .3, offset: i * 1.37, spin: .8 + (i % 5) * .3,
   }));
   if (leaves) {
-    const palette = ["#d98a3d", "#c8642f", "#e7b24c", "#a9532e", "#8fa04f"].map((color) => new THREE.Color(color));
+    const month = new Date().getMonth();
+    const palette = (month >= 2 && month <= 4 ? ["#f1a98b", "#f9d7c6", "#eaba9d"]
+      : month >= 5 && month <= 8 ? ["#94ae67", "#c3b35f", "#94a955"]
+      : ["#d98a3d", "#c8642f", "#e7b24c", "#a9532e", "#8fa04f"]).map((color) => new THREE.Color(color));
     for (let i = 0; i < options.leaves; i++) leaves.setColorAt(i, palette[i % palette.length]);
     leaves.frustumCulled = false;
     group.add(leaves);
@@ -57,12 +93,13 @@ transformed.y += sin(flapTime * 11.0 + seed) * .28 * wing;`);
 
   function update(time: number, focus: THREE.Vector3, night: number) {
     center.copy(focus);
+    flap.value = time;
+    weather.uniforms.focus.value.copy(focus);
     flock.lerp(flockTarget, .02);
     visibleBirds = THREE.MathUtils.clamp(1 - (night - .55) * 3, 0, 1);
     if (birds) {
       birds.visible = visibleBirds > .02;
       birdMaterial.opacity = .92 * visibleBirds;
-      flap.value = time;
       const count = birds.count;
       for (let i = 0; i < count; i++) {
         const lane = i % 3;
@@ -99,6 +136,12 @@ transformed.y += sin(flapTime * 11.0 + seed) * .28 * wing;`);
 
   return {
     update,
+    setWeather(mode: "clear" | "rain" | "snow", focus: THREE.Vector3) {
+      precipitation.visible = mode !== "clear";
+      weather.uniforms.snow.value = Number(mode === "snow");
+      weather.uniforms.focus.value.copy(focus);
+      if (leaves) leaves.visible = mode === "clear";
+    },
     /** Re-home the flock over a new district's park. */
     setFlockCenter(x: number, z: number, immediate = false) {
       flockTarget.set(x, 0, z);
@@ -107,6 +150,8 @@ transformed.y += sin(flapTime * 11.0 + seed) * .28 * wing;`);
     setVisible(visible: boolean) { group.visible = visible; },
     dispose() {
       group.removeFromParent();
+      field.dispose();
+      weather.dispose();
       birds?.dispose();
       leaves?.dispose();
       birdGeometry.dispose();

@@ -53,6 +53,39 @@ export function createProgressMarkers(scene: THREE.Scene, landmarks: readonly La
   group.name = "Progress markers";
   scene.add(group);
   const glow = glowTexture();
+  // Earned street gardens at the public entrances. Planters, shrubs and flowers share two draws.
+  const wood = new THREE.BoxGeometry();
+  const leaf = new THREE.IcosahedronGeometry(.5, 0);
+  const finish = new THREE.MeshStandardMaterial({ roughness: .96 });
+  const planters = new THREE.InstancedMesh(wood, finish, landmarks.length * 2);
+  const blossoms = new THREE.InstancedMesh(leaf, finish, landmarks.length * 12);
+  const matrix = new THREE.Matrix4();
+  const tint = new THREE.Color();
+  const gardenSites: Record<string, [number, number, number, number]> = {
+    school: [-11.5, .06, -5.15, 2.45], office: [10.4, .06, -7.63, 2.84],
+    "olive-library": [33.37, .086, -3.16, 3.65], "olive-cafe": [35.8, .063, 18.51, 3.43],
+    "park-pacific": [50.9, .1, -3.31, 2.8], "saint-louis-art-museum": [-80, 2.46, 22.36, 5.5],
+    "tivoli": [-105.95, .11, -44.5, 3.2], "dispatch": [-9.65, .09, 19.77, 2.12],
+  };
+  function garden(id: string, mastered: boolean) {
+    const entrance = gardenSites[id];
+    if (!entrance) return;
+    const [x, y, z, spread] = entrance;
+    for (const side of [-1, 1]) {
+      const px = x + spread * side;
+      planters.setMatrixAt(planters.count++, matrix.makeScale(1.32, .32, .52).setPosition(px, y + .16, z));
+      planters.setColorAt(planters.count - 1, tint.set("#b27958"));
+      for (let i = -1; i <= 1; i++) {
+        const h = i ? .43 : .53;
+        blossoms.setMatrixAt(blossoms.count, matrix.makeScale(.59, h, .56).setPosition(px + .38 * i, y + h, z));
+        blossoms.setColorAt(blossoms.count++, tint.set(i ? "#608551" : "#819d57"));
+        if (mastered) {
+          blossoms.setMatrixAt(blossoms.count, matrix.makeScale(.24, .21, .21).setPosition(px + .38 * i, y + h * 1.43, z + .08));
+          blossoms.setColorAt(blossoms.count++, tint.set(i ? "#efa881" : "#ffda88"));
+        }
+      }
+    }
+  }
   const poleGeometry = new THREE.CylinderGeometry(.035, .045, 1.5, 6).translate(0, .75, 0);
   const flagGeometry = new THREE.PlaneGeometry(.9, .46, 6, 1).translate(.45, 0, 0);
   {
@@ -104,6 +137,7 @@ export function createProgressMarkers(scene: THREE.Scene, landmarks: readonly La
     if (key === lastKey) return false;
     lastKey = key;
     clear();
+    planters.count = blossoms.count = 0;
     const effects: SiteEffect[] = [];
     for (const site of landmarks) {
       const state = progress.places[site.id];
@@ -115,6 +149,7 @@ export function createProgressMarkers(scene: THREE.Scene, landmarks: readonly La
       if (state === "in-progress") effects.push({ bounds: site.bounds, desaturate: 0, glow: .35 });
       if (state === "completed" || state === "mastered") {
         effects.push({ bounds: site.bounds, desaturate: 0, glow: 1 });
+        garden(site.id, state === "mastered");
         // A warm rooftop lantern: completed work is "lit up" once evening comes.
         const lantern = new THREE.Sprite(warmLantern);
         lantern.position.copy(top).add(new THREE.Vector3(0, .35, 0));
@@ -154,6 +189,14 @@ export function createProgressMarkers(scene: THREE.Scene, landmarks: readonly La
         item.ring = ring;
       }
       live.push(item);
+    }
+    for (const mesh of [planters, blossoms]) {
+      if (!mesh.count) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      group.add(mesh);
     }
     fx.setSites(effects);
     const archSite = landmarks.find(({ id }) => id === "gateway-arch");
@@ -208,6 +251,11 @@ export function createProgressMarkers(scene: THREE.Scene, landmarks: readonly La
       group.removeFromParent();
       [poleGeometry, flagGeometry, beamGeometry, ringGeometry].forEach((geometry) => geometry.dispose());
       [poleMaterial, accentFlag, warmLantern, accentGlow, nextBeam, ringMaterial, archBeam].forEach((material) => material.dispose());
+      planters.dispose();
+      blossoms.dispose();
+      wood.dispose();
+      leaf.dispose();
+      finish.dispose();
       glow.dispose();
     },
   };

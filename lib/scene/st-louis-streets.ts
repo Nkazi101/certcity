@@ -4,7 +4,7 @@ import type { ModelKit } from "./model-kit";
 export type StreetPoint = [number, number];
 
 export function streetRibbon(kit: ModelKit, parent: THREE.Group, points: readonly StreetPoint[], width: number,
-  color: string, height: number | ((x: number) => number), texture?: "road" | "pavers", offset = 0) {
+  color: string, height: number | ((x: number, z: number) => number), texture?: "road" | "pavers", offset = 0) {
   const direction = (a: StreetPoint, b: StreetPoint) => new THREE.Vector2(b[0] - a[0], b[1] - a[1]).normalize();
   const positions: number[] = [], uv: number[] = [], indices: number[] = [];
   const repeat = texture === "road" ? 4.2 : 2.8;
@@ -18,7 +18,7 @@ export function streetRibbon(kit: ModelKit, parent: THREE.Group, points: readonl
     for (const side of [-1, 1]) {
       const lateral = (offset + side * width / 2) * miter;
       const px = x + normal.x * lateral, pz = z + normal.y * lateral;
-      positions.push(px, typeof height === "number" ? height : height(x), pz);
+      positions.push(px, typeof height === "number" ? height : height(x, z), pz);
       uv.push(px / repeat, -pz / repeat);
     }
     if (i > 0) {

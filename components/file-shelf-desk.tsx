@@ -9,6 +9,7 @@
 //   Election week: a guess about the old setup, Riley walks out, and the evening crew runs 30 jobs on the shared code
 //     alone, beside the old setup on the same night.
 // The floor answers in 3D (lib/scene/shelf-room.ts). `?work=panel` keeps the older panel (Floor / Stock / Election).
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, Moon, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -209,7 +210,7 @@ function TalkShelf({ initial, recheck, configured, save, onScene, onElection, fo
 }) {
   // A saved choice that isn't among a page's answers (saved before this page existed) is left blank to pick again, and
   // so is a line whose kind was missed on the floor since the files last ran (the saved setup stays until you run again).
-  const [draft, setDraft] = useState<Partial<Record<Concept, Route>>>(() => Object.fromEntries(pages.flatMap(({ rows }) => rows)
+  const [draft, setDraft] = useSetupDraft<Partial<Record<Concept, Route>>>(pack.id, () => Object.fromEntries(pages.flatMap(({ rows }) => rows)
     .flatMap((row) => initial[row.kind] && !recheck.includes(row.kind) && row.options.some(({ route }) => route === initial[row.kind]) ? [[row.kind, initial[row.kind]]] : [])));
   const [viewing, setViewing] = useState<PageId>(pages[0].id);
   const [ran, setRan] = useState<{ answers: Answers; result: DayResult<Need> } | null>(null);
@@ -611,7 +612,7 @@ const countsOf = (filed: Record<string, readonly string[]>) => Object.fromEntrie
 function Stock({ state, save, onScene, onElection, footer }: {
   state: MissionRulesState; save: (rules: Rules, run: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onElection: () => void; footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Rules>(state.rules);
+  const [draft, setDraft] = useSetupDraft<Rules>(pack.id, state.rules);
   const [holding, setHolding] = useState<string | null>(null);
   const [pointing, setPointing] = useState<Route | null>(null);
   const [lastFiled, setLastFiled] = useState<Route | null>(null);

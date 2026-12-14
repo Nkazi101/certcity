@@ -10,6 +10,7 @@
 // counter's standing procedure one page at a time and a normal morning runs on it, and permit day runs twenty-nine
 // applications on it beside the old counter, after a guess. The tube room answers in 3D (lib/scene/tubes-room.ts).
 // `?work=panel` keeps the older panel.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -380,7 +381,7 @@ function TalkTubePlan({ initial, configured, save, onScene, onDay, footer, stage
   initial: Plan; configured: boolean; save: (plan: Plan, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onDay: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean; seen: Set<string>;
 }) {
-  const [draft, setDraft] = useState<Plan>(initial);
+  const [draft, setDraft] = useSetupDraft<Plan>(pack.id, initial);
   const [ran, setRan] = useState<{ plan: Plan; result: DayResult<Moment> } | null>(null);
   const [view, setView] = useState<TubesView | null>(null);
   const playback = usePlayback(ran?.result.steps ?? null, 900);
@@ -781,7 +782,7 @@ function TubePlan({ initial, configured, save, onScene, onDay, footer }: {
   onDay: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Plan>(initial);
+  const [draft, setDraft] = useSetupDraft<Plan>(pack.id, initial);
   const [steps, setSteps] = useState<readonly DayStep<Moment>[] | null>(null);
   const playback = useDayScene(steps, 1500, 3.2, onScene);
   const briefing = useBriefing("setup", !configured);

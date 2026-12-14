@@ -24,7 +24,7 @@ export function oliveStreetLife(kit: ModelKit, scene: THREE.Scene, upgradeVan: (
     contact.push({ object, shadow, elevation });
   }
 
-  const nolan = makePerson(kit, people, ["#bf634c", "#a7755c", "#564238"], 1.49, 2, 1.08,
+  const nolan = makePerson(kit, people, ["#bf634c", "#a7755c", "#564238"], 1.11, 2, 1.08,
     // His conversation portrait's colours, plus the street photographer's cap and beard.
     { ...dressedFromPortrait("nolan", "Nolan Price"), build: "sturdy", beard: true, cap: "#527466", sleeves: undefined,
       shoes: "#2e2925", shorts: false, apron: undefined, bag: undefined, backpack: undefined, carry: undefined });
@@ -134,8 +134,8 @@ export function oliveStreetLife(kit: ModelKit, scene: THREE.Scene, upgradeVan: (
     nolan.person.position.y = y;
     nolanShadow.position.y = y + .004;
     conversation.bounds.min.set(33.35, y + .02, -3.59);
-    conversation.bounds.max.set(34.44, y + 2.19, -2.56);
-    conversation.anchor.set(33.9, y + 2.40, -3.09);
+    conversation.bounds.max.set(34.44, y + 1.68, -2.56);
+    conversation.anchor.set(33.9, y + 1.91, -3.09);
     const tables = ready ? [[34.14, 16.51], [37.33, 16.82]] : [[34.27, 17.35], [37.29, 16.93]];
     cafeTable = tables[1];
     tableHeight = ready ? .756 : .67;
@@ -147,7 +147,7 @@ export function oliveStreetLife(kit: ModelKit, scene: THREE.Scene, upgradeVan: (
     });
   }
   setCornerArt(false);
-  const server = makePerson(kit, people, ["#28786d", "#d39364", "#42332a"], 1.36, 6, 1.04,
+  const server = makePerson(kit, people, ["#28786d", "#d39364", "#42332a"], 1.03, 6, 1.04,
     { apron: "#e6c976", under: "#efe8da", sleeves: undefined, bag: undefined, backpack: undefined, carry: undefined });
   kit.box(server.chest, [0, .136, .205], [.355, .387, .055], kit.material("#e6c976"), true);
   kit.box(server.chest, [0, .093, .248], [.173, .113, .021], kit.material("#c39154"), true);
@@ -266,7 +266,7 @@ export function oliveStreetLife(kit: ModelKit, scene: THREE.Scene, upgradeVan: (
     server.chest.rotation.x = .39 * serving;
     server.arms.forEach((arm) => { arm.rotation.x = -.94 + .31 * serving; });
     server.forearms.forEach((elbow) => { elbow.rotation.x = -.45 + .11 * serving; });
-    tray.position.set(0, THREE.MathUtils.lerp(.67, (tableHeight - .061) / 1.36, serving), .42 + .13 * serving);
+    tray.position.set(0, THREE.MathUtils.lerp(.67, (tableHeight - .061) / 1.03, serving), .42 + .13 * serving);
     carriedCoffee.visible = service < 7.05;
     tableCoffee.position.set(tableX - .16, tableHeight, tableZ - .095);
     tableCoffee.visible = service >= 7.05;

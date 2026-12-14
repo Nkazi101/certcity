@@ -17,7 +17,7 @@ export class CityBatches {
    * Static meshes merge per tile and material, and every tile of one material shares one BatchedMesh, so the tile size
    * only trades culling precision against per-tile overhead inside a single multi-draw.
    */
-  constructor(private readonly tileSize = 18) {}
+  constructor(private readonly tileSize = 9) {}
 
   private readonly materials = new Map<string, THREE.MeshStandardMaterial>();
   private readonly geometries = new Set<THREE.BufferGeometry>();

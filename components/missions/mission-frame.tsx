@@ -4,6 +4,10 @@
 // saved state, the stage tabs, the by-hand day's record (planShift → decisions → recordShift), the optional exam-style
 // questions, a day's playback, and the normal and big days Claude works on the learner's setup. The CCAR-F desks
 // written before this kit (tool crib, evidence wall, file shelf, lanes, pipeline) keep their own copies of these.
+import { readProof, saveProof } from "../../lib/shifts/proof-draft";
+import { useDeskId } from "../use-activity-draft";
+import { clearDraft, readDraft } from "../../lib/activity-drafts";
+import { readCheckpoint } from "./hand-checkpoint";
 import { Check, Lock, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -49,11 +53,15 @@ export function useMissionData(pack: AnyPack, setupKey?: string) {
 
 /** Which stage opens first: today's work until a day counts, then the setup until it's saved, then the big day until it holds. */
 export function useStage<S extends string>(ready: boolean, counted: number, configured: boolean, held: boolean, [first, second, third]: readonly [S, S, S]) {
+  const desk = useDeskId();
   const [stage, setStage] = useState<S | null>(null);
   useEffect(() => {
     if (stage || !ready) return;
-    setStage(!counted ? first : !configured ? second : !held ? third : first);
-  }, [stage, ready, counted, configured, held, first, second, third]);
+    const setup = desk && readDraft("setup-" + desk, () => true, null);
+    if (desk && readCheckpoint(desk)) setStage(first);
+    else if (setup && (counted || configured)) setStage(second);
+    else setStage(!counted ? first : !configured ? second : !held ? third : first);
+  }, [stage, ready, counted, configured, held, first, second, third, desk]);
   return [stage, setStage] as const;
 }
 
@@ -112,16 +120,18 @@ export function useHandDay<I>(pack: AnyPack, shifts: ShiftState<string>, onRecor
   const available = shiftAvailableToday(shifts);
   const number = nextShiftNumber(shifts);
 
-  const start = useCallback((asPractice: boolean) => {
-    const next = planShift(content, shifts, asPractice ? Math.max(content.unlockOrder.length, number) : number, asPractice ? Date.now() % 100_000 : number) as ShiftPlan<string, I>;
+  const practiceSeed = useRef<number | undefined>(undefined);
+  const start = useCallback((asPractice: boolean, seed = Date.now() % 100_000) => {
+    practiceSeed.current = asPractice ? seed : undefined;
+    const next = planShift(content, shifts, asPractice ? Math.max(content.unlockOrder.length, number) : number, asPractice ? seed : number) as ShiftPlan<string, I>;
     decisions.current = []; decided.current = new Set();
     setPlan(next); setPractice(asPractice); setRecord(null); setSaved(null);
     return next;
   }, [content, shifts, number]);
 
-  const decide = useCallback((ticketIndex: number, item: I, route: string): Outcome<I> => {
-    if (!plan) throw new Error("No day planned");
-    const ticket = plan.tickets[ticketIndex];
+  const decide = useCallback((ticketIndex: number, item: I, route: string, active = plan): Outcome<I> => {
+    if (!active) throw new Error("No day planned");
+    const ticket = active.tickets[ticketIndex];
     const result = pack.consequence(item, route) as Outcome<I>;
     const first = !decided.current.has(ticket.id);
     decided.current.add(ticket.id);
@@ -137,7 +147,11 @@ export function useHandDay<I>(pack: AnyPack, shifts: ShiftState<string>, onRecor
     const latest = readShiftState<string>(pack.id);
     const counted = !practice && shiftAvailableToday(latest);
     const next = recordShift(latest, plan, decisions.current, {}, localDate(), !counted);
-    saveShiftState(pack.id, next);
+    if (saveShiftState(pack.id, next)) {
+      clearDraft("hand-" + pack.id);
+      clearDraft("pending-" + pack.id);
+      clearDraft("papers-" + pack.id);
+    }
     if (!counted) setPractice(true);
     const made = next.shifts.at(-1)!;
     setRecord(made); setSaved(next); onRecorded(next);
@@ -152,7 +166,7 @@ export function useHandDay<I>(pack: AnyPack, shifts: ShiftState<string>, onRecor
 
   /** The first counted day, the one that unlocks the setup stage. */
   const firstCounted = !!saved && !practice && completedShifts(saved).length <= 1;
-  return { plan, practice, record, saved, available, start, decide, finish, afterQuestions, firstCounted, reset: () => { setPlan(null); setRecord(null); setSaved(null); } };
+  return { plan, practice, practiceSeed, record, saved, available, start, decide, finish, afterQuestions, firstCounted, reset: () => { setPlan(null); setRecord(null); setSaved(null); } };
 }
 
 /** Whether the day still has exam-style questions to answer (none answered yet, and some to ask). */
@@ -162,9 +176,25 @@ export function examQuestionsOpen<I>(pack: AnyPack, plan: ShiftPlan<string, I>, 
 }
 
 /** The optional exam-style questions on today's work. It sits inside the progress card, so it has its own light styles. */
+// Reopen the questions even if finishing the shift unlocked a different stage.
+export function ResumeQuestions({ pack, children }: { pack: AnyPack; children: ReactNode }) {
+  const [shifts] = useState(() => readShiftState<string>(pack.id));
+  const [resume, setResume] = useState(() => readProof(pack.id, shifts, pack.content.proofQuestions));
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (resume) dialog.current?.showModal(); }, [resume]);
+  if (!resume) return children;
+  return <dialog ref={dialog} className="game-dialog" aria-label="Resume exam-style questions" onClose={() => setResume(undefined)}>
+    <div className="dialog-body">
+      <h2>Continue your questions</h2>
+      <ExamOffer pack={pack} shifts={shifts} record={resume.record} noun="today’s work" autoOpen onDone={() => dialog.current?.close()} />
+      <button className="button button-text" onClick={() => dialog.current?.close()}>Back to the desk</button>
+    </div>
+  </dialog>;
+}
+
 export function ExamOffer<I>({ pack, plan, shifts, record, onDone, noun, autoOpen = false }: {
   pack: AnyPack;
-  plan: ShiftPlan<string, I>;
+  plan?: ShiftPlan<string, I>;
   shifts: ShiftState<string>;
   record: ShiftRecord;
   onDone: (state: ShiftState<string>) => void;
@@ -174,14 +204,20 @@ export function ExamOffer<I>({ pack, plan, shifts, record, onDone, noun, autoOpe
   autoOpen?: boolean;
 }) {
   const content = pack.content as unknown as ShiftContent<string, I>;
-  const questions = useMemo(() => proofFor(content, shifts, plan, record.missed) as ProofQuestion<string>[], [content, plan, shifts, record]);
+  const [resume] = useState(() => {
+    const draft = readProof(pack.id, shifts, content.proofQuestions);
+    return draft?.record.id === record.id ? draft : undefined;
+  });
+  const questions = useMemo(() => resume?.questions ?? (plan ? proofFor(content, shifts, plan, record.missed) : []), [content, plan, shifts, record, resume]);
   const [open, setOpen] = useState(autoOpen);
-  const [index, setIndex] = useState(0);
-  const [picks, setPicks] = useState<string[]>([]);
-  const [checked, setChecked] = useState(false);
-  const [results, setResults] = useState<Record<string, boolean>>({});
+  const [index, setIndex] = useState(resume?.index ?? 0);
+  const [picks, setPicks] = useState<string[]>(resume?.picks ?? []);
+  const [checked, setChecked] = useState(resume?.checked ?? false);
+  const [results, setResults] = useState<Record<string, boolean>>(resume?.results ?? {});
   // What was asked and picked in this sitting, so the answered questions can be read back afterwards.
-  const [asked, setAsked] = useState<readonly { question: ProofQuestion<string>; picks: readonly string[] }[]>([]);
+  const [asked, setAsked] = useState<readonly { question: ProofQuestion<string>; picks: readonly string[] }[]>(() =>
+    resume ? [...resume.prior, ...(resume.checked ? [resume.picks] : [])].map((picks, i) => ({ question: questions[i], picks })) : []);
+  const prior = asked.map(a => [...a.picks]);
   const box = useRef<HTMLFieldSetElement>(null);
   // In a box that scrolls, keep the button you need next in view: after a pick (Check) and after checking (Next, Done).
   useEffect(() => {
@@ -219,21 +255,21 @@ export function ExamOffer<I>({ pack, plan, shifts, record, onDone, noun, autoOpe
   const question = questions[index];
   return <fieldset ref={box} className={kit.question}>
     <legend>{questions.length > 1 && <span className={kit.questionCount}>Question {index + 1} of {questions.length}</span>}<span>{renderCode(question.prompt)}{chooseLine(question) && <span className={kit.choose}> {chooseLine(question)}</span>}</span></legend>
-    <ProofChoices question={question} picks={picks} checked={checked} name={`${pack.id}-question`} onPicks={setPicks} />
+    <ProofChoices question={question} picks={picks} checked={checked} name={`${pack.id}-question`} onPicks={next => { setPicks(next); saveProof(pack.id, record.id, questions, prior, next, false); }} />
     {checked && <p className={kit.verdict} data-right={proofRight(question, picks) || undefined}>{proofRight(question, picks) ? "Right."
       : isMultiResponse(question) ? "Not quite: the options marked “✓ Answer” are the answers. It counts only with all of them." : "Not quite: the option marked “✓ Answer” is the answer."}</p>}
     {checked && <p className={kit.muted}>{renderCode(question.explanation)}</p>}
     {checked
       ? <button className="button button-primary" type="button" onClick={() => {
-          if (index + 1 < questions.length) { setIndex(index + 1); setPicks([]); setChecked(false); return; }
+          if (index + 1 < questions.length) { saveProof(pack.id, record.id, questions, prior, [], false); setIndex(index + 1); setPicks([]); setChecked(false); return; }
           const latest = readShiftState<string>(pack.id);
           const next = { ...latest, shifts: latest.shifts.map((entry) => entry.id === record.id ? { ...entry, proof: { ...entry.proof, ...results } } : entry) };
-          saveShiftState(pack.id, next);
+          if (saveShiftState(pack.id, next)) clearDraft("proof-" + pack.id);
           // Back to the top of the box, where the day's result and the next step are.
           box.current?.closest("[data-day-end]")?.scrollTo({ top: 0, behavior: "smooth" });
           onDone(next);
         }}>{index + 1 < questions.length ? "Next question" : "Done"}</button>
-      : <button className="button button-primary" type="button" disabled={!proofReady(question, picks)} onClick={() => { setResults({ ...results, [question.id]: proofRight(question, picks) }); setAsked([...asked, { question, picks }]); setChecked(true); }}>Check</button>}
+      : <button className="button button-primary" type="button" disabled={!proofReady(question, picks)} onClick={() => { saveProof(pack.id, record.id, questions, prior, picks, true); setResults({ ...results, [question.id]: proofRight(question, picks) }); setAsked([...asked, { question, picks }]); setChecked(true); }}>Check</button>}
   </fieldset>;
 }
 

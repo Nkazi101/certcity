@@ -1,5 +1,6 @@
 import { skillNote } from "../lib/claude/skill-notes";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ClipboardCheck, GraduationCap, X } from "lucide-react";
+import { useAnswerDraft } from "./use-activity-draft";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { FormEvent, RefObject } from "react";
@@ -448,8 +449,11 @@ function CheckForm({ check, onSubmit, onStart, stage, active = true }: {
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [position, setPosition] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string[]>>({});
+  const [answers, setAnswers, clear] = useAnswerDraft("dispatch-check-" + stage, check.questions);
+  const [position, setPosition] = useState(() => {
+    const next = check.questions.findIndex(q => answers[q.id]?.length !== q.correct.length);
+    return next < 0 ? check.questions.length - 1 : next;
+  });
   const [opened, setOpened] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [retryStart, setRetryStart] = useState(0);
@@ -497,6 +501,7 @@ function CheckForm({ check, onSubmit, onStart, stage, active = true }: {
     setSubmitting(true);
     setError(null);
     const failure = await onSubmit(answers);
+    if (!failure) clear();
     if (failure) {
       setSubmitting(false);
       setError(failure);

@@ -5,6 +5,8 @@
 // 2. Claude's rules: one choice per kind of situation, then Claude works a normal day on them.
 // 3. The big day: a hard day with limits on staff time and spend. Holding it completes the mission.
 // Everything building-specific comes from the pack (lib/missions/packs/*.ts).
+import { readDraft } from "../lib/activity-drafts";
+import { useSetupDraft } from "./use-activity-draft";
 import { ArrowRight, Check, Coins, Lock, PhoneCall, RotateCcw, Users, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -129,7 +131,9 @@ export function MissionDesk({ pack, onClose, onScene, progress, onHeld }: {
 
   useEffect(() => {
     if (stage || !state) return;
-    setStage(!counted ? "hand" : !rulesSaved ? "rules" : !heldDay(state) ? "day" : "hand");
+    if (!counted || readDraft("counter-" + pack.id, () => true)) setStage("hand");
+    else if (!rulesSaved || readDraft("setup-" + pack.id, () => true, null)) setStage("rules");
+    else setStage(heldDay(state) ? "hand" : "day");
   }, [stage, state, counted, rulesSaved]);
 
   const save = useCallback((next: MissionRulesState) => {
@@ -229,7 +233,7 @@ function RulesStage({ pack, state, save, onScene, onDay, footer }: {
   onDay: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Rules>(state.rules);
+  const [draft, setDraft] = useSetupDraft<Rules>(pack.id, state.rules);
   const [result, setResult] = useState<DayResult | null>(null);
   const [shown, setShown] = useDayPlayback(result, 1100, onScene);
   const set = pack.rules.kinds.filter(({ id }) => draft[id]).length;

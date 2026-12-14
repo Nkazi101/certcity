@@ -10,24 +10,7 @@ import { lessonHref, lessonObjectives } from "../lib/claude/lessons/paths";
 import { emptyReadiness, readReadiness, rehearsalTarget, updateReadiness } from "../lib/claude/readiness";
 import { cramWindowDays, daysUntilExam, guideForExamDate, inCramWindow, readExamDate, saveExamDate } from "../lib/exam-date";
 
-// Shown once, after a learner picks their first exam. Stored per device; returning learners skip it.
-const setupKey = "certcity.first-run.v1";
-
-export function firstRunDone() {
-  try {
-    return window.localStorage.getItem(setupKey) === "done";
-  } catch {
-    return false;
-  }
-}
-
-export function markFirstRunDone() {
-  try {
-    window.localStorage.setItem(setupKey, "done");
-  } catch {
-    // Without storage the sheet may show again next visit. Nothing else depends on it.
-  }
-}
+import { markFirstRunDone } from "../lib/first-run";
 
 export function FirstRunSetup({ track, caseTitle, onGuide, onFirstCase, onClose }: {
   track: Track;

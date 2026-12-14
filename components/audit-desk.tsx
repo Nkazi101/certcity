@@ -7,6 +7,7 @@
 // thing that decides it, and one question has three direct answers, each a claim about this item; the room marks where
 // each would act and then shows what it did (lib/scene/audit-room.ts). Then the office rules, one page each, and a pilot
 // week on them; then audit day, opening on a guess about the old controls (research/mission-briefs/control-audit.md).
+import { useSetupDraft } from "./use-activity-draft";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { goalLabels } from "../lib/missions/kit";
@@ -449,7 +450,7 @@ function TalkRules({ initial, configured, save, onScene, onAudit, footer, stages
   initial: Policy; configured: boolean; save: (policy: Policy, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onAudit: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Policy>(initial);
+  const [draft, setDraft] = useSetupDraft<Policy>(pack.id, initial);
   const [ran, setRan] = useState<{ policy: Policy; result: DayResult<AuditItem> } | null>(null);
   const [view, setView] = useState<Place | null>(null);
   const playback = usePlayback(ran?.result.steps ?? null, 800);

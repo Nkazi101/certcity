@@ -9,6 +9,7 @@
 //   The runbook (Claude's rules): one page per kind of task; then a normal night plays on the wall.
 //   Migration weekend (the big day): guess what the 2:04 crash costs, then watch the cutover against the 6 a.m. window.
 // Layout A (the conversation box over the room) on all three stages; `?work=panel` keeps the older bottom panel.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, Clock3, Coins, FastForward, Moon, PackageX, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -426,7 +427,7 @@ function TalkRunbook({ state, save, onScene, onNext, footer, stages, shifts, foc
   state: MissionRulesState; save: (next: MissionRulesState) => void; onScene: (scene: RoomReaction | null) => void; onNext: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Rules>(state.rules);
+  const [draft, setDraft] = useSetupDraft<Rules>(pack.id, state.rules);
   const [viewing, setViewing] = useState<string | null>(null);
   const [run, setRun] = useState<{ id: number; result: NightResult } | null>(null);
   const [lastRun, setLastRun] = useState<NightResult | null>(null);
@@ -811,7 +812,7 @@ function PanelExam({ plan, shifts, record, onDone }: { plan: ShiftPlan<string, T
 function Runbook({ state, save, onScene, onCutover, footer }: {
   state: MissionRulesState; save: (next: MissionRulesState) => void; onScene: (scene: RoomReaction | null) => void; onCutover: () => void; footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Rules>(state.rules);
+  const [draft, setDraft] = useSetupDraft<Rules>(pack.id, state.rules);
   const [result, setResult] = useState<NightResult | null>(null);
   const [selected, setSelected] = useState<Bar | null>(null);
   const playback = useNightPlayback(result, false);

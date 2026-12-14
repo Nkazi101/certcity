@@ -12,6 +12,7 @@
 //   Doubleheader: a guess, then game two on the wiring with nobody at the panel, beside the deployed policy.
 // Layout A on all three stages (components/missions/talk-hand.tsx, plan-layouts.tsx); `?work=panel` keeps the older
 // seven-switch panel. The room answers in 3D (lib/scene/breakers-room.ts).
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -314,7 +315,7 @@ function TalkWiring({ initial, configured, replay: replaying, save, onScene, onB
   const [whole, setWhole] = useState(false);
   const only = !!focus && configured && !whole;
   const met = useMemo(() => metKinds(shifts, handled), [shifts, handled]);
-  const [draft, setDraft] = useState<Panel>(initial);
+  const [draft, setDraft] = useSetupDraft<Panel>(pack.id, initial);
   const [ran, setRan] = useState<{ panel: Panel; result: PanelResult } | null>(null);
   const [viewing, setViewing] = useState<BreakerId | null>(null);
   // The deployed policy on a normal inning, shown once before the first page on a first visit.
@@ -711,7 +712,7 @@ function Wiring({ initial, configured, save, onScene, onBigDay, footer }: {
   onBigDay: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Panel>(initial);
+  const [draft, setDraft] = useSetupDraft<Panel>(pack.id, initial);
   const [result, setResult] = useState<PanelResult | null>(null);
   const playback = usePlayback(result?.steps ?? null, 700);
   const briefing = useBriefing("setup", !configured);

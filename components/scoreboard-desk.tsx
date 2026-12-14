@@ -10,6 +10,7 @@
 //   Pilot week (stage 3): thirty notices and three board lines on version two, beside the first reply prompt.
 // The room answers in 3D (lib/scene/scoreboard-room.ts): the scoreboard, families at the notice window, Elena correcting
 // drafts at her counter (SENT BACK and FELICIA trays), Jordan at the board taking a red line down.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -212,7 +213,7 @@ function TalkVersionTwo({ initial, configured, save, onScene, onWeek, footer, st
   initial: Prompt; configured: boolean; save: (prompt: Prompt, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onWeek: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Prompt>(initial);
+  const [draft, setDraft] = useSetupDraft<Prompt>(pack.id, initial);
   const [ran, setRan] = useState<{ prompt: Prompt; result: DayResult<Notice>; id: number } | null>(null);
   const [viewing, setViewing] = useState<PageId>(pages[0].id);
   const playback = usePlayback(ran?.result.steps ?? null, 800);
@@ -526,7 +527,7 @@ function Protocol({ initial, configured, onSave, onScene, onWeek, footer }: {
   onWeek: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Record<string, string>>(initial);
+  const [draft, setDraft] = useSetupDraft<Record<string, string>>(pack.id, initial);
   const [steps, setSteps] = useState<readonly DayStep<Notice>[] | null>(null);
   const day = useDayBoard(steps, 800, "A normal pilot day", onScene);
   const complete = rulesComplete(anyPack, draft);

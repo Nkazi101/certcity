@@ -7,6 +7,9 @@
 // stopwatch), a normal morning plays on it, and research day runs thirty things against "95 of every 100 searches under
 // 160 ms" beside the old search. The room answers in 3D (lib/scene/catalog-room.ts): drawers open, cards come back red or
 // green, the stopwatch bars cross the line, Mei walks to the bin. Spec: research/mission-briefs/archive-index.md.
+import { checkpoint, readCheckpoint, samePlan } from "./missions/hand-checkpoint";
+import { useRef } from "react";
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, FastForward, RotateCcw, Scissors } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -544,6 +547,31 @@ function Table({ shifts, onRecorded, onScene, progress, first: firstDay, planned
   // The briefing comes before the work on your first day; after that it's one tap away on the guide card.
   const briefing = useBriefing("hand", firstDay && hand.available);
 
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const draft = readCheckpoint(pack.id);
+    if (!draft || (!hand.available && draft.seed === undefined)) return;
+    const plan = hand.start(draft.seed !== undefined, draft.seed);
+    const pending = new Set(plan.tickets.map((_, index) => index));
+    const past: (Handled & { ticket: number })[] = [];
+    if (!samePlan(draft, plan)) return hand.reset();
+    for (const { ticket, route } of draft.moves) {
+      if (ticket === undefined || !pending.delete(ticket)) return hand.reset();
+      const piece = plan.tickets[ticket].items[0];
+      const action = [...answersOf(piece), ...actionsFor(piece)].find(a => a.id === route);
+      if (!action) return hand.reset();
+      const result = hand.decide(ticket, piece, action.route, plan);
+      past.push({ piece, ticket, route: action.route, action: action.id, correct: result.correct });
+    }
+    if (!pending.size) return hand.reset();
+    setHandled(past);
+    setHinted(new Set(draft.moves.flatMap(m => m.hinted ? [m.ticket!] : [])));
+    setSelected([...pending][0]);
+    setPhase("work");
+  }, [hand]);
+
   function start(practice: boolean) {
     hand.start(practice);
     setHandled([]); setOutcome(null); setReview(null); setHinted(new Set()); setSelected(0); setBase(Date.now() % 1_000_000 * 100); setPhase("work");
@@ -561,6 +589,9 @@ function Table({ shifts, onRecorded, onScene, progress, first: firstDay, planned
       note: result.correct ? rightNote(piece) : missNote(piece, action.route, action.id), who: pack.people.why(piece.kind).name.split(" ")[0] });
     const done = new Set(next.map(({ ticket }) => ticket));
     const remaining = plan.tickets.map((_, index) => index).filter((index) => !done.has(index));
+    if (remaining.length) checkpoint(pack.id, plan, next.map(m => ({
+      ticket: m.ticket, route: m.action!, hinted: hinted.has(m.ticket),
+    })), hand.practiceSeed.current);
     if (boxLayout(workLayout()) === "talk") {
       // The same person stays at the counter while the room shows what the move did; Continue brings the next one.
       setReview({ choice: label ?? action.label, next: remaining[0] ?? null, watch: watchLine(piece, spotOf(piece, action.route), action.id, result.correct, piece.kind === "mixed" && (action.route === "hybrid" || action.route === "rerank")) });
@@ -653,7 +684,7 @@ function Table({ shifts, onRecorded, onScene, progress, first: firstDay, planned
   } : null;
   const openerLine = hand.available ? (firstDay ? pack.copy.first : returning) : practiceDayLine("Today's table is clear.");
   return <>
-    {briefing.open && <MissionBriefing pack={anyPack} stage="hand" started={phase !== "brief"} onStart={() => start(!hand.available)} onClose={briefing.hide} />}
+    {briefing.open && <MissionBriefing pack={anyPack} stage="hand" started={phase !== "brief"} onStart={() => hand.plan ? setPhase("work") : start(!hand.available)} onClose={briefing.hide} />}
     {phase === "brief" && boxLayout(layout) === "talk" && <TalkIntro title="The cutting table" stages={stages} onClose={onClose} about={orientationFor(pack.missionId)?.text}
       job={anyPack.guide?.hand ? { goal: anyPack.guide.hand.goal, steps: anyPack.guide.hand.steps, onBriefing: briefing.show } : undefined}
       skills={skills} person={{ name: nolan.name, role: nolan.role, portrait: nolan.portrait, line: openerLine }}
@@ -796,7 +827,7 @@ function IndexPlan({ initial, configured, replay, save, onScene, onDay, footer, 
   focus: string | null;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<Plan>(initial);
+  const [draft, setDraft] = useSetupDraft<Plan>(pack.id, initial);
   const [ran, setRan] = useState<Plan | null>(null);
   const [steps, setSteps] = useState<readonly DayStep<Piece>[] | null>(null);
   const [view, setView] = useState<CatalogScene["view"]>(settingView[focus ?? "approach"] ?? "table");

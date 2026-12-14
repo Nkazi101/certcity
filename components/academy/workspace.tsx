@@ -510,7 +510,7 @@ export function TrackWorkspace({ track, breadcrumbs }: { track: Track; breadcrum
           {revised && <>
             <GuideSkills key={`${track.id}:${user?.id ?? "guest"}`} track={track} practiced={guided}
               onPractice={(objective) => saveReadiness({ type: "guide", objective })} onTarget={(id, objective) => { void start("domain", id, undefined, objective); }} />
-            <DecemberWorkshop track={track.id} completed={readiness.workshop} onComplete={() => void saveReadiness({ type: "workshop" })} />
+            <DecemberWorkshop track={track.id} completed={readiness.workshop} onComplete={() => saveReadiness({ type: "workshop" })} />
           </>}
           {loaded && <CapstoneWorkspace key={`${version}:${user?.id ?? "guest"}`} track={track} version={version} attempts={readiness.capstones}
             onSubmit={(attempt) => saveReadiness({ type: "submission", attempt })} />}

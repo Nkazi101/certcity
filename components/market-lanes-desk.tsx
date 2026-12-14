@@ -6,6 +6,7 @@
 // desk costs him, and at close the ledger reconciles or it doesn't. Then you set the closing plan (seven settings, one a
 // page) and Saturday close runs on it: thirty vendors, the clock, the budget, the ledger. The hall answers in 3D
 // (lib/scene/lanes-room.ts). Brief: research/mission-briefs/market-close.md.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { MissionHeader, Speaker as KitSpeaker } from "./missions/mission-frame";
 import { ArrowRight, Check, Clock, FastForward, RotateCcw, X } from "lucide-react";
@@ -469,7 +470,7 @@ function TalkClosingPlan({ initial, configured, save, onScene, onSaturday, foote
   initial: LanePlan; configured: boolean; save: (plan: LanePlan, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onSaturday: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<LanePlan>(initial);
+  const [draft, setDraft] = useSetupDraft<LanePlan>(pack.id, initial);
   const [viewing, setViewing] = useState<Setting>("mode");
   const [ran, setRan] = useState<{ plan: LanePlan; result: DayResult<Slip> } | null>(null);
   // The old desk's evening, played on the floor when the learner runs it from the opening page.
@@ -874,7 +875,7 @@ function Plan({ state, save, onScene, onSaturday, footer }: {
   onSaturday: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Rules>(state.rules);
+  const [draft, setDraft] = useSetupDraft<Rules>(pack.id, state.rules);
   const [holding, setHolding] = useState<string | null>(null);
   const [latest, setLatest] = useState<string | null>(null);
   const [steps, setSteps] = useState<readonly DayStep<Slip>[] | null>(null);

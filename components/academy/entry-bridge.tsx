@@ -1,5 +1,6 @@
 "use client";
 
+import { useActivityDraft } from "../use-activity-draft";
 import { useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -18,7 +19,8 @@ export function EntryBridge({ track, version, saved, onSave, onSkill }: {
   onSkill: (objective: string) => void;
 }) {
   const { intro, mission, checkpoints } = bridges[track.id];
-  const [choices, setChoices] = useState<number[]>([]);
+  const [choices, setChoices, clear] = useActivityDraft<number[]>("entry-" + track.id + "-" + version, [], values =>
+    Array.isArray(values) && values.length <= checkpoints.length && values.every((n, i) => n == null || Number.isInteger(n) && n >= 0 && n < checkpoints[i].choices.length));
   const [busy, setBusy] = useState(false);
   const summary = useRef<HTMLElement>(null);
   const count = saved?.filter((choice, index) => choice === checkpoints[index].correct).length;
@@ -28,7 +30,7 @@ export function EntryBridge({ track, version, saved, onSave, onSkill }: {
     <form onSubmit={async (event) => {
       event.preventDefault();
       setBusy(true);
-      if (await onSave(choices)) summary.current?.focus();
+      if (await onSave(choices)) { clear(); summary.current?.focus(); }
       setBusy(false);
     }}>
       {checkpoints.map(({ prompt, choices: options, correct, why, tryNext, source, objectives }, index) => {

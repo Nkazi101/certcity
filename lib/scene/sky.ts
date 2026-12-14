@@ -28,10 +28,10 @@ type Key = {
   shadow: number;
 };
 
-// The "day" key reproduces the art-directed light that shipped before the cycle existed.
+// Cool skylight and warm reflected light keep the shaded side of a street readable.
 const day: Omit<Key, "hour" | "swing"> = {
-  background: "#b6a6b7", fog: "#b4a0a9", sky: "#c3d1ff", ground: "#88738d", ambient: 1.57,
-  sun: "#ffdcaa", sunIntensity: 3.1, elevation: 43, exposure: 1.04, night: 0, occupancy: 0, shadow: .9,
+  background: "#c8c4d1", fog: "#c9c3cc", sky: "#e1f3ff", ground: "#a28d99", ambient: 1.84,
+  sun: "#ffe5be", sunIntensity: 3.3, elevation: 43, exposure: 1.08, night: 0, occupancy: 0, shadow: .8,
 };
 const night: Omit<Key, "hour" | "swing"> = {
   background: "#434a66", fog: "#474e6a", sky: "#9ca6cc", ground: "#4b4560", ambient: 1.22,

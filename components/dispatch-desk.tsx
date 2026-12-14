@@ -4,6 +4,8 @@
 // 1. Counter shifts: route each lookup result by hand (the daily shift, which keeps coming back as review).
 // 2. The assistant's rules: write what Claude does with each kind of result, then watch it work a normal day.
 // 3. Peak day: a supplier outage at rush hour. Claude runs on your rules against staff-time and spend limits.
+import { readDraft } from "../lib/activity-drafts";
+import { useSetupDraft } from "./use-activity-draft";
 import { ArrowRight, Check, Coins, Lock, PhoneCall, RotateCcw, Users, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -75,7 +77,9 @@ export function DispatchDesk({ onClose, onWorkload, onScene, note, progress, onP
   // Open where the work is: the counter first, then the rules, then the peak day; once that's held, the daily counter.
   useEffect(() => {
     if (stage || !rulesState) return;
-    setStage(!counted ? "shifts" : !rulesSaved ? "rules" : !passedPeak(rulesState) ? "peak" : "shifts");
+    if (!counted || readDraft("counter-dispatch", () => true) || readDraft("proof-dispatch", () => true)) setStage("shifts");
+    else if (!rulesSaved || readDraft("setup-dispatch", () => true, null)) setStage("rules");
+    else setStage(passedPeak(rulesState) ? "shifts" : "peak");
   }, [stage, rulesState, counted, rulesSaved]);
 
   const save = useCallback((next: DispatchRulesState) => {
@@ -186,7 +190,7 @@ function RulesStage({ state, save, onScene, onWorkload, onPeak, footer }: {
   onPeak: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<DispatchRules>(state.rules);
+  const [draft, setDraft] = useSetupDraft<DispatchRules>("dispatch", state.rules);
   const [result, setResult] = useState<DayResult | null>(null);
   const [shown, setShown] = useDayPlayback(result, 1100, onScene, onWorkload);
   const set = ruleKinds.filter(({ id }) => draft[id]).length + Number(!!draft.pairing);

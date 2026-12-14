@@ -1,3 +1,4 @@
+import { useActivityDraft } from "../use-activity-draft";
 import { ArrowRight, FileCheck2, GitCompareArrows, Network, Play } from "lucide-react";
 import { useState } from "react";
 import type { TrackId } from "../../lib/claude/blueprints";
@@ -9,10 +10,10 @@ const delegationSettings = [
   ["Draft the final public notice from verified facts", "review", "The source is approved. An editor still checks the draft before publication."],
 ] as const;
 
-function EditorialWorkshop({ onComplete }: { onComplete: () => void }) {
-  const [routes, setRoutes] = useState<string[]>([]);
-  const [included, setIncluded] = useState(false);
-  const [checked, setChecked] = useState(false);
+function EditorialWorkshop({ track, onComplete }: { track: TrackId; onComplete: () => Promise<boolean> }) {
+  const [{ routes, included, checked }, update, clear] = useActivityDraft("workshop-" + track,
+    { routes: [] as string[], included: false, checked: false },
+    value => Array.isArray(value.routes) && value.routes.every(v => v == null || typeof v === "string") && typeof value.included === "boolean" && typeof value.checked === "boolean");
   const [result, setResult] = useState(false);
   return <div className="academy-workshop-flow">
     <section>
@@ -22,7 +23,7 @@ function EditorialWorkshop({ onComplete }: { onComplete: () => void }) {
         <label>{label}<select value={routes[index] ?? ""} onChange={(event) => {
           const next = [...routes];
           next[index] = event.target.value;
-          setRoutes(next);
+          update({ routes: next, included, checked });
           setResult(false);
         }}>
           <option value="">Assign this step</option>
@@ -31,8 +32,8 @@ function EditorialWorkshop({ onComplete }: { onComplete: () => void }) {
           <option value="review">Claude drafts, editor reviews</option>
         </select></label>
       </li>)}</ol>
-      <label className="academy-workshop-check"><input type="checkbox" checked={included} onChange={(event) => { setIncluded(event.target.checked); setResult(false); }} />Include the restricted incident file in Claude’s inputs</label>
-      <label className="academy-workshop-check"><input type="checkbox" checked={checked} onChange={(event) => { setChecked(event.target.checked); setResult(false); }} />Verify the audience and effective time against the signed notice</label>
+      <label className="academy-workshop-check"><input type="checkbox" checked={included} onChange={(event) => { update({ routes, included: event.target.checked, checked }); setResult(false); }} />Include the restricted incident file in Claude’s inputs</label>
+      <label className="academy-workshop-check"><input type="checkbox" checked={checked} onChange={(event) => { update({ routes, included, checked: event.target.checked }); setResult(false); }} />Verify the audience and effective time against the signed notice</label>
     </section>
     {result && <section aria-live="polite" className="academy-workshop-result">
       <h3>Publication rehearsal</h3>
@@ -47,7 +48,7 @@ function EditorialWorkshop({ onComplete }: { onComplete: () => void }) {
     <button type="button" className="academy-button secondary" disabled={routes.filter(Boolean).length !== delegationSettings.length}
       onClick={() => {
         setResult(true);
-        if (!included && checked && delegationSettings.every(([, expected], index) => routes[index] === expected)) onComplete();
+        if (!included && checked && delegationSettings.every(([, expected], index) => routes[index] === expected)) { void onComplete().then(saved => { if (saved) clear(); }); }
       }}><Play size={15} aria-hidden="true" /> Run the publication scenario</button>
   </div>;
 }
@@ -67,9 +68,10 @@ const judgePairs = [
   ] },
 ] as const;
 
-function EvaluationWorkshop({ onComplete }: { onComplete: () => void }) {
-  const [rubric, setRubric] = useState("detail");
-  const [swap, setSwap] = useState(false);
+function EvaluationWorkshop({ track, onComplete }: { track: TrackId; onComplete: () => Promise<boolean> }) {
+  const [{ rubric, swap }, update, clear] = useActivityDraft("workshop-" + track,
+    { rubric: "detail", swap: false },
+    value => typeof value.rubric === "string" && typeof value.swap === "boolean");
   const [result, setResult] = useState(false);
   const rows = judgePairs.flatMap(({ name, expected, source, responses }) => {
     const orderedPairs = swap ? [responses, [...responses].reverse()] : [responses];
@@ -89,11 +91,11 @@ function EvaluationWorkshop({ onComplete }: { onComplete: () => void }) {
         <p>Source · {source}</p>
         {responses.map(({ id, excerpt }) => <p key={id}>{id} · {excerpt}</p>)}
       </li>)}</ul>
-      <label>Grading rubric<select value={rubric} onChange={(event) => { setRubric(event.target.value); setResult(false); }}>
+      <label>Grading rubric<select value={rubric} onChange={(event) => { update({ rubric: event.target.value, swap }); setResult(false); }}>
         <option value="detail">Prefer the greater level of detail</option><option value="position">Score the first acceptable answer</option>
         <option value="grounding">Check support for each decision-bearing claim</option>
       </select></label>
-      <label className="academy-workshop-check"><input type="checkbox" checked={swap} onChange={(event) => { setSwap(event.target.checked); setResult(false); }} />Test each pair again in reverse order</label>
+      <label className="academy-workshop-check"><input type="checkbox" checked={swap} onChange={(event) => { update({ rubric, swap: event.target.checked }); setResult(false); }} />Test each pair again in reverse order</label>
     </section>
     {result && <section aria-live="polite" className="academy-workshop-result">
       <h3>{agreement}/{rows.length} judgments match reference labels</h3>
@@ -105,15 +107,15 @@ function EvaluationWorkshop({ onComplete }: { onComplete: () => void }) {
     </section>}
     <button type="button" className="academy-button secondary" onClick={() => {
       setResult(true);
-      if (swap && agreement === rows.length) onComplete();
+      if (swap && agreement === rows.length) { void onComplete().then(saved => { if (saved) clear(); }); }
     }}><Play size={15} aria-hidden="true" /> Run the calibration set</button>
   </div>;
 }
 
-function DeploymentWorkshop({ onComplete }: { onComplete: () => void }) {
-  const [runtime, setRuntime] = useState("managed");
-  const [trace, setTrace] = useState("full");
-  const [retry, setRetry] = useState("immediate");
+function DeploymentWorkshop({ track, onComplete }: { track: TrackId; onComplete: () => Promise<boolean> }) {
+  const [{ runtime, trace, retry }, update, clear] = useActivityDraft("workshop-" + track,
+    { runtime: "managed", trace: "full", retry: "immediate" },
+    value => typeof value.runtime === "string" && typeof value.trace === "string" && typeof value.retry === "string");
   const [result, setResult] = useState(false);
   const recovery = retry === "owned";
   const copies = (runtime === "controlled" ? 0 : 1) + (trace === "metadata" ? 0 : 1);
@@ -121,14 +123,14 @@ function DeploymentWorkshop({ onComplete }: { onComplete: () => void }) {
     <section>
       <h3>Review a deployment under failure</h3>
       <p>In this scenario, the existing approved account and self-hosted runner can reach the private service. The proposed hosted setup lacks approval for its session store. Raw traces are prohibited. A write sometimes commits before returning a timeout.</p>
-      <label>Runtime and state<select value={runtime} onChange={(event) => { setRuntime(event.target.value); setResult(false); }}>
+      <label>Runtime and state<select value={runtime} onChange={(event) => { update({ runtime: event.target.value, trace, retry }); setResult(false); }}>
         <option value="managed">Hosted runtime with unapproved session retention</option>
         <option value="controlled">Approved inference surface and private runner with controlled state</option>
       </select></label>
-      <label>Diagnostics<select value={trace} onChange={(event) => { setTrace(event.target.value); setResult(false); }}>
+      <label>Diagnostics<select value={trace} onChange={(event) => { update({ runtime, trace: event.target.value, retry }); setResult(false); }}>
         <option value="full">Store full prompts and tool outputs</option><option value="metadata">Correlate status, timings and operation IDs</option>
       </select></label>
-      <label>Recovery on write timeout<select value={retry} onChange={(event) => { setRetry(event.target.value); setResult(false); }}>
+      <label>Recovery on write timeout<select value={retry} onChange={(event) => { update({ runtime, trace, retry: event.target.value }); setResult(false); }}>
         <option value="immediate">Retry immediately with a new operation ID</option>
         <option value="owned">Check the existing operation ID before any bounded retry</option>
       </select></label>
@@ -144,18 +146,18 @@ function DeploymentWorkshop({ onComplete }: { onComplete: () => void }) {
     </section>}
     <button type="button" className="academy-button secondary" onClick={() => {
       setResult(true);
-      if (!copies && recovery) onComplete();
+      if (!copies && recovery) { void onComplete().then(saved => { if (saved) clear(); }); }
     }}><Play size={15} aria-hidden="true" /> Replay the timeout and review custody</button>
   </div>;
 }
 
-export function DecemberWorkshop({ track, completed, onComplete }: { track: TrackId; completed: boolean; onComplete: () => void }) {
+export function DecemberWorkshop({ track, completed, onComplete }: { track: TrackId; completed: boolean; onComplete: () => Promise<boolean> }) {
   const workshop = track === "associate-foundations" ? [FileCheck2, EditorialWorkshop] as const
     : track === "developer-foundations" ? [GitCompareArrows, EvaluationWorkshop] as const
     : [Network, DeploymentWorkshop] as const;
   const [Icon, Content] = workshop;
   return <details className="academy-panel academy-december-workshop">
     <summary><Icon size={20} aria-hidden="true" /> December workshop {completed && <span className="academy-positive">Completed</span>} <ArrowRight size={15} aria-hidden="true" /></summary>
-    <Content onComplete={onComplete} />
+    <Content track={track} onComplete={onComplete} />
   </details>;
 }

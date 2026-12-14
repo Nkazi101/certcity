@@ -4,14 +4,14 @@ import type { RefObject } from "react";
 import type { ShiftResult } from "../lib/shift";
 import { cityImpact, formatCents, formatMinutes } from "../lib/city-impact";
 import type { CityImpactInput } from "../lib/city-impact";
-import { shiftInfo } from "../lib/shifts";
-import type { ShiftId } from "../lib/shifts";
+import { shiftInfo } from "../lib/shifts/directory";
+import type { ShiftId } from "../lib/shifts/directory";
 import { readShiftState, shiftStorageKey } from "../lib/shifts/storage";
 import { subscribeToProgress } from "../lib/progress-storage";
 import { dispatchRulesKey, passedPeak, readRulesState } from "../lib/shifts/dispatch-rules-storage";
 import type { DayRun } from "../lib/shifts/dispatch-rules-storage";
-import { missionPacks } from "../lib/missions/packs";
-import { heldDay, missionRulesKey, readMissionState } from "../lib/missions/storage";
+import { missionPacks } from "../lib/missions/mission-index";
+import { readHeldDay, missionRulesKey } from "../lib/missions/storage";
 import type { ShiftState } from "../lib/shifts/engine";
 
 function readShifts(): CityImpactInput["shifts"] {
@@ -37,7 +37,7 @@ export function CityImpact({ savedShift, savedAssignments, missions, inRoom = fa
       setShifts(readShifts());
       setPeak(passedPeak(readRulesState()));
       setBuildings(missionPacks.flatMap((pack) => {
-        const run = heldDay(readMissionState(pack));
+        const run = readHeldDay(pack);
         return run ? [{ id: pack.id, place: pack.building, title: pack.title, dayName: pack.day.name, stakeLabel: pack.copy.stakeLabel, replacedName: pack.day.replacedName, run }] : [];
       }));
     };

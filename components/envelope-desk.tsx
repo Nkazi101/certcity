@@ -6,6 +6,9 @@
 // envelope chart in the room (lib/scene/envelope-room.ts) draws what each choice is, and the dispute desk, the customers
 // and the review table show what it did. Then the learner writes the service agreement, one line per situation, and runs
 // a normal week on it. The pilot month plays four weeks on the agreement beside upstairs' draft plan.
+import { checkpoint, readCheckpoint, samePlan } from "./missions/hand-checkpoint";
+import { useRef } from "react";
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowLeft, ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -166,6 +169,28 @@ function ReviewTable({ shifts, onRecorded, onScene, progress, first, onAgreement
   // The briefing comes before the work on your first day; after that it's one tap away on the guide card.
   const briefing = useBriefing("hand", first && day.available);
 
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const draft = readCheckpoint(pack.id);
+    if (!draft || (!day.available && draft.seed === undefined)) return;
+    const plan = day.start(draft.seed !== undefined, draft.seed);
+    if (!samePlan(draft, plan)) return day.reset();
+    const past: Settled[] = [];
+    for (const [index, move] of draft.moves.entries()) {
+      const ask = plan.tickets[index]?.items[0];
+      const option = ask && optionsFor(ask).find(o => o.route === move.route);
+      if (!option) return day.reset();
+      const result = day.decide(index, ask, option.route, plan);
+      past.push({ ask, route: option.route, correct: result.correct, stake: !!result.stake });
+      if (index === plan.tickets.length - 1) setChosen({ route: option.route, correct: result.correct, text: result.text });
+    }
+    setSettled(past);
+    setIndex(Math.min(past.length, plan.tickets.length - 1));
+    setPhase("work");
+  }, [day]);
+
   function start(practice: boolean) {
     day.start(practice);
     setIndex(0); setChosen(null); setSettled([]); setPhase("work");
@@ -175,6 +200,7 @@ function ReviewTable({ shifts, onRecorded, onScene, progress, first, onAgreement
     if (!ask || chosen) return;
     const result = day.decide(index, ask, route);
     setChosen({ route, correct: result.correct, text: result.text });
+    if (day.plan) checkpoint(pack.id, day.plan, [...settled, { route }].map(m => ({ route: m.route, hinted: false })), day.practiceSeed.current);
     setSettled((current) => [...current, { ask, route, correct: result.correct, stake: !!result.stake }]);
   }
 
@@ -186,7 +212,7 @@ function ReviewTable({ shifts, onRecorded, onScene, progress, first, onAgreement
   }
 
   return <div className={styles.body}>
-    {briefing.open && <MissionBriefing pack={anyPack} stage="hand" started={phase !== "brief"} onStart={() => start(!day.available)} onClose={briefing.hide} />}
+    {briefing.open && <MissionBriefing pack={anyPack} stage="hand" started={phase !== "brief"} onStart={() => { if (!day.plan) start(!day.available); }} onClose={briefing.hide} />}
     {phase === "work" && <StageGuideCard guide={anyPack.guide?.hand} onBriefing={briefing.show} expanded={first} />}
     {phase === "brief" && <div className={styles.side}>
       <Speaker styles={styles} person={pack.people.brief} text={!day.available ? practiceDayLine("That's today's asks heard.")
@@ -248,7 +274,7 @@ function AgreementWriter({ initial, configured, save, onScene, onMonth, footer }
   footer?: ReactNode;
 }) {
   // Opens on what you've written before, or blank: never on a finished agreement you didn't write.
-  const [draft, setDraft] = useState<Agreement>(initial);
+  const [draft, setDraft] = useSetupDraft<Agreement>(pack.id, initial);
   const [at, setAt] = useState(() => Math.max(0, clauses.findIndex(({ kind }) => !initial[kind])));
   const [steps, setSteps] = useState<readonly DayStep<Ask>[] | null>(null);
   const playback = usePlayback(steps, 1000);

@@ -10,6 +10,7 @@
 // (lib/scene/redaction-room.ts): black bars on the reading board, a red outgoing slot when something harmful leaves,
 // the owner's signature light, the sign-off board, the routing chart, applicants ageing on the bench, and Nina and
 // Malik doing the work. `?work=panel` keeps the older panel.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, BarChart3, Check, Coins, FastForward, Highlighter, Inbox, MessageCircleQuestion, RotateCcw, Signature, Stamp, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -425,7 +426,7 @@ function TalkRules({ initial, configured, save, onScene, onWeek, footer, stages,
   onScene: (scene: RoomReaction | null) => void; onWeek: () => void; footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>;
   focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Partial<Record<RuleKind, Route>>>(() => usableRules(initial));
+  const [draft, setDraft] = useSetupDraft<Partial<Record<RuleKind, Route>>>(pack.id, () => usableRules(initial));
   const [ran, setRan] = useState<DayResult<Paper> | null>(null);
   const [run, setRun] = useState(0);
   const [view, setView] = useState(focus ?? sections[0].id);
@@ -721,7 +722,7 @@ function Rules({ initial, configured, save, onScene, onWeek, footer }: {
   onWeek: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Partial<Record<RuleKind, Route>>>(() => usableRules(initial));
+  const [draft, setDraft] = useSetupDraft<Partial<Record<RuleKind, Route>>>(pack.id, () => usableRules(initial));
   const [steps, setSteps] = useState<readonly DayStep<Paper>[] | null>(null);
   const [run, setRun] = useState(0);
   const complete = checklistComplete(draft);

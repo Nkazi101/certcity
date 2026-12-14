@@ -1,5 +1,6 @@
 "use client";
 
+import { useActivityDraft } from "../use-activity-draft";
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Clock3, Code2, FileText, GitBranch, Workflow } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -171,7 +172,9 @@ function CapstoneEditor({ track, version, definition, attempts, onSubmit, onExit
 }) {
   const draftKey = `certcity.capstone.draft.${progressScope()}.${version}.${definition.id}`;
   const latest = previousAttempt(attempts, definition, version);
-  const [draft, setDraft] = useState(() => loadDraft(draftKey, definition, latest));
+  const [draft, setDraft, clear] = useActivityDraft<CapstoneDraft>("capstone-" + track.id + "-" + version + "-" + definition.id,
+    () => loadDraft(draftKey, definition, latest), values => definition.fields.every(({ id }) =>
+      typeof values[id] === "string" && values[id].length <= capstoneFieldLimit));
   const [preview, setPreview] = useState<CapstonePreview | null>(null);
   const [run, setRun] = useState(definition.runs?.[0]?.id ?? "");
   const [result, setResult] = useState<CapstoneAttempt | null>(latest ?? null);
@@ -197,11 +200,6 @@ function CapstoneEditor({ track, version, definition, attempts, onSubmit, onExit
     setDraft(next);
     setPreview(null);
     setMessage("");
-    try {
-      window.sessionStorage.setItem(draftKey, JSON.stringify(next));
-    } catch {
-      // Keep the draft in memory.
-    }
   }
 
   function showPreview() {
@@ -227,6 +225,7 @@ function CapstoneEditor({ track, version, definition, attempts, onSubmit, onExit
         return;
       }
       setResult(attempt);
+      clear();
       try {
         window.sessionStorage.removeItem(draftKey);
       } catch {

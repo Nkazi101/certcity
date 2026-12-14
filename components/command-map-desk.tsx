@@ -8,6 +8,7 @@
 //   five standing orders, one page each (plan-layouts TalkPlan; lib/missions/command-map.ts settingsToRules); the council
 //   request with the map server going down at hour 46 (TalkDay).
 //   `?work=panel` keeps the older side panel: pins on a 2D ward map, a select per kind, and the playback on the map.
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ExamOffer, MissionHeader, Speaker as KitSpeaker, byRules, heldOn, useBigDayRecord, useMissionData, usePlayback as useStepPlayback, useStage, workDay } from "./missions/mission-frame";
 import { ArrowRight, Check, FastForward, Lock, MapPin, RotateCcw, X } from "lucide-react";
@@ -359,7 +360,7 @@ function Orders({ state, save, onScene, onCouncil, footer }: {
   onCouncil: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Rules>(state.rules);
+  const [draft, setDraft] = useSetupDraft<Rules>(pack.id, state.rules);
   const [play, setPlay] = useState<MapPlay | null>(null);
   const playback = usePlayback(play, false, onScene);
   const complete = rulesComplete(pack as never, draft);
@@ -826,7 +827,7 @@ function TalkOrders({ initial, configured, save, onScene, onCouncil, footer, sta
   initial: ArchiveSettings; configured: boolean; save: (next: ArchiveSettings, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onCouncil: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<ArchiveSettings>(initial);
+  const [draft, setDraft] = useSetupDraft<ArchiveSettings>(pack.id, initial);
   const [viewing, setViewing] = useState<SettingId>(settingPages[0].id);
   const [ran, setRan] = useState<{ result: DayResult<Slice>; play: MapPlay } | null>(null);
   const playback = useStepPlayback(ran?.result.steps ?? null, 700);

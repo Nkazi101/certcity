@@ -41,6 +41,17 @@ export function TodayWork({ view, onAction, compact = false, heading = "Today’
 }) {
   const [open, setOpen] = useState(!compact);
   const id = useId();
+  useEffect(() => {
+    if (!open || !compact) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        setOpen(false);
+        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".city-today button")?.focus());
+      }
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [compact, open]);
   // Phones: closed, the card is a one-line pill in the free bottom-left corner; open, a bottom sheet over the controls.
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {

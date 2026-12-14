@@ -56,6 +56,7 @@ export function runOn(text: string, names: readonly string[] = []) {
 }
 
 export type WorkModel = {
+  draftStatus?: string;
   person: { name: string; role?: string; portrait?: string; line: string };
   item: { kind: string; lines: readonly (readonly [string, string])[]; papers: readonly Paper[]; headline?: string;
     /** Which item this is: a new id starts its folds ("More details") closed and the box at its top. */
@@ -385,14 +386,17 @@ export function TalkWork({ model }: { model: WorkModel }) {
       {model.title && <p className={css.talkTitle}>{model.title}</p>}
       {model.job && <JobPeek job={model.job} />}
       {/* The narrower in-room box drops the strip; the full strip is on arrival and at the end. No chip is marked before the pick. */}
-      {model.skills && !model.inRoom && <ExamSkillStrip skills={model.skills} current={shownSkill(model)} />}
+      {model.skills && !model.inRoom && <details className={css.skillFold}>
+        <summary>Skills</summary><ExamSkillStrip skills={model.skills} current={shownSkill(model)} />
+      </details>}
       <span className={css.spacer} />
       {model.onClose && <button type="button" className={css.close} onClick={model.onClose} aria-label={`Close ${model.title ?? "the work"}`}><X size={18} aria-hidden="true" /></button>}
     </div>
     {/* What you're doing here, once, on the day's first item: a quiet line, not a block (the speaker stays the voice). */}
     {model.intro && !model.review && <p className={css.intro}><Glossed text={model.intro} /></p>}
     <div className={css.talkRow}>
-      <IllustratedPortrait className={css.talkPortrait} id={model.person.portrait} name={model.person.name} speaking={model.person.line} />
+      <IllustratedPortrait className={css.talkPortrait} id={model.person.portrait} name={model.person.name} speaking={model.person.line}
+        expression={model.review && model.outcome ? model.outcome.correct ? "pleased" : "concerned" : undefined} />
       <div className={css.talkMain}>
         <p className={css.who}>{model.person.name}{model.person.role && <small> · {model.person.role}</small>}</p>
         <p className={css.line}><Glossed text={model.person.line} /></p>
@@ -408,7 +412,9 @@ export function TalkWork({ model }: { model: WorkModel }) {
     </>}
     {model.review && <HeldPlaceLabel />}
     {/* The day's numbers in one place at the foot of the box, where each move's effect shows. */}
-    <div className={css.talkFoot}><Readings readings={model.readings} queue={model.queue} /></div>
+    <div className={css.talkFoot}>
+      {model.draftStatus && <small className={css.save} role="status">{model.draftStatus}</small>}
+      <Readings readings={model.readings} queue={model.queue} /></div>
   </div>;
 }
 
@@ -485,7 +491,9 @@ export function WorldWork({ model }: { model: WorkModel }) {
         </div>
       </>}
     </div>}
-    <div className={css.talkFoot}><Readings readings={model.readings} queue={model.queue} /></div>
+    <div className={css.talkFoot}>
+      {model.draftStatus && <small className={css.save} role="status">{model.draftStatus}</small>}
+      <Readings readings={model.readings} queue={model.queue} /></div>
     {layer && !model.review && createPortal(places.map(({ name, does, group, at, side, lift }) => <WorldPlace key={name} name={name} does={does} group={group.name === model.answerPlace && model.answers?.length ? { ...group, meaning: model.question, choices: model.answers } : group} at={at} side={side} lift={lift} here={group.name === model.answerPlace}
       open={open === group.name} onOpen={() => setOpen(open === group.name ? null : group.name)} onClose={() => setOpen(null)} onPick={model.onPick} />), layer)}
   </div>;

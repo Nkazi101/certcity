@@ -10,6 +10,7 @@
 //     what next week's chat tells a parent.
 // Layout A on all three stages (components/missions/talk-hand.tsx, plan-layouts.tsx); `?work=panel` keeps the older
 // seven-place panel. The room answers in 3D (lib/scene/kit-room.ts).
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, Package, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -265,7 +266,7 @@ function TalkPacking({ initial, configured, replay, save, onScene, onLaunch, foo
   save: (list: Record<string, string>, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onLaunch: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Record<string, string>>(initial);
+  const [draft, setDraft] = useSetupDraft<Record<string, string>>(pack.id, initial);
   const [viewing, setViewing] = useState<Group | null>(null);
   const [oldRan, setOldRan] = useState(false);
   const [ran, setRan] = useState<{ list: Record<string, string>; result: DayResult<Piece> } | null>(null);
@@ -591,7 +592,7 @@ function PackingList({ initial, configured, save, onScene, onLaunch, footer }: {
   onLaunch: () => void;
   footer?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Rules>(initial);
+  const [draft, setDraft] = useSetupDraft<Rules>(pack.id, initial);
   const [steps, setSteps] = useState<readonly DayStep<Piece>[] | null>(null);
   const playback = useTablePlayback(steps, 900, onScene);
   const complete = rulesComplete(anyPack, draft);

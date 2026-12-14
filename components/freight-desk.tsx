@@ -5,6 +5,7 @@
 // answer comes back in any order and goes on a row, back on the truck, to staff or to the bench. Stage 2 writes the
 // standing manifest one line a page, from the old import's; stage 3 runs the 40-record night on it beside the old import.
 // The dock answers in 3D (lib/scene/freight-room.ts) through RoomReaction.freight. Brief: research/mission-briefs/night-freight.md.
+import { useSetupDraft } from "./use-activity-draft";
 import { Truck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -285,7 +286,7 @@ function TalkManifest({ initial, configured, fresh, save, onScene, onNight, foot
   save: (manifest: Manifest, run?: MissionRun) => void; onScene: (scene: RoomReaction | null) => void; onNight: () => void;
   footer?: ReactNode; stages: StageNav; shifts: ShiftState<string>; focus: string | null; onClose: () => void; currentGuide: boolean;
 }) {
-  const [draft, setDraft] = useState<Manifest>(initial);
+  const [draft, setDraft] = useSetupDraft<Manifest>(pack.id, initial);
   const [viewing, setViewing] = useState<SettingId>("transport");
   const [ran, setRan] = useState<{ manifest: Manifest; result: DayResult<Freight> } | null>(null);
   // The old import's normal night, played on the dock when the learner runs it from the opening.

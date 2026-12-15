@@ -364,6 +364,16 @@ const trayStory: HandStory<Paper> = {
   box: (paper, ticket) => boxOf(paper, ticket),
   question: questionOf,
   custom: ({ item, pick }) => { const choices = answersOf(item); return <RoomChoices key={item.id} name={questionOf(item)} choices={choices}
+    preview={route => {
+      if (item.packet) {
+        const { packet, line } = item.packet;
+        const field = packet.lines[line];
+        return <p data-copy>{route === "ask" ? "Held at intake" : "Shared project"} · {field.field} · {route === "redact" ? "Removed" : route === "keep" ? field.text : "Waiting for a reply"}</p>;
+      }
+      if (route === "decider") return <p data-copy>Malik reviews the original application before a reply goes out.</p>;
+      if (item.form) return <p data-copy>{route === "ask" ? "Intake follow-up · reply held" : "Reply drafter · " + item.form.topic + " · " + item.form.field}</p>;
+      return null;
+    }}
     onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />; },
   hints: (paper) => [lookFirst[paper.shape], ruleByShape[paper.shape]],
   rightRule,

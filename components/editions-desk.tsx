@@ -128,19 +128,32 @@ function boxOf(strip: Strip) {
   return { kind, headline, lines, papers: papers.map(({ title, text }) => ({ title, text })), papersLabel: "More details" };
 }
 
-/** The three answers with their places marked in the room. A pick within 400 ms of the strip appearing is a double
- *  click carried over from Continue, so it is ignored, and only the first pick counts. */
-function BenchChoices({ strip, pick }: { strip: Strip; pick: (route: string, label: string) => void }) {
-  const shown = useRef(typeof performance === "undefined" ? 0 : performance.now());
+function Drafts({ done, final = false, incoming }: { done: readonly HandDone<Strip>[]; final?: boolean; incoming?: { item: Strip; route: string } }) {
+  const [tab, select] = useState(incoming?.route === "staff" ? "staff" : "vendor");
+  const rows = incoming ? [...done, incoming] : done;
+  const forReader = (id: string) => rows.filter(row => row.route === id || row.route === "both");
+  return <details className="work-aid" open={final || !!incoming || undefined}>
+    <summary>{final ? "Sent to Inez for review" : incoming ? "Proposed issue" : "Preview both drafts"} · {forReader("vendor").length} vendor / {forReader("staff").length} staff</summary>
+    <div className="draft-tabs">{["vendor","staff"].map(id => <button type="button" key={id} aria-pressed={tab === id} onClick={() => select(id)}>{id} · {forReader(id).length}</button>)}</div>
+    <div className="draft-pages">{["vendor","staff"].map(id => <section key={id} data-current={id === tab}>
+      <b>{id === "vendor" ? "Vendors" : "Staff"}</b>
+      {forReader(id).map(({ item }) => <p key={item.id}>{item.text}<br/><small>{item.source}</small></p>)}
+      {!forReader(id).length && <p>No lines yet</p>}
+    </section>)}</div>
+    {incoming && !["vendor","staff","both"].includes(incoming.route) && <p>Off the boards · {placeName[incoming.route as Route]}</p>}
+  </details>;
+}
+
+function BenchChoices({ strip, pick, done }: { strip: Strip; done: readonly HandDone<Strip>[]; pick: (route: string, label: string) => void }) {
   const picked = useRef(false);
   // On a phone the camera sits further back and, where the CUT basket is an answer, the tray's label would land on the
   // basket's, so there it stands up instead.
   const narrow = typeof window !== "undefined" && window.innerWidth < 768 && familyOf(strip) !== "fix";
   const choices: (RoomChoice & { route: Route })[] = arrangedAnswers(strip).map(({ route, label, detail }) => ({ key: route, route, label, detail,
     place: { name: placeName[route], at: pointOf(route), ...(narrow && route === "inez" ? { side: "up" as const, lift: 30 } : where[route]) } }));
-  return <RoomChoices name={questionOf(strip)} choices={choices} flag={{ label: "On the bench", at: editionsPoint.bench }}
+  return <RoomChoices preview={route => <Drafts key={route} done={done} incoming={{ item: strip, route }} />} name={questionOf(strip)} choices={choices} flag={{ label: "On the bench", at: editionsPoint.bench }}
     onPick={(key) => {
-      if (picked.current || performance.now() - shown.current < 400) return;
+      if (picked.current) return;
       picked.current = true;
       pick(key, choices.find((choice) => choice.key === key)!.label);
     }} />;
@@ -170,13 +183,14 @@ const watchOf: Record<Route, string> = {
 function handScene({ done, current, reviewing, base }: { done: readonly HandDone<Strip>[]; current: { item: Strip } | null; reviewing: boolean; base: number }): RoomReaction {
   const editions = editionsOf(done.map(({ item, route, correct }) => ({ strip: item, route, correct })));
   const last = done.at(-1);
-  const finished = !current && !reviewing && done.length > 0;
+  const sent = !!last?.edits?.signature && last.edits.signature === last.route;
+  const finished = sent || (!current && !reviewing && done.length > 0);
   const unsigned = done.some(({ item, route, correct }) => item.kind === "no-destination" && !correct && route !== "inez");
   // A fix (request card, Inez's tray, back to Claude) acts at the bench's left end, so the camera turns there; on a phone
   // the request card would otherwise fall off the left edge.
-  const look: EditionsLook = reviewing && last ? landingOf[last.route as EditionsMove] : finished ? "outbox"
+  const look: EditionsLook = sent ? "outbox" : reviewing && last ? landingOf[last.route as EditionsMove] : finished ? "outbox"
     : current && familyOf(current.item) === "fix" ? "redo" : current && familyOf(current.item) === "reader" ? "readers" : "bench";
-  return sceneOf({ day: "Friday", ...editions, arrivals: null, look, outbox: finished ? (unsigned ? "unsigned" : "held") : "waiting",
+  return sceneOf({ day: "Friday", ...editions, arrivals: null, look, outbox: sent ? "held" : finished ? (unsigned ? "unsigned" : "held") : "waiting",
     latest: last ? { id: base + done.length, to: last.route as EditionsMove, harm: !last.correct, writes: last.item.kind === "late-signed" && last.route === "inez" } : null });
 }
 
@@ -191,7 +205,7 @@ const benchStory: HandStory<Strip> = {
   speaker: (strip) => { const { who, line } = speakerOf(strip); const person = personOf(who); return { name: person.name, role: person.role, portrait: person.portrait, line }; },
   box: (strip) => boxOf(strip),
   question: questionOf,
-  custom: ({ item, pick }) => <BenchChoices key={item.id} strip={item} pick={pick} />,
+  custom: ({ item, pick, done }) => <><Drafts done={done} /><BenchChoices key={item.id} strip={item} done={done} pick={pick} /></>,
   hints: (strip) => hintsOf(strip),
   rightRule: (concept, strip) => strip ? rightNoteOf(strip) : rules[concept as Concept],
   missNote: (strip, _concept, route) => missNoteOf(strip, route as Route),
@@ -200,13 +214,13 @@ const benchStory: HandStory<Strip> = {
   clue: (concept) => clues[concept as Concept],
   watch: (strip, route) => corrects(strip, route as Route) ? (strip.kind === "no-destination" ? "Watch Inez take the drafts to her tray." : "Watch Inez correct it at her tray.") : watchOf[route as Route],
   nextLabel: "Next strip",
-  resultExtra: (strip, route, correct) => <RoomTag key={strip.id} label={corrects(strip, route as Route) ? (strip.kind === "no-destination" ? "Inez collects the drafts" : "Inez corrects it at her tray")
-    : route === "redo" && correct ? "Claude drafts again from this week’s tray" : landedLabel[route as Route]} at={pointOf(route as Route)} />,
+  resultExtra: (strip, route, correct, done, final) => <>{final && <Drafts done={done} final />}<RoomTag key={strip.id} label={corrects(strip, route as Route) ? (strip.kind === "no-destination" ? "Inez collects the drafts" : "Inez corrects it at her tray")
+    : route === "redo" && correct ? "Claude drafts again from this week’s tray" : landedLabel[route as Route]} at={pointOf(route as Route)} /></>,
   readings: (done) => {
     const counts = placedCounts(done.map(({ route }) => route));
     const wrong = done.filter(({ item, route }) => pack.consequence(item, route as Route).stake).length;
     const parts = [
-      counts.boards ? `${counts.boards} posted` : "", counts.tray ? `${counts.tray} to Inez` : "", counts.cut ? `${counts.cut} cut` : "",
+      counts.boards ? `${counts.boards} drafted` : "", counts.tray ? `${counts.tray} to Inez` : "", counts.cut ? `${counts.cut} cut` : "",
       counts.request ? `${counts.request} to the request` : "", counts.redo ? `${counts.redo} redone` : "",
     ].filter(Boolean);
     const readings: Reading[] = parts.length ? [{ label: "", value: parts.join(" · ") }] : [];

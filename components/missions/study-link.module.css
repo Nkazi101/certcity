@@ -1,0 +1,23 @@
+button.trigger {
+  display:flex; gap:7px; align-items:center; min-width:0; max-width:100%; min-height:44px;
+  padding:4px 0; border:0; background:none; color:var(--green-11); cursor:pointer;
+  font:600 var(--fs-2)/1.35 var(--sans); text-align:left;
+}
+.trigger svg { flex:none; }
+.trigger span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.trigger:hover span { text-decoration:underline; text-underline-offset:3px; }
+dialog.page {
+  padding:18px 22px 24px; width:min(30rem, calc(100vw - 24px)); max-height:86dvh; margin:auto;
+  border:0; background:var(--stone-1); color:var(--stone-12); border-radius:var(--r-lg);
+  box-shadow:var(--lift-2); font:400 var(--fs-3)/1.6 var(--sans); overscroll-behavior:contain; text-align:left;
+}
+.page::backdrop { background:rgb(19 26 22 / 48%); }
+.page header { display:flex; align-items:center; justify-content:space-between; color:var(--green-11); font-weight:600; }
+.page header button { display:grid; place-items:center; width:44px; min-height:44px; border:0; background:none; color:inherit; cursor:pointer; }
+.page h2 { margin:8px 0; font:600 var(--fs-5)/1.2 var(--display); }
+.page p { margin:12px 0; }
+.page a,.page summary { display:block; padding:10px 0; color:var(--green-11); font-weight:600; cursor:pointer; }
+.page summary { display:list-item; }
+.page small { display:block; margin:12px 0; color:var(--stone-11); }
+.page details { border-top:1px solid var(--stone-6); margin:10px 0; font-size:var(--fs-2); }
+.page :global(.button) { margin-top:10px; }

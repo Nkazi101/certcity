@@ -42,6 +42,19 @@ export function HeldPlaceLabel() {
   </div>, layer);
 }
 
+// The room and the sheet lead to the same record. Use the same disclosure
+// and focus target as the keyboard path so edits survive a trip into the room.
+export function inspectRecord() {
+  const desk = document.querySelector<HTMLElement>("[data-case-desk]:not([data-review])");
+  const details = desk?.querySelector<HTMLDetailsElement>("[data-papers], [data-record] details.work-aid");
+  const target = details?.querySelector("summary") ?? desk?.querySelector<HTMLElement>("[data-record]");
+  if (!target) return;
+  if (details) details.open = true;
+  else target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
+}
+
 const margin = 8;
 /** Room for the city's own controls along the top of the screen (on a phone, the city buttons; the renderer's strip
  *  starts at 120px there too), which labels must not slide under. */
@@ -58,11 +71,13 @@ const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.t
  *  and the station, `.map-marker`) follow the same rule: one sat half under the sheet's top in a stage-2 view. */
 function clampAll(layer: HTMLElement) {
   const scene = layer.closest<HTMLElement>(".world-scene");
-  const screen = (scene?.parentElement ?? scene)?.getBoundingClientRect();
+  const screen = (scene?.hasAttribute("data-docked") ? scene : scene?.parentElement ?? scene)?.getBoundingClientRect();
   if (!screen) return;
   const covered = Number(scene?.dataset.covered) || 0;
   const left = Math.max(0, screen.left) + margin, right = Math.min(window.innerWidth, screen.right) - margin;
-  const top = Math.max(0, screen.top) + topRoom(), bottom = Math.min(window.innerHeight, screen.bottom) - covered - margin;
+  const caption = window.innerWidth <= 700 ? scene?.parentElement?.querySelector("[data-request]") : null;
+  const top = Math.max(0, screen.top) + (scene?.hasAttribute("data-docked") ? 62 : topRoom());
+  const bottom = Math.min(window.innerHeight, screen.bottom, caption?.getBoundingClientRect().top ?? Infinity) - covered - margin;
   // `button`: a room button, which slides itself (globals.css gives `.map-marker` no `translate` of its own).
   const placed: { spot: HTMLElement; was: readonly number[]; dx: number; dy: number; box: Box | null; button?: boolean }[] = [];
   // Where the thing would sit without its current nudge, and the nudge that brings it inside.
@@ -101,6 +116,15 @@ function clampAll(layer: HTMLElement) {
       entry.box = { ...a, top: a.top + shift, bottom: a.bottom + shift };
     }
   }
+  // Keep the actionable labels first. An annotation can yield when the
+  // available strip is too narrow. Its destination also appears in the sheet.
+  const occupied: Box[] = [];
+  for (const { spot, box } of [...boxes].sort((a, b) => Number(a.spot.hasAttribute("data-label")) - Number(b.spot.hasAttribute("data-label")))) {
+    const secondary = spot.hasAttribute("data-label") && !spot.hasAttribute("data-open");
+    const hide = secondary && (box!.bottom > bottom || occupied.some(other => overlaps(box!, other)));
+    if (hide !== spot.hasAttribute("data-crowded")) spot.toggleAttribute("data-crowded", hide);
+    if (!hide) occupied.push(box!);
+  }
   for (const { spot, was, dx, dy, button } of placed) {
     const next = [Math.round(dx), Math.round(dy)];
     if (next[0] === Math.round(was[0]) && next[1] === Math.round(was[1])) continue;
@@ -119,23 +143,23 @@ function clampAll(layer: HTMLElement) {
 function start() {
   let layer: HTMLElement | null = null;
   let frame = 0;
-  // Run as soon as the renderer has moved things (the observer fires before the frame is painted), so a nudged label or
-  // button that follows a walking person stays put instead of trailing a frame behind and shaking.
+  // Coalesce renderer writes. Discard only records made synchronously by our own
+  // positioning pass: a rounded translate must never trigger another layout pass.
   const run = () => {
     cancelAnimationFrame(frame);
     frame = 0;
     if (!layer?.isConnected) { watch.disconnect(); attach(); }
-    if (layer) clampAll(layer);
+    if (layer) { clampAll(layer); watch.takeRecords(); }
   };
   const queue = () => { if (!frame) frame = requestAnimationFrame(run); };
-  const watch = new MutationObserver(run);
+  const watch = new MutationObserver(queue);
   // The layer may mount after the box (or a new room's after the last): look again until it's there.
   function attach() {
     layer = roomLayer();
     if (!layer) return false;
-    watch.observe(layer, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "data-off", "hidden"] });
+    watch.observe(layer, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "data-off", "hidden", "data-open"] });
     const scene = layer.closest(".world-scene");
-    if (scene) watch.observe(scene, { attributes: true, attributeFilter: ["data-covered"] });
+    if (scene) watch.observe(scene, { attributes: true, attributeFilter: ["data-covered", "data-docked", "style"] });
     queue();
     return true;
   }

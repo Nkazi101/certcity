@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, SlidersHorizontal, CloudSun, CloudRain, Snowflake, Camera, Check, Expand, Shrink, Crosshair, MessageCircle, Minus, Plus, RotateCw } from "lucide-react";
+import { BookOpen, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, SlidersHorizontal, CloudSun, CloudRain, Snowflake, Camera, Check, Expand, Shrink, Crosshair, MessageCircle, Minus, Plus, RotateCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CityCamera, MissionRoomReplay, SceneKind, SceneProgress, TimeMode, WorldAmbience, WorldControls } from "../lib/scene/renderer";
@@ -13,7 +13,7 @@ import { recordClientHealth } from "../lib/client-health";
 import { useAccount } from "./account";
 import { readTimeMode, SoundButton, VolumeControl, TimeOfDayButton } from "./world-ambience";
 import { soundscape } from "./soundscape";
-import { useRoomLabelsInView } from "./missions/room-held";
+import { inspectRecord, useRoomLabelsInView } from "./missions/room-held";
 
 type Marker<T extends string> = {
   id: T;
@@ -86,6 +86,7 @@ export function WorldScene<T extends string>({
   // A mission room's "Talk to …" and station buttons stay on screen and above the work sheet, like its labels.
   useRoomLabelsInView(kind === "mission");
   const progressRef = useRef(progress);
+  const [inspectWork, setInspectWork] = useState(false);
   const [weather, setWeather] = useState<"clear" | "rain" | "snow">("clear");
   const WeatherIcon = weather === "clear" ? CloudSun : weather === "rain" ? CloudRain : Snowflake;
   const nextWeather = weather === "clear" ? "rain" : weather === "rain" ? "snow" : "clear";
@@ -190,17 +191,26 @@ export function WorldScene<T extends string>({
   useEffect(() => {
     const scene = sceneElement.current;
     const screen = scene?.parentElement;
-    if (kind !== "mission" || !scene || !screen) return;
+    if (kind === "city" || !scene || !screen) return;
     let panel: HTMLElement | null = null;
     let frame = 0;
     const measure = () => {
       frame = 0;
       const bounds = screen.getBoundingClientRect();
       const box = panel?.getBoundingClientRect();
-      const covered = box && box.height > 0 && box.bottom >= bounds.bottom - 24 && box.width >= bounds.width * .6
+      // A docked desk uses a smaller canvas. Only legacy overlay modes need
+      // the renderer to subtract the panel from its viewport a second time.
+      const dock = !!panel?.querySelector("[data-case-desk], [data-pilot], [data-plan-desk]") || !!panel?.hasAttribute("data-case-desk");
+      const inspect = kind === "mission" && !!panel?.querySelector("[data-case-desk]:not([data-review],[data-expanded]) [data-record]");
+      setInspectWork(inspect);
+      const changed = dock !== scene.hasAttribute("data-docked");
+      scene.toggleAttribute("data-docked", dock);
+      if (dock && box) screen.style.setProperty("--desk-bottom", Math.round(bounds.bottom - box.top) + "px");
+      else screen.style.removeProperty("--desk-bottom");
+      const covered = !dock && box && box.height > 0 && box.bottom >= bounds.bottom - 24 && box.width >= bounds.width * .6
         ? Math.max(0, Math.round(bounds.bottom - box.top)) : 0;
       const value = covered ? String(covered) : undefined;
-      if (scene.dataset.covered === value) return;
+      if (!changed && scene.dataset.covered === value) return;
       if (value) scene.dataset.covered = value;
       else delete scene.dataset.covered;
       world.current?.refit();
@@ -208,7 +218,8 @@ export function WorldScene<T extends string>({
     const queue = () => { if (!frame) frame = requestAnimationFrame(measure); };
     const resize = new ResizeObserver(queue);
     const attach = () => {
-      const next = screen.querySelector<HTMLElement>("[data-shift-panel]");
+      const next = screen.querySelector<HTMLElement>("[data-shift-panel]") ??
+        document.querySelector<HTMLElement>("dialog[open]:has([data-pilot])");
       if (next !== panel) {
         if (panel) resize.unobserve(panel);
         panel = next;
@@ -217,7 +228,8 @@ export function WorldScene<T extends string>({
       queue();
     };
     const mutations = new MutationObserver(attach);
-    mutations.observe(screen, { childList: true });
+    mutations.observe(screen.parentElement ?? screen, { childList: true, subtree: true, attributes: true,
+      attributeFilter: ["data-case-desk", "data-plan-desk", "open", "data-review", "data-expanded"] });
     resize.observe(screen);
     attach();
     return () => {
@@ -225,6 +237,8 @@ export function WorldScene<T extends string>({
       resize.disconnect();
       cancelAnimationFrame(frame);
       delete scene.dataset.covered;
+      delete scene.dataset.docked;
+      screen.style.removeProperty("--desk-bottom");
     };
   }, [kind, panelOpen, state]);
 
@@ -325,6 +339,7 @@ export function WorldScene<T extends string>({
     };
   }, [kind, missionRoom?.kind, missionRoom?.room, missionRoom?.missionId, missionRoom?.workId, missionRoom?.surface]);
 
+  const inspecting = (id: string) => kind === "mission" && inspectWork && id === "work";
   return (
     <section ref={sceneElement} className="world-scene" aria-label={description} data-scene={kind} data-exploring={exploring || undefined} data-world-state={state} data-station-open={kind === "mission" && panelOpen || undefined}>
       <div className="world-renderer" ref={host} />
@@ -344,22 +359,24 @@ export function WorldScene<T extends string>({
               if (element) elements.current.set(id, element);
               else elements.current.delete(id);
             }}
+            data-inspect={inspecting(id) || undefined}
             data-color={color}
             data-next={progress?.next === id || undefined}
             data-nearby={!home || home === district}
             data-assignment={assignment || undefined}
             type="button"
-            aria-label={assignment && assignmentStatuses?.[id] ? `${name}, ${assignmentStatuses[id]!.toLowerCase()}` : name}
+            aria-label={inspecting(id) ? "Read the case record" : assignment && assignmentStatuses?.[id] ? `${name}, ${assignmentStatuses[id]!.toLowerCase()}` : name}
             data-complete={assignmentStatuses?.[id] === "Mission done" || assignmentStatuses?.[id] === "Shift saved" || undefined}
-            aria-pressed={selected === id}
+            aria-pressed={inspecting(id) ? undefined : selected === id}
             onClick={() => {
+              if (inspecting(id)) { inspectRecord(); return; }
               soundscape.tick();
               world.current?.select(id, true);
               onSelect(id);
             }}
           >
-            {assignmentStatuses?.[id] === "Mission done" ? <Check size={16} aria-hidden="true" /> : <Icon size={15} strokeWidth={2.25} aria-hidden="true" />}
-            <span>{name}</span>
+            {inspecting(id) ? <BookOpen size={15} aria-hidden="true" /> : assignmentStatuses?.[id] === "Mission done" ? <Check size={16} aria-hidden="true" /> : <Icon size={15} strokeWidth={2.25} aria-hidden="true" />}
+            <span>{inspecting(id) ? "Read record" : name}</span>
           </button>
         ))}
         {conversationMarker && <button

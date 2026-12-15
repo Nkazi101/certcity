@@ -138,20 +138,12 @@ export function EngineDesk({ onClose, onScene, progress, onHeld, currentGuide }:
 // sits on a part of its own), so the room flags where the arrival reaches the engine, by the part's plain name, and only
 // the will-call pair marks its two places (the workflow pipe, the agent tank), where every answer acts.
 
-/** The last pick's time, across remounts: a double click (or one carried onto the next arrival's answers) counts once. */
-let lastPickAt = 0;
 
-/** The answers, deaf for a moment after they appear: "Next" sits where an answer lands on the next screen. */
 function EngineChoices({ item, pick }: { item: EngineItem; pick: (route: string, label: string) => void }) {
-  const since = useRef<number | null>(null);
-  useEffect(() => { since.current = performance.now(); }, []);
   const part = partOf(item.kind);
   const choices = answersOf(item).map(({ route, label, place }) => ({ key: route, label, place }));
   return <RoomChoices name={questionOf(item)} choices={choices} flag={{ label: partName(part), at: flagPoint[part] }}
     onPick={(key) => {
-      const now = performance.now();
-      if (since.current === null || now - since.current < 400 || now - lastPickAt < 400) return;
-      lastPickAt = now;
       pick(key, choices.find((choice) => choice.key === key)!.label);
     }} />;
 }

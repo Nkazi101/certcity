@@ -23,7 +23,7 @@ import type { MissionRun } from "../lib/missions/storage";
 import { capacity, circuitName, effect, normalFirstTime, stadiumBreakers as pack } from "../lib/missions/packs/stadium-breakers";
 import type { Concept, GuestQuestion, Route, Seen } from "../lib/missions/packs/stadium-breakers";
 import {
-  answersOf, bigDay, blameOf, breakerIds, breakerOf, budgets, callsFor, circuits, clueOf, deployedPanel, emptyPanel, evidenceOf, gameTwo, goalText,
+  answersOf, bigDay, blameOf, breakerIds, breakerOf, budgets, callsFor, circuits, clueOf, deployedPanel, emptyPanel, evidenceOf, leftOf, gameTwo, goalText,
   handTally, hintsOf, kindRules, labelOf, litOf, lookOf, missOf, moveOf, movesFor, normalDay, overloadMoves, pageOrder, pages, panelComplete,
   panelToRules, plateOf, playDoubleheader, playInning, practise, questionFor, questionOf, readSteps as readRun, ruleFor, ruleOf,
   rulesToPanel, saturday, sayOf, settingLabel, speakerOf, switchLabel, termOf, thresholds, viewOf, watchOf,
@@ -209,12 +209,16 @@ function TalkPanelRoom({ shifts, onRecorded, onScene, progress, first, base, sta
     speaker: (question, ticket) => { const who = speakerOf(question); return { name: who.name, role: who.role, portrait: who.portrait, line: sayOf(question, ticket.customer) }; },
     box: (question, ticket) => {
       const evidence = evidenceOf(question, ticket.customer, spentBefore(question), before(question).length === 0);
-      return { kind: evidence.kind, headline: evidence.headline, raw: evidence.raw, lines: evidence.lines, papersLabel: "More details", papers: evidence.papers };
+      const left = Math.max(0, leftOf(question, spentBefore(question)));
+      return { body: <strong>{left} extra calls left this inning{question.retryAfter ? " · Retry delay " + question.retryAfter + " s" : ""}</strong>, kind: evidence.kind, headline: evidence.headline, raw: evidence.raw, lines: evidence.lines, papersLabel: "More details", papers: evidence.papers };
     },
     question: (question, ticket) => questionOf(question, ticket.customer),
     inRoom: true,
     custom: ({ item, ticket, pick }) => {
-      const choices = answersOf(item).map(({ route, label, detail }) => ({ key: route, label, detail, place: placeOf(item, route) }));
+      const choices = answersOf(item).map(({ route, label, detail }) => {
+        const calls = effect(item, route as Route).extra;
+        return { key: route, label, detail: [detail, calls ? `+${calls} extra call${calls === 1 ? "" : "s"}` : "No extra calls"].filter(Boolean).join(" · "), place: placeOf(item, route) };
+      });
       return <RoomChoices key={item.id} name={questionOf(item, ticket.customer)} choices={choices}
         flag={{ label: "Came in here", at: breakerPoint(breakerIndex(litOf(item)), .42) }}
         onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;

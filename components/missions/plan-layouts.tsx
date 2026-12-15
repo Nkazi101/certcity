@@ -4,12 +4,14 @@
 // and its answers, and the day's numbers as a line, in the conversation box over the room. Stage 2 asks one setting at
 // a time (one thing per page, GOV.UK) instead of a six-part form two screens long; stage 3 opens with a prediction, so
 // the learner decides something before watching, and ends on what the day proved (peak-end).
+import { CaseReplay, PriorCase, Transfer } from "./field-work";
 import { useDeskId } from "../use-activity-draft";
 import { readDraft, saveDraft } from "../../lib/activity-drafts";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, FastForward, RotateCcw, X } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { IllustratedPortrait } from "../illustrated-portrait";
+import { StudyLink } from "./study-link";
 import { ExamSkillStrip } from "./exam-skills";
 import type { ExamSkill } from "./exam-skills";
 import { Glossed, Hint, JobPeek, Slip, StageMenu, runOn } from "./work-layouts";
@@ -192,12 +194,15 @@ function OneOf<T extends string>({ labelledBy, value, options, onChange, today, 
 function Top({ title, note, stages, job, skills, current, onBack, onClose }: {
   title: string; note?: string; stages?: StageNav; job?: Job; skills?: readonly ExamSkill[]; current?: string; onBack?: () => void; onClose?: () => void;
 }) {
-  return <div className={css.talkTop}>
+  const skill = skills?.find(s => s.code === current);
+  const [expanded, expand] = useState(false);
+  return <div className={css.talkTop} data-plan-desk data-expanded={expanded || undefined}>
     {onBack && <button type="button" className={css.back} onClick={onBack} aria-label="Back" title="Back"><ArrowLeft size={18} aria-hidden="true" /></button>}
     <p className={css.talkTitle}>{title}{note && <small> · {note}</small>}</p>
     {stages && <StageMenu stages={stages} />}
     {job && <JobPeek job={job} />}
-    {skills && <ExamSkillStrip skills={skills} current={current} />}
+    {skills && (skill ? <StudyLink skill={skill} related={skills}/> : <ExamSkillStrip skills={skills} current={current} />)}
+    <button type="button" className={css.textAction} onClick={() => expand(!expanded)}>{expanded ? "Show room" : "Expand"}</button>
     <span className={css.spacer} />
     {onClose && <button type="button" className={css.close} onClick={onClose} aria-label={`Close ${title}`}><X size={18} aria-hidden="true" /></button>}
   </div>;
@@ -429,9 +434,10 @@ export function TalkPlan({ title, stages, job, skills, person, settings, onPick,
       </li>)}
     </ol>
     <Said person={{ ...person, line: setting.line }} />
+    <PriorCase key={setting.id} kinds={setting.kinds ?? [setting.id]} />
     <div className={css.ask}>
       <p ref={heading} id={questionId} className={css.question}>{setting.question}</p>
-      <p className={css.askSkill}>{setting.skill && <>Exam skill {setting.skill.code} · {setting.skill.name} · </>}{words.room ?? "In this room"}: {setting.room}</p>
+      <p className={css.askSkill}>{words.room ?? "In this room"}: {setting.room}</p>
       {setting.hints && setting.hints.length > 0 && <Hint key={setting.id} hints={setting.hints} />}
     </div>
     {/* A kind the day by hand hasn't shown yet: one example, a tap away, so the setting isn't decided blind. */}
@@ -519,6 +525,8 @@ export function TalkDay({ title, stages, job, skills, person, before: given, run
       {done.goals.map(({ label, passed }) => <li key={label} data-passed={passed}>{passed ? <Check size={14} aria-label="Met" /> : <X size={14} aria-label="Missed" />}<span>{label}</span></li>)}
     </ul>}
     {!done.passed && <Issues issues={done.issues} names={names} people={nameWords(person.name)} onChange={onPlan} />}
+    <CaseReplay />
+    {done.passed && <Transfer />}
     {/* A passed day ends on the way forward: the next step toward the exam, open, not folded. */}
     {done.passed ? progress : progress && <details className={css.introProgress}><summary>Your progress toward the exam</summary>{progress}</details>}
     <div className={css.doneActions}>

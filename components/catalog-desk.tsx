@@ -7,6 +7,8 @@
 // stopwatch), a normal morning plays on it, and research day runs thirty things against "95 of every 100 searches under
 // 160 ms" beside the old search. The room answers in 3D (lib/scene/catalog-room.ts): drawers open, cards come back red or
 // green, the stopwatch bars cross the line, Mei walks to the bin. Spec: research/mission-briefs/archive-index.md.
+import { CaseContext, useCaseWork } from "./missions/case-controls";
+import { useDeskWork } from "./use-desk-work";
 import { checkpoint, readCheckpoint, samePlan } from "./missions/hand-checkpoint";
 import { useRef } from "react";
 import { useSetupDraft } from "./use-activity-draft";
@@ -37,6 +39,7 @@ import { WorkCard, WorkChoices, WorkOutcome, WorkQueue, WorkReadout, WorkSpeaker
 import type { ChoiceGroup } from "./missions/work";
 import { BenchWork, DeskWork, TalkDone, TalkIntro, TalkWork, WorldWork } from "./missions/work-layouts";
 import type { StageNav } from "./missions/work-layouts";
+import { rememberCase } from "../lib/missions/field-notes";
 import { TalkDay, TalkPlan, metKinds } from "./missions/plan-layouts";
 import type { PlanIssue } from "./missions/plan-layouts";
 import { DayRecap, ExamPrimer, ExamSkillList } from "./missions/exam-skills";
@@ -221,9 +224,22 @@ const chipOf = (customer: string, piece: Piece) => piece.kind === "wrong-result"
  * The box: what the thing is (labelled as what it is), the one large thing, at most one or two facts under it, and the
  * rest under "More details". A query is shown as typed, in quotes: exactly what the search receives.
  */
+function SearchTrial({ piece }: { piece: Piece }) {
+  const cards = [...new Set([piece.accession, piece.twin, piece.second])].sort();
+  return <details className="work-aid">
+    <summary>Inspect the index</summary>
+    {cards.map(id => {
+      const card = id && procedures[id];
+      return card && <p key={id}><code>{id} · {card.revision}</code> {card.title} · {card.collection}</p>;
+    })}
+    <p>Choose a search below to see its timings. The p95 limit is {timing.limit} ms.</p>
+  </details>;
+}
+
 function evidenceOf(piece: Piece): WorkModel["item"] {
   const card = pack.card(piece);
   return { kind: card.heading, headline: headlineOf(piece), lines: card.lines ?? [], papersLabel: "More details",
+    body: ["exact-id","mixed","plain","flagged"].includes(piece.kind) ? <SearchTrial key={piece.id} piece={piece} /> : undefined,
     papers: (pack.context?.({ items: [piece] } as never) ?? []).map(({ title, text }) => ({ title, text })) };
 }
 
@@ -573,7 +589,8 @@ function Table({ shifts, onRecorded, onScene, progress, first: firstDay, planned
   }, [hand]);
 
   function start(practice: boolean) {
-    hand.start(practice);
+    const plan = hand.start(practice);
+    checkpoint(pack.id, plan, [], hand.practiceSeed.current, true);
     setHandled([]); setOutcome(null); setReview(null); setHinted(new Set()); setSelected(0); setBase(Date.now() % 1_000_000 * 100); setPhase("work");
   }
 
@@ -582,6 +599,7 @@ function Table({ shifts, onRecorded, onScene, progress, first: firstDay, planned
     if (!plan || selected === null) return;
     const piece = plan.tickets[selected].items[0];
     const result = hand.decide(selected, piece, action.route);
+    rememberCase(pack.id, { concept: piece.kind, caseName: plan.tickets[selected].customer, choice: label ?? action.label, outcome: result.text });
     const next = [...handled, { piece, route: action.route, correct: result.correct, action: action.id, ticket: selected }];
     setHandled(next);
     const extra = !result.correct && action.id === "payloads" && groupOf(piece.kind) !== "table" ? "And the log now holds researchers' questions and source text, which the logging policy forbids." : undefined;
@@ -644,6 +662,16 @@ function Table({ shifts, onRecorded, onScene, progress, first: firstDay, planned
   const planStage = stages.items.find(({ id }) => id === "plan");
   const next = hand.firstCounted || (planStage && !planStage.locked) ? { label: planned ? "Check the index plan" : "Write the index plan", onClick: onPlan } : undefined;
   const answers = piece ? answersFor(piece) : [];
+  const work = useCaseWork(pack.id, piece, false, ticket?.id, handled.length - Number(!!review), hand.practiceSeed.current);
+  useDeskWork(review ? { desk: pack.id, status: outcome?.correct ? "accepted" : "review", marks: [] } : undefined);
+  const preview = (key: string) => {
+    const answer = answers.find(a => a.key === key);
+    const watch = piece && answer && queryWatch(piece,answer.route);
+    if (!watch) return null;
+    const total = watch.index + watch.rerank + watch.compose;
+    return <div data-copy>Search {watch.index} + second pass {watch.rerank} + packing {watch.compose} = {total} ms
+      <br/>p95 limit {timing.limit} ms · up to 5 in 100 may exceed it.</div>;
+  };
   const pick = (key: string) => {
     if (!piece) return;
     const answer = answers.find((choice) => choice.key === key);
@@ -706,7 +734,7 @@ function Table({ shifts, onRecorded, onScene, progress, first: firstDay, planned
     </div></div>}
 
     {/* Prototype layouts A, B, C and D get the same model; the encounter and plain panels follow below. */}
-    {phase !== "brief" && plan && model && layout === "talk" && <TalkWork model={model} />}
+    {phase !== "brief" && plan && model && layout === "talk" && <CaseContext.Provider value={{ ...work, preview }}><TalkWork model={model} /></CaseContext.Provider>}
     {phase !== "brief" && plan && model && layout === "world" && <WorldWork model={{ ...model, places }} />}
     {phase !== "brief" && plan && model && layout === "bench" && <BenchWork model={model} />}
     {phase !== "brief" && plan && model && layout === "desk" && <DeskWork model={model} />}

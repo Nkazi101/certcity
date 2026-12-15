@@ -172,8 +172,8 @@ function boxOf(slip: Slip): WorkModel["item"] {
       lines: [["Printed on the paper", slip.stain ? "Under a coffee stain" : `${printed} · a coffee ring on the corner`], ["Claude's record format", "the total must be a number"]],
       papers: [{ title: "The slip", text: slip.stain ? "One line, stained through. Neither the line nor the total can be read." : "Typed. A coffee ring on the top corner; the lines and the total are clear." },
         { title: "The automatic check", text: `Claude's lines add to ${sum}, the same as its total. Nothing to flag.` }, said] };
-    default: return { ...base, kind: record, headline: `Claude read the total as ${total}`,
-      lines: [["Claude's lines add to", sum], ["Printed on the paper", printed]],
+    default: return { ...base, kind: record, headline: "",
+      lines: [["Printed on the paper", printed], ["Claude’s reading", total], ["Sum of the lines", sum]],
       papers: [{ title: "The slip", text: "Typed and clear." },
         { title: "The check's message", text: flagged ? `“The total, ${total}, doesn't match the lines, which add to ${sum}.” A re-read sends this with the slip.` : "Every field is there, and the total matches the lines. Nothing to flag." },
         ...(slip.after ? [{ title: "The re-read", text: "Sent back once with the slip, Claude's record and the check's message." }] : []), said] };
@@ -373,10 +373,6 @@ function TalkClosing({ shifts, onRecorded, onScene, progress, first: firstDay, s
   const day = useRef(nextShiftNumber(shifts) === 1 && shiftAvailableToday(shifts) ? "mc1-t1" : "mc9-t1");
   // Paul's slots used so far, from the room's fold of the moves (the answers' detail says how many are left).
   const usedRef = useRef(0);
-  // True only while a pick is being recorded. The exam skill a slip trains is named with the result, never above the
-  // answers (it named the kind before any evidence was read), so the kit asks for a slip's concept and gets the ticket's
-  // only while a move is made; before it, the concept is blank and the question carries no skill line.
-  const picking = useRef(false);
   const story = useMemo<HandStory<Slip>>(() => ({
     title: "Closing time",
     open: "Start closing",
@@ -386,7 +382,7 @@ function TalkClosing({ shifts, onRecorded, onScene, progress, first: firstDay, s
     returning: "Slips are coming in for closing. Each one: post it, send it back, or have Paul check it. Each check takes Paul four minutes.",
     // A follow-up belongs to its ticket's concept: a re-read that came back is still the mismatch (or disputed) slip.
     // A typed slip that shows Claude's sure-score is a reading of the calibration table (5.5), whatever ticket brought it.
-    conceptOf: (slip, ticket) => !picking.current ? "" : slip.confidence !== undefined ? "handwritten" : ticket.concept,
+    conceptOf: (slip, ticket) => slip.confidence !== undefined ? "handwritten" : ticket.concept,
     // Inez speaks every line: she stands at the intake where the slips come in (people.why stays for the note after).
     speaker: (slip, ticket) => { day.current = ticket.id; return { name: inez.name, role: inez.role, portrait: inez.portrait, line: sayOf(slip) }; },
     box: (slip) => boxOf(slip),
@@ -394,8 +390,10 @@ function TalkClosing({ shifts, onRecorded, onScene, progress, first: firstDay, s
     inRoom: true,
     custom: ({ item, pick }) => {
       const choices = answersOf(item, slotsOfTicket(day.current) - usedRef.current);
-      return <RoomChoices key={item.id} name={questionOf(item)} choices={choices} flag={{ label: "Slips come in here", at: lanesPoint("intake", .9) }}
-        onPick={(key) => { picking.current = true; try { pick(key, choices.find((choice) => choice.key === key)!.label); } finally { picking.current = false; } }} />;
+      return <><small>Paul · {reviewMinutes} min per check · {Math.max(0, slotsOfTicket(day.current) - usedRef.current)} slots left
+        {item.waiting ? " · Customer waiting" : item.due === "tonight" ? " · Due at 9 p.m." : ""}</small>
+        <RoomChoices key={item.id} name={questionOf(item)} choices={choices} flag={{ label: "Slips come in here", at: lanesPoint("intake", .9) }}
+        onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} /></>;
     },
     hints: (slip) => hintsOf(slip),
     rightRule: (concept, slip) => ruleOf(concept, slip),

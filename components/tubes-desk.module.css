@@ -204,3 +204,11 @@
 @media (prefers-reduced-motion: reduce) {
   .talkCapsule[aria-pressed="true"] { transform: none; }
 }
+.rackHeader,.talkRack .talkSlot { display:grid; grid-template-columns:76px minmax(0,1fr); gap:8px; align-items:center; }
+.rackHeader { font-weight:600; color:var(--stone-11); font-size:var(--fs-1); }
+.rackWork .talkRack { display:grid; grid-template-columns:minmax(0,1fr); padding:0; gap:6px; background:none; border:0; }
+.talkRack .slotHead { padding:0; color:var(--stone-12); background:none; font-size:var(--fs-2); }
+.talkRack .talkCapsule { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px; min-height:44px; border-radius:22px; padding:6px 13px; background:var(--stone-2); border:1px solid var(--stone-7); color:var(--stone-12); }
+.talkRack .talkCapsule small { font-size:var(--fs-1); color:var(--stone-11); }
+.talkRack .talkCapsule code { font-size:var(--fs-2); color:var(--stone-12); }
+.talkRack .talkCapsule[aria-pressed=true] { background:var(--green-3); border-color:var(--green-9); transform:none; box-shadow:0 0 0 1px var(--green-9); }

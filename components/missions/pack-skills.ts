@@ -79,7 +79,7 @@ export function skillKit(pack: AnyPack, copy: SkillCopy, currentGuide: boolean) 
       const preview = ruleLesson(code, mine.find((concept) => byConcept?.[concept]));
       return {
         code, name: name(code), practised: practised.has(code), right: right.has(code), answered: answered.has(code), guide: label,
-        lesson: lesson ? lessonHref(track, lesson) : undefined, lessonObjective: lesson, track: track.id, noLesson,
+        lesson: lesson ? lessonHref(track, lesson) : undefined, lessonObjective: lesson, track: track.id, noLesson, relatedLesson: !lesson ? preview : undefined,
         here: [...new Set(mine.map((concept) => notes[concept].examTerm.replace(/^./, (letter) => letter.toLowerCase())))],
         rule: preview ? lessonPreviews[pack.track]?.[preview]?.[1].replace(/`([^`]+)`/g, "$1") : undefined,
         practise: copy.practise ? [...new Set(mine.map((concept) => copy.practise![concept]).filter(Boolean))].join(" or ") || undefined : undefined,

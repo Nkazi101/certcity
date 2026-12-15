@@ -107,10 +107,20 @@ export function FreightDesk({ onClose, onScene, progress, onHeld, currentGuide }
 
 /** The box: the one large thing (the words, the label, the answer, what came back), at most two facts, the rest folded.
  *  `fresh` adds the day's one line about a new kind (left off the day's first item, which has the stage's intro). */
+function MorningManifest({ item }: { item: Freight }) {
+  // A row button below selects and saves the destination. A second, independent
+  // match here would allow a learner to confirm a different row by mistake.
+  const rows = [...new Set([...item.orders, item.target].filter((row): row is string => !!row))].sort();
+  return <p>Arrival {item.arrival ?? "unknown"} · manifest <code>{rows.join(" / ")}</code></p>;
+}
+
 function boxOf(item: Freight, fresh = true): WorkModel["item"] {
   const evidence = evidenceOf(item);
   return { kind: evidence.kind, headline: evidence.headline, raw: evidence.raw, lines: evidence.facts, papers: evidence.papers, papersLabel: "More details",
-    body: fresh && evidence.fresh ? <p className={styles.fresh}>{evidence.fresh}</p> : undefined };
+    body: <>{fresh && evidence.fresh && <p className={styles.fresh}>{evidence.fresh}</p>}
+      {item.phase === "morning" ? <MorningManifest key={item.id} item={item} /> :
+        <dl className="compare-grid"><div><dt>Waiting people</dt><dd>{item.waiting || item.look === "counter" ? item.vendor ?? item.stall : "None"}</dd></div>
+          <div><dt>Unattended crates</dt><dd>{item.waiting || item.look === "counter" ? "None" : item.orders.join(", ") || item.stall}</dd></div></dl>}</> };
 }
 
 /** Where an answer acts: a place on the dock, or a row's slot on the archive shelves (labels stand off in turn). */
@@ -131,8 +141,6 @@ function choicesOf(item: Freight): RoomChoice[] {
 
 const nightFlag = { label: "Comes in here", at: [3.3, 1.2, 2.95] as const };
 const morningFlag = { label: "Comes back here", at: [4.3, 1.05, -3.15] as const };
-/** Picks this soon after an item shows are a double click carried over from Continue, not a choice. */
-const pickGuardMs = 400;
 
 /** Rows to fix: an answer on the wrong row, on a row twice, half an answer or a wrong status (the day's stake). */
 const stakeOf = (moves: readonly HandDone<Freight>[]) => moves.filter(({ item, route }) => !!pack.consequence(item, route as Route).stake).length;
@@ -144,8 +152,6 @@ function TalkDock({ shifts, onRecorded, onScene, progress, first, stages, onClos
   // The day's first answer back (its line opens "The truck's back."), and whether the dock is at night or in the morning.
   const firstMorning = useRef<string | null>(null);
   const phase = useRef<"night" | "morning">("night");
-  // When the item on the desk first showed, for the double-click guard.
-  const shown = useRef<{ id: string; at: number }>({ id: "", at: 0 });
   // Items answered before the one on the desk (the first has the intro above it, so no "New:" line too).
   const before = useRef(0);
   const story = useMemo<HandStory<Freight>>(() => ({
@@ -163,13 +169,11 @@ function TalkDock({ shifts, onRecorded, onScene, progress, first, stages, onClos
     question: (item) => questionOf(item),
     inRoom: true,
     custom: ({ item, pick }) => {
-      if (shown.current.id !== item.id) shown.current = { id: item.id, at: Date.now() };
       const choices = choicesOf(item);
       // Someone at the counter is standing at the counter window already; only crates and answers get a "comes in" flag.
       const flag = item.look === "counter" ? undefined : item.phase === "night" ? nightFlag : morningFlag;
       return <RoomChoices key={item.id} name={questionOf(item)} choices={choices} flag={flag}
         onPick={(key) => {
-          if (Date.now() - shown.current.at < pickGuardMs) return;
           pick(key, choices.find((choice) => choice.key === key)!.label);
         }} />;
     },

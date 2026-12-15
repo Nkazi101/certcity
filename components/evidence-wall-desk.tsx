@@ -12,6 +12,7 @@
 //   The exhibit opening: a guess about which limit the card comes closest to, then 26 visitors and caption requests before
 //     noon with a crowd at the wall, against the old desk on the same morning.
 // The room answers in 3D (lib/scene/wall-room.ts). `?work=panel` keeps the older panel (Room / LoopCard / Opening).
+import { useCaseControls } from "./missions/case-controls";
 import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, BookOpen, Check, FastForward, RotateCcw, Users, X } from "lucide-react";
@@ -122,7 +123,7 @@ const isFollowUp = (turn: Turn, ticket: ShiftTicket<string, Turn>) => ticket.ite
 function boxFor(turn: Turn, followUp = false) {
   const box = boxOf(turn, followUp);
   const board = evidenceOf(turn).figures.length > 0;
-  return { ...box, id: turn.id, kind: board ? `${box.kind}: tap a fact, then its record` : box.kind,
+  return { ...box, id: turn.id, kind: board ? "1 · Match the claim" : box.kind,
     headline: board || !("headline" in box) ? undefined : box.headline, body: board ? <ThreadBoard key={turn.id} turn={turn} /> : undefined };
 }
 
@@ -132,16 +133,12 @@ const deskFlag = (() => { const [x, , z] = wallPoint("desk"); return [x - .95, .
 const choicesOf = (turn: Turn) => arrangedAnswers(turn).map(({ route, label, detail, spot }) =>
   ({ key: route, label, detail, place: { name: spotName(spot), at: wallPoint(spot), side: "up" as const, lift: 28 } }));
 
-/** The three answers, deaf for a moment after they appear and after the first pick: Continue sits where an answer lands
- *  on the next screen, so a double click would otherwise answer unread. */
 function WallAnswers({ turn, pick }: { turn: Turn; pick: (route: string, label: string) => void }) {
-  const since = useRef<number | null>(null);
   const picked = useRef(false);
-  useEffect(() => { since.current = performance.now(); }, []);
   const choices = useMemo(() => choicesOf(turn), [turn]);
   return <RoomChoices name={questionOf(turn)} choices={choices} flag={{ label: "Claude's turn waits here", at: deskFlag }}
     onPick={(key) => {
-      if (picked.current || since.current === null || performance.now() - since.current < 400) return;
+      if (picked.current) return;
       picked.current = true;
       pick(key, choices.find((choice) => choice.key === key)!.label);
     }} />;
@@ -390,8 +387,18 @@ function TalkOpening({ card, heldOnDate, save, onScene, onCard, footer, onHeld, 
 type Threads = Record<string, readonly string[]>;
 
 function ThreadBoard({ turn }: { turn: Turn }) {
-  const [threads, setThreads] = useState<Threads>({});
-  return <div className={styles.board}><Caption turn={turn} threads={threads} onThreads={setThreads} compact /></div>;
+  const { figures, records } = evidenceOf(turn);
+  const { edits, save } = useCaseControls()!;
+  const threads = edits.links;
+  const setThreads = (links: Threads) => save({ ...edits, links });
+  const pairs = figures.flatMap(f => threads[f.id]?.includes("none") ? [[f.text, "No matching record"]]
+    : records.filter(r => threads[f.id]?.includes(r.id)).map(r => [f.text, r.text]));
+  const board = <Caption turn={turn} threads={threads} onThreads={setThreads} compact />;
+  return <div className={styles.board} data-case-task="threads">
+    {pairs.length && figures.every(f => threads[f.id]?.length) ? <details><summary>{pairs.length} linked · Review or change the evidence</summary>
+      {pairs.map(([fact, record], i) => <p key={i}>{fact} — {record}</p>)}{board}</details> : board}
+    <strong>2 · Decide the next turn</strong>
+  </div>;
 }
 
 function Caption({ turn, threads, onThreads, compact = false }: { turn: Turn; threads: Threads; onThreads: (next: Threads) => void; compact?: boolean }) {
@@ -433,7 +440,7 @@ function Caption({ turn, threads, onThreads, compact = false }: { turn: Turn; th
   function tie(recordId: string) {
     if (!holding) return;
     const current = threads[holding] ?? [];
-    onThreads({ ...threads, [holding]: current.includes(recordId) ? current.filter((id) => id !== recordId) : [...current, recordId] });
+    onThreads({ ...threads, [holding]: current.includes(recordId) ? current.filter((id) => id !== recordId) : recordId === "none" ? ["none"] : [...current.filter(id => id !== "none"), recordId] });
     setHolding(null);
   }
 
@@ -444,7 +451,7 @@ function Caption({ turn, threads, onThreads, compact = false }: { turn: Turn; th
     const at = rest.indexOf(figure.text);
     if (at < 0) continue;
     parts.push(rest.slice(0, at));
-    const tied = (threads[figure.id] ?? []).map((id) => threadOf(figure, records.find((record) => record.id === id)!));
+    const tied = (threads[figure.id] ?? []).map((id) => id === "none" ? "none" : threadOf(figure, records.find((record) => record.id === id)!));
     parts.push(<button key={figure.id} type="button" ref={(node) => { if (node) chips.current.set(figure.id, node); }} className={styles.figure}
       aria-pressed={holding === figure.id} data-held={(compact ? tied.length > 0 : tied.includes("holds")) || undefined} onClick={() => setHolding(holding === figure.id ? null : figure.id)}
       aria-label={`${figure.text}: ${holding === figure.id ? "now pick the record it came from" : "pick up a thread"}`}>{figure.text}</button>);
@@ -457,10 +464,11 @@ function Caption({ turn, threads, onThreads, compact = false }: { turn: Turn; th
       {lines.map(({ key, d, thread }) => <path key={key} d={d} data-thread={thread} />)}
     </svg>
     {/* In the conversation box the instruction is in the box's label; while a thread is held the records light up. */}
-    <p className={compact ? styles.srOnly : styles.hint} aria-live="polite">{holding
+    <p className={styles.hint} aria-live="polite">{holding
       ? `Holding a thread from “${figures.find(({ id }) => id === holding)!.text}”. Tap the record it came from.`
-      : compact ? "Tap a fact, then its record." : "Pick a figure, then the record it came from. A thread holds only if the record says the same thing for the same period."}</p>
+      : compact ? "Link each fact to all records for the same measure and period, even when values differ." : "Pick a figure, then the record it came from. A thread holds only if the record says the same thing for the same period."}</p>
     <p className={styles.claude}>“{parts}”</p>
+    {compact && holding && <button type="button" className="button button-text" onClick={() => tie("none")}>No matching record</button>}
     <ul className={styles.records} aria-label="Records on the desk">
       {records.map((record) => {
         const tied = figures.flatMap((figure) => (threads[figure.id] ?? []).includes(record.id) ? [{ figure, thread: threadOf(figure, record) }] : []);

@@ -191,13 +191,7 @@ const witnessOf = (item: Matter, id: number, name = item.witness, role = item.ro
 
 // ---- Stage 1: the hearing, by hand ---------------------------------------------------------------------------------------
 
-/** The answers, deaf for a moment after an item appears: Continue sits where the next item's first answer lands, so a
- *  double click would otherwise answer it unread. */
-function SteadyChoices({ onPick, ...rest }: Parameters<typeof RoomChoices>[0]) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => { const timer = window.setTimeout(() => setReady(true), 450); return () => window.clearTimeout(timer); }, []);
-  return <RoomChoices {...rest} onPick={(key) => { if (ready) onPick(key); }} />;
-}
+
 
 /** The board by hand: each line shows the latest answer on it, red when the record disagreed; the line the current item
  *  tests is lit. */
@@ -223,7 +217,7 @@ const hearingStory: HandStory<Matter> = {
   inRoom: false,
   custom: ({ item, pick }) => {
     const choices = answersOf(item).map(({ key, label }) => ({ key, label }));
-    return <SteadyChoices key={item.id} name={questionOf(item)} choices={choices}
+    return <RoomChoices key={item.id} name={questionOf(item)} choices={choices}
       onPick={(key) => { const answer = answersOf(item).find((choice) => choice.key === key)!; pick(answer.route, answer.label); }} />;
   },
   hints: (item) => hintsOf(item),

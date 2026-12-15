@@ -154,19 +154,19 @@ function boxFor(item: Arrival, rack: readonly RackKey[]): WorkModel["item"] {
   const evidence = evidenceOf(item, rack);
   const papers = pack.context?.({ items: [item] } as never) ?? [];
   return {
-    kind: evidence.kind, headline: evidence.headline, lines: evidence.facts, papersLabel: "More details",
+    kind: evidence.kind, headline: evidence.headline, lines: evidence.facts,
+    body: item.token && <details className="work-aid"><summary>Scope · where did this come from?</summary>
+      <dl>
+        <div><dt>Signed session</dt><dd>{item.token} · {item.scope?.join(", ") ?? "shop only"}</dd></div>
+        <div><dt>Request from {item.from}</dt><dd>{item.claimed ?? item.token} · {item.job ?? "No job number"}</dd></div>
+        <div><dt>Assistant key</dt><dd>{item.client} · {item.tool ?? "No tool specified"}</dd></div>
+      </dl>
+    </details>, papersLabel: "More details",
     papers: [{ title: "About this", text: evidence.more.map(([label, value]) => `${label}: ${value}${/[.?!…”"]$/.test(value) ? "" : "."}`).join(" ") }, ...papers.map(({ title, text }) => ({ title, text }))],
   };
 }
 
-/** The answers, deaf for a moment after they appear: "Next request" sits where an answer lands on the next screen, so a
- *  double click (or tap) would otherwise answer unread. */
-function SteadyChoices(props: Parameters<typeof RoomChoices>[0]) {
-  const since = useRef<number | null>(null);
-  useEffect(() => { since.current = performance.now(); }, []);
-  const { onPick } = props;
-  return <RoomChoices {...props} onPick={(key) => { if (since.current !== null && performance.now() - since.current >= 350) onPick(key); }} />;
-}
+
 
 /** The bench's story. The rack is folded in `scene` (called first on every render) and read by the box and the
  *  answers, so the room and the box never disagree about a key. */
@@ -186,7 +186,7 @@ function useBenchStory(): HandStory<Arrival> {
     inRoom: true,
     custom: ({ item, pick }) => {
       const choices = arranged(item.id, answersOf(item, rack.current), ({ key }) => key);
-      return <SteadyChoices key={item.id} name={questionOf(item)} choices={choices} onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
+      return <RoomChoices key={item.id} name={questionOf(item)} choices={choices} onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
     },
     // What a miss costs, on the result itself, so the day's cleanup total adds up from what the learner saw.
     resultNote: (item, route) => { const { correct, minutes } = pack.consequence(item, route as Route); return !correct && minutes ? `Cleanup: ${minutes} minutes of staff time.` : undefined; },

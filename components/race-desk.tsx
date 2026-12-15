@@ -121,6 +121,19 @@ export function RaceDesk({ onClose, onScene, progress, onHeld, currentGuide }: M
 const dayOf = (ticket: ShiftTicket<string, Reading>) => Number(/^pr(\d+)-/.exec(ticket.id)?.[1] ?? 1);
 const worse = (done: readonly HandDone<Reading>[]) => done.filter(({ item, route }) => !!pack.consequence(item, route as Route).stake).length;
 
+function KioskTimeline({ reading, route }: { reading: Reading; route: string }) {
+  const stream = route === "stream" || !!reading.streams;
+  const total = reading.total ?? reading.p95;
+  if (!total || !reading.firstToken) return null;
+  const first = stream ? (reading.streams ? reading.p95 : reading.firstToken) : total;
+  return <div data-copy>
+    <div aria-live="polite">{stream !== !!reading.streams && <small>Estimate with the same generation time</small>}
+      {([["First token", reading.firstToken], ["First visible words", first], ["Complete answer", total]] as const).map(([label, seconds]) =>
+        <div key={label}>{label} · {seconds} s<progress aria-label={label} max={total} value={seconds} style={{display:"block",width:"100%",accentColor:"var(--green-10)"}} /></div>)}
+    </div>
+  </div>;
+}
+
 function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClose, onNext, currentGuide, onHandled }: {
   shifts: ShiftState<string>; onRecorded: (state: ShiftState<string>) => void; onScene: (scene: RoomReaction | null) => void;
   progress?: (bridge: ReactNode | null, skills?: ReactNode) => ReactNode; first: boolean; stages: StageNav; onClose: () => void; onNext: () => void;
@@ -139,14 +152,15 @@ function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClo
     speaker: (reading, ticket) => { const who = speakerOf(reading); return { name: who.name, role: who.role, portrait: who.portrait, line: sayOf(reading, dayOf(ticket) === 1) }; },
     box: (reading) => {
       const evidence = evidenceOf(reading);
-      return { kind: evidence.kind, headline: evidence.headline, lines: evidence.facts, papersLabel: "More details", papers: evidence.papers };
+      return { kind: evidence.kind, headline: evidence.headline, lines: evidence.facts, papersLabel: "More details", papers: evidence.papers,
+         };
     },
     question: questionOf,
     // The answers are in the box; the room names the instrument the plan lands on.
     custom: ({ item, pick }) => {
       const choices = answersOf(item).map(({ key, label, detail }) => ({ key, label, detail }));
       const at = instrumentOf(item);
-      return <RoomChoices key={item.id} name={questionOf(item)} choices={choices} flag={{ label: instrumentName[at], at: raceFlagPoint(at) }}
+      return <RoomChoices preview={route => <KioskTimeline reading={item} route={route} />} key={item.id} name={questionOf(item)} choices={choices} flag={{ label: instrumentName[at], at: raceFlagPoint(at) }}
         onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
     },
     hints: (reading) => hints[reading.kind],

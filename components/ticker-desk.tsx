@@ -138,6 +138,21 @@ function harmReadings(moves: readonly { slip: Slip; route: Route }[]) {
 const signalKinds: readonly Concept[] = ["ping", "stop", "block-stop", "cut-short", "overloaded"];
 const textKinds: readonly Concept[] = ["whole-delta", "split-mid", "split-name"];
 
+function TapeReader({ slip }: { slip: Slip }) {
+  const [received, setReceived] = useState(false);
+  const buffer = (slip.buffer ?? "") + (received ? slip.tape : "");
+  return <details className="work-aid">
+    <summary>Step through this slice</summary>
+    <small>⏎ line break · ✂ network cut</small>
+    <button type="button" onClick={() => setReceived(!received)}>{received ? "Rewind" : "Add slice to buffer"}</button>
+    <div aria-live="polite">
+      <p>Waiting for the decoder</p><pre>{visible(buffer) || "Empty"}</pre>
+      <p>{slip.who}’s screen · {slip.sofar || "Blank"}</p>
+    </div>
+    <small>The screen keeps its last text until you release a complete event.</small>
+  </details>;
+}
+
 function TalkTicker({ shifts, onRecorded, onScene, progress, first, heldOn: heldDate, decoderOpen, stages, onClose, onNext, currentGuide, onHandled }: {
   shifts: ShiftState<string>; onRecorded: (state: ShiftState<string>) => void; onScene: (scene: RoomReaction | null) => void;
   progress?: (bridge: ReactNode | null, skills?: ReactNode) => ReactNode; first: boolean; heldOn: string | null; decoderOpen: boolean;
@@ -164,7 +179,8 @@ function TalkTicker({ shifts, onRecorded, onScene, progress, first, heldOn: held
       const fresh = familyOf(slip) === "signal" ? !metSignal && !before.some(({ item }) => familyOf(item) === "signal")
         : familyOf(slip) === "text" && !metText && before.filter(({ item }) => familyOf(item) === "text").length < 2;
       const evidence = evidenceOf(slip, fresh);
-      return { kind: evidence.kind, headline: evidence.headline, raw: evidence.raw, lines: evidence.facts, papersLabel: "More details", papers: evidence.papers };
+      return { kind: evidence.kind, headline: evidence.headline, raw: evidence.raw, lines: evidence.facts, papersLabel: "More details", papers: evidence.papers,
+        body: slip.lane === "tape" ? <TapeReader key={slip.id} slip={slip} /> : undefined };
     },
     question: questionOf,
     answers: (slip) => answersOf(slip).map(({ route, label, detail }) => ({ key: route, route, label, detail })),

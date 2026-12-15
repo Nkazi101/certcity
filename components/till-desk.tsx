@@ -9,7 +9,9 @@
 // places are marked in the room. Then they fill in the posting card one page at a time (the form Claude fills in, how
 // the check adds, and where each kind of reading goes), and month-end close runs on it beside the old importer. The
 // bookkeeping counter answers in 3D (lib/scene/till-room.ts) through RoomReaction.till; `?work=panel` keeps the older panel.
-import { useSetupDraft } from "./use-activity-draft";
+import { fingerprint } from "../lib/activity-drafts";
+import { localDate } from "../lib/shifts/engine";
+import { useActivityDraft, useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -233,36 +235,45 @@ function boxOf(item: Reading, rule = false): WorkModel["item"] {
  */
 function TillWork({ item, byHand, autoNote, onRing, onTotal, pick }: {
   item: Reading; byHand: boolean; autoNote: boolean;
-  onRing: () => void; onTotal: (figure: string, byHand: boolean) => void; pick: (route: string, label: string) => void;
+  onRing: (lines: number) => void; onTotal: (figure: string, byHand: boolean) => void; pick: (route: string, label: string) => void;
 }) {
   const [hand] = useState(byHand);
-  const [rung, setRung] = useState<readonly number[]>([]);
+  type Tape = { rung: number[]; totalled: boolean; action: string | null };
+  const [tape, save, discard] = useActivityDraft<Tape>("work-supplier-ledger", { rung: [], totalled: false, action: null },
+    value => Array.isArray(value.rung) && value.rung.every(i => Number.isInteger(i) && i >= 0 && i < item.read.length)
+      && new Set(value.rung).size === value.rung.length && typeof value.totalled === "boolean"
+      && (!value.totalled || canTotal(item, new Set(value.rung)))
+      && (value.action === null || (value.totalled && answersFor(item).some(a => a.route === value.action))),
+    fingerprint([localDate(), item.invoice, item.read, item.total, item.after, item.stop]));
+  const { rung, totalled } = tape;
   const [running, setRunning] = useState(false);
-  const [totalled, setTotalled] = useState(false);
   const timer = useRef<number | null>(null);
   useEffect(() => () => { if (timer.current !== null) window.clearInterval(timer.current); }, []);
   const keys = ringKeys(item);
   const sum = item.read.reduce((total, [, cents]) => total + cents, 0);
   const cut = item.stop === "max_tokens";
-  const total = () => { setTotalled(true); onTotal(tapeFigure(sum), hand); };
+  useEffect(() => {
+    onRing(rung.length);
+    if (totalled) onTotal(tapeFigure(sum), hand);
+  }, [onRing, onTotal, rung.length, totalled, sum, hand]);
+  const total = () => save(before => ({ ...before, totalled: true }));
   function ring(index: number) {
     if (rung.includes(index)) return;
     // Functional, so two quick presses in one render both count.
-    setRung((before) => before.includes(index) ? before : [...before, index]);
-    onRing();
+    save(before => before.rung.includes(index) ? before : { ...before, rung: [...before.rung, index] });
   }
   function run() {
     if (running) return;
     setRunning(true);
-    let next = 0;
+    let next = rung.length;
     timer.current = window.setInterval(() => {
-      if (next < keys.length) { const at = next; setRung((before) => [...before, at]); onRing(); next += 1; return; }
+      if (next < keys.length) { const at = next; save(before => ({ ...before, rung: [...before.rung, at] })); next += 1; return; }
       window.clearInterval(timer.current!); timer.current = null;
       total();
     }, Math.max(60, 600 / Math.max(1, keys.length)));
   }
   if (!totalled) return <div className={styles.check}>
-    {hand ? <p className={styles.checkLabel}>Ring up Claude&apos;s lines:</p> : null}
+    {hand ? <p className={styles.checkLabel}>Check each line</p> : null}
     {(hand || running) && <div className={styles.ringRow} role="group" aria-label="Claude's lines on the adding machine">
       {keys.map(({ index, label, cents }) => <button key={index} type="button" className={styles.ringKey} aria-pressed={rung.includes(index)}
         disabled={!hand || rung.includes(index)} onClick={() => ring(index)} aria-label={`Ring ${label}, ${tapeFigure(cents)}`}>
@@ -270,6 +281,8 @@ function TillWork({ item, byHand, autoNote, onRing, onTotal, pick }: {
       </button>)}
       {cut && <span className={styles.chip}>…the reply ends mid-line</span>}
     </div>}
+    <p className={styles.tapeLine} role="status">{rung.length} of {keys.length} lines · {rung.length ? money(rung.reduce((n, i) => n + item.read[i][1], 0)) + " so far" : "Total pending"}</p>
+    {hand && rung.length > 0 && <button className="button button-text" type="button" onClick={() => save({ rung: rung.slice(0, -1), totalled: false, action: null })}>Undo last line</button>}
     <div className={styles.checkKeys}>
       {hand
         ? <button type="button" className={styles.totalKey} disabled={!canTotal(item, new Set(rung))} onClick={total}>Total</button>
@@ -284,9 +297,12 @@ function TillWork({ item, byHand, autoNote, onRing, onTotal, pick }: {
       <span>Tape <strong>{tapeFigure(sum)}</strong></span>
       <span>Claude&apos;s total {cut ? <strong>never reached</strong> : item.total === null ? <strong>empty</strong> : <strong>{tapeFigure(item.total)}</strong>}</span>
     </p>
+    {hand && <button type="button" className="button button-text" onClick={() => save({ ...tape, action: null, totalled: false })}>Recheck lines</button>}
     <RoomChoices key={item.id} name={questionOf(item)} choices={choices}
+      submit={key => key === "post" && item.total !== null ? `Post $${tapeFigure(item.total)}` : key === "flag" ? "Send to Arturo" : "Route invoice"}
+      selection={{ value: tape.action, change: action => save({ ...tape, action }) }}
       flag={cut ? undefined : { label: "Readings come out here", at: tillPoint("printer") }}
-      onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />
+      onPick={key => { pick(key, choices.find(choice => choice.key === key)!.label); discard(); }} />
   </>;
 }
 
@@ -317,7 +333,7 @@ function TalkTill({ shifts, onRecorded, onScene, progress, first: firstDay, stag
   // Today's moves so far. TalkHand builds the scene before the box, the picker and the skills in each render, so the
   // scene callback keeps this current for them (and notes what this visit met, for stage 2).
   const today = useRef<readonly HandDone<Reading>[]>([]);
-  const onRing = useCallback(() => setTape((before) => ({ ...before, lines: before.lines + 1 })), []);
+  const onRing = useCallback((lines: number) => setTape({ lines, last: null }), []);
   const onTotal = useCallback((figure: string, hand: boolean) => {
     setTape((before) => ({ ...before, last: figure }));
     setChecked(true);

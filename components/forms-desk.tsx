@@ -40,7 +40,8 @@ import { ActionPrompt, MissionBriefing, StageGuideCard, useBriefing } from "./mi
 import { ExamOffer, Goals, heldOn, MissionHeader, Speaker, useBigDayRecord, useHandDay, useMissionData, usePlayback, useStage, workDay } from "./missions/mission-frame";
 import type { MissionDeskProps } from "./missions/desks";
 import { TalkHand } from "./missions/talk-hand";
-import type { HandStory } from "./missions/talk-hand";
+import { taskFor } from "../lib/missions/case-work";
+import type { HandStory, HandDone } from "./missions/talk-hand";
 import { Choices, Fields, TalkDay, TalkPlan, metKinds } from "./missions/plan-layouts";
 import type { PlanIssue, PlanSample, PlanSetting } from "./missions/plan-layouts";
 import { RoomChoices } from "./missions/room-answers";
@@ -133,12 +134,7 @@ export function FormsDesk({ onClose, onScene, progress, onHeld, currentGuide }: 
 
 // ---- Layout A, stage 1: the drafting table, one piece at a time --------------------------------------------------------
 
-/** Answers wait a moment after they appear, so a double click on Continue can't answer the next piece. */
-function SteadyChoices({ onPick, ...rest }: Parameters<typeof RoomChoices>[0]) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => { const timer = window.setTimeout(() => setReady(true), 450); return () => window.clearTimeout(timer); }, []);
-  return <RoomChoices {...rest} onPick={(key) => { if (ready) onPick(key); }} />;
-}
+
 
 /** Where each answer to a request of the catalog server acts: the cabinet's three windows. They are 0.9 apart, so the
  *  middle label goes the other way. */
@@ -173,6 +169,14 @@ const returningLine = (counted: number) => counted === 1 ? "New today: Ben's cat
   : counted === 3 ? "New today: helpers that sound sure without naming a record, and letters staff start themselves."
   : "More on the table: helpers' reports, requests of the catalog server, and desks starting their review.";
 
+const submission = ({ item, route, correct, edits }: HandDone<FormItem>): Shaped => {
+  const packet = edits && taskFor(pack.id,item,false);
+  if (!edits || !packet) return { item, route, correct };
+  const included = edits.included;
+  return { item, route, correct, transcript: packet.transcript !== undefined && included.includes(packet.transcript),
+    missing: packet.expected.filter(i => !included.includes(i)).map(i => packet.options[i].split(" · ")[0]) };
+};
+
 function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClose, onNext, currentGuide }: {
   shifts: ShiftState<string>; onRecorded: (state: ShiftState<string>) => void; onScene: (scene: RoomReaction | null) => void;
   progress?: (bridge: ReactNode | null, skills?: ReactNode) => ReactNode; first: boolean; stages: StageNav; onClose: () => void; onNext: () => void; currentGuide: boolean;
@@ -194,7 +198,7 @@ function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClo
     custom: ({ item, pick }) => {
       const choices = choicesOf(item);
       const flag = item.kind === "policy" ? { label: `${item.reader ?? "A reader"} is here`, at: formsPoint("reader", 2.15) } : undefined;
-      return <SteadyChoices key={item.id} name={questionOf(item)} choices={choices} flag={flag} onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
+      return <RoomChoices key={item.id} name={questionOf(item)} choices={choices} flag={flag} onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
     },
     inRoom: (item) => isCatalog(item),
     hints: (item) => hintsOf(item),
@@ -207,7 +211,7 @@ function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClo
     resultExtra: (item, route) => isCatalog(item) ? <WindowLabels item={item} route={route} /> : null,
     nextLabel: "Next piece",
     readings: (done) => {
-      const shaped: Shaped[] = done.map(({ item, route, correct }) => ({ item, route, correct }));
+      const shaped: Shaped[] = done.map(submission);
       const packet = formsScene(shaped).tokens;
       const lost = done.filter(({ item, route }) => consequence(item, route as Route).stake).length;
       // The packet gauge only while a helper's report is the latest piece: it means nothing beside a catalog request.
@@ -216,7 +220,7 @@ function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClo
         ...(lost ? [{ label: "", value: `${lost} lost or unchecked in the draft`, bad: true }] : []),
       ];
     },
-    scene: ({ done, current, reviewing }) => sceneOf(formsScene(done.map(({ item, route, correct }) => ({ item, route, correct })), null,
+    scene: ({ done, current, reviewing }) => sceneOf(formsScene(done.map(submission), null,
       { current: current?.item ?? null, reviewing })),
     next: "Write the spec",
     skills: skillCopy,

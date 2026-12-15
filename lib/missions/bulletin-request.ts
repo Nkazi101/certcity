@@ -140,13 +140,13 @@ type Words = Partial<Record<Route, string>>;
 const labelSets: Record<Family, readonly Words[]> = {
   time: [
     { both: "Yes, on both boards", inez: "Inez checks it first", cut: "No, cut it" },
-    { both: "Yes, post it", inez: "Hold it for Inez", cut: "No, leave it off" },
+    { both: "Add to draft", inez: "Hold it for Inez", cut: "No, leave it off" },
     { both: "Yes, everyone goes by it", inez: "Ask Inez to check it", cut: "Cut it from the bulletin" },
   ],
   form: [
     { both: "Yes, with its form number", inez: "Not yet: hold it for Inez", cut: "No, leave it out this week" },
-    { both: "Announce it on both boards", inez: "Hold it in Inez’s tray", cut: "Leave it out" },
-    { both: "Yes, announce it", inez: "Inez decides first", cut: "Don’t announce it" },
+    { both: "Draft it for both boards", inez: "Hold it in Inez’s tray", cut: "Leave it out" },
+    { both: "Add to draft", inez: "Inez decides first", cut: "Don’t announce it" },
   ],
   reader: [
     { vendor: "Vendors", staff: "Staff", both: "Everyone" },

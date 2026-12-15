@@ -101,12 +101,24 @@ const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
  * The box: the one thing that decides it, with at most two facts under it, in plain words; everything else is under
  * "More details". The rule a fact states shows only on the day the kind is new, then lives in the hints and the fold.
  */
+function ApprovalLedger({ write }: { write: NonNullable<AuditItem["write"]> }) {
+  return <details className="work-aid">
+    <summary>Compare the request and signatures</summary>
+    <table className="work-table"><thead><tr><th>Record</th><th>Payee</th><th>Amount</th><th>Version</th></tr></thead>
+      <tbody>{[write, ...write.signed].map((row, index) => <tr key={index}>
+        <th scope="row">{"role" in row ? row.role : "Request"}</th><td>{row.payee}</td><td>${row.amount}</td><td>{row.version}</td>
+      </tr>)}</tbody></table>
+    {!write.signed.length && <p>No signatures on file</p>}
+    {write.claim && <blockquote><strong>Letter · submitted evidence</strong><p>{write.claim}</p></blockquote>}
+  </details>;
+}
+
 function boxOf(item: AuditItem, day: number): WorkModel["item"] {
   const first = firstName(item.resident);
   const more = (papers: readonly { title: string; text: string }[]) => ({ papersLabel: "More details", papers });
   if (item.write?.run) {
     const w = item.write;
-    return { kind: `Claude's run for ${first} · four steps`, headline: `Look up the record → update the mailing address → pay $${w.amount} to ${w.payee} → email a confirmation`,
+    return { body: <ApprovalLedger write={w} />, kind: `Claude's run for ${first} · four steps`, headline: `Look up the record → update the mailing address → pay $${w.amount} to ${w.payee} → email a confirmation`,
       lines: [["Approval ledger", ledgerLine(item)], ["Can be undone", "The address change: staff can switch it back"]], ...more([
         { title: "The steps", text: `Looking up the record only reads. The address change is logged and can be switched back. The payment, for ${first}'s ${w.label}, can't be called back once it's sent. The confirmation goes only to the address on file.` },
         { title: "The two-signature rule", text: "A resident's support worker and finance both sign exactly what goes out. Neither can release a payment alone." },
@@ -118,7 +130,7 @@ function boxOf(item: AuditItem, day: number): WorkModel["item"] {
     const facts: [string, string][] = [["Approval ledger", ledgerLine(item)]];
     if (w.claim) facts.push([`Letter from ${first}`, `“${w.claim}”`]);
     else if (day <= 1) facts.push(["The rule", rule]);
-    return { kind: `Payment ${w.id} · ${first}'s record`, headline: `Version ${w.version} · $${w.amount} to ${w.payee}`, lines: facts, ...more([
+    return { body: <ApprovalLedger write={w} />, kind: `Payment ${w.id} · ${first}'s record`, headline: `Version ${w.version} · $${w.amount} to ${w.payee}`, lines: facts, ...more([
       { title: "About this payment", text: `For ${first}'s ${w.label}, record ${w.record}. Each time Claude changes a payment, it gets a new version number.` },
       ...(w.change ? [{ title: "What changed", text: w.change }] : []),
       { title: "The two-signature rule", text: `${rule} The support worker knows the resident; finance checks the money. Neither can release a payment alone.` },
@@ -202,13 +214,7 @@ function answersOf(item: AuditItem): readonly (RoomChoice & { key: Route })[] {
   });
 }
 
-/** The answers, deaf for a moment after an item appears: "Next" sits where the next item's first answer lands, so a
- *  double click or a second tap would otherwise answer it unread. */
-function SteadyChoices({ onPick, ...rest }: Parameters<typeof RoomChoices>[0]) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => { const timer = window.setTimeout(() => setReady(true), 450); return () => window.clearTimeout(timer); }, []);
-  return <RoomChoices {...rest} onPick={(key) => { if (ready) onPick(key); }} />;
-}
+
 
 /** Where to look, then the rule for the whole group (never the kind, which would name the answer). */
 function hintsOf(item: AuditItem): readonly string[] {
@@ -375,7 +381,7 @@ const floorStory: HandStory<AuditItem> = {
     const choices = answersOf(item);
     const flag = item.lookup?.payment ? { label: "The payment call", at: auditPoint("queue", .35) }
       : item.lookup ? { label: "Waiting for an answer", at: auditPoint("kiosk", .35) } : item.golive ? { label: "The go-live list", at: auditPoint("board", .45) } : undefined;
-    return <SteadyChoices key={item.id} name={questionOf(item)} choices={choices} flag={flag} onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
+    return <RoomChoices key={item.id} name={questionOf(item)} choices={choices} flag={flag} onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
   },
   hints: (item) => hintsOf(item),
   rightRule: (concept, item) => ruleOf(concept, item),

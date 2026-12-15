@@ -654,7 +654,7 @@ export type FormsScene = {
 };
 
 export const deskIndex = (desk: Desk) => desk === "Reference" ? 0 : desk === "Maps" ? 1 : 2;
-export type Shaped = { item: FormItem; route: string; correct: boolean };
+export type Shaped = { item: FormItem; route: string; correct: boolean; transcript?: boolean; missing?: string[] };
 export const windowOf = (item: FormItem, route: string): WindowId | null =>
   !isCatalog(item) ? null : route === "resource" ? "resource" : route === "tool" ? "tool" : route === "prompt" ? "prompt" : null;
 
@@ -674,10 +674,12 @@ export function formsScene(shaped: readonly Shaped[], spec?: Partial<Spec> | nul
   const draft: DraftLine[] = [];
   let tokens = 0;
   let search: FormsScene["search"] = null;
-  for (const { item, route, correct } of shaped) {
+  for (const { item, route, correct, transcript, missing } of shaped) {
     if (item.kind === "search" && item.district) search = { district: item.district, ok: correct };
-    tokens += entryTokens(item, route);
-    const line = draftLine(item, route, correct);
+    tokens += entryTokens(item, route) + (transcript && route !== "inline" ? item.logTokens ?? 0 : 0);
+    const line: DraftLine | null = missing?.length ? { text: item.worker + " · Missing " + missing.join(", "), state: "wrong" }
+      : transcript && route !== "inline" ? { text: item.worker + " · Full log attached", state: "wrong" }
+      : draftLine(item, route, correct);
     if (line) draft.push(line);
     if (isReport(item) && !correct) desks[deskIndex(item.desk)] = true;
     const window = windowOf(item, route);

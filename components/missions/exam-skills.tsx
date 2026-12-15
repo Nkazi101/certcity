@@ -35,6 +35,7 @@ export type ExamSkill = {
   plain?: readonly string[];
   /** The lesson's objective in the guide its lessons follow, and its track, for an in-place preview of the lesson. */
   lessonObjective?: string;
+  relatedLesson?: string;
   track?: TrackId;
   /** Which exam guide the code is from ("Exam guide v1.1 · Before December 7, 2026"), so nobody matches it to the wrong one. */
   guide?: string;

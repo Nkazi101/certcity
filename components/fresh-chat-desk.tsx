@@ -210,6 +210,14 @@ const benchStory: HandStory<DeskItem> = {
       place: { name: place.name, at: freshchatPoint(place.spot, .3), side: place.side, lift: place.lift } }));
     const own = groupOf(item) === "start" || item.kind === "patron-memory" || item.counter === "long-chat";
     return <RoomChoices key={item.id} name={questionOf(item)} choices={choices}
+      preview={route => {
+        const effect = {
+          instructions: "Project rule", knowledge: "Reference file", connector: "Own Drive permissions",
+          "whole-drive": "Shared access to all folders", retire: "Old material removed",
+          "fresh-chat": "Project context only", "keep-out": "No new material",
+        }[route as Route];
+        return <div data-copy>Lena · Existing conversation retained<br/>Omar and the next new desk · {effect}</div>;
+      }}
       flag={{ label: own ? "The next patron sits here" : `${firstName(librarians[item.station])}'s station tests it`, at: freshchatPoint(`screen-${item.station}`, .1) }}
       onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
   },

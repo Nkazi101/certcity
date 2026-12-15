@@ -262,13 +262,6 @@ function handScene({ done, current, reviewing, base }: { done: readonly HandDone
   });
 }
 
-/** One click answers, and the answers only take a click once the item has been on screen a moment, so a double click on
- *  the last Continue can't answer the next request unread. */
-function SteadyChoices({ onPick, ...rest }: Parameters<typeof RoomChoices>[0]) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => { const timer = window.setTimeout(() => setReady(true), 400); return () => window.clearTimeout(timer); }, []);
-  return <RoomChoices {...rest} onPick={(key) => { if (ready) onPick(key); }} />;
-}
 
 const skillCopy = { practise, rule: (concept: string) => skillRuleOf(concept as Concept) };
 
@@ -321,7 +314,7 @@ const counterStory: HandStory<Request> = {
     });
     const flag = reach.server ? { label: "This server's settings", at: cribPoint("computer", 1.75) }
       : { label: "This assistant's tools", at: cribPoint(spotOfStation(reach.station as Station), 3.75) };
-    return <SteadyChoices key={item.id} name={questionOf(item)} choices={choices} flag={flag} onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
+    return <RoomChoices key={item.id} name={questionOf(item)} choices={choices} flag={flag} onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
   },
 };
 /** The opener on a day after the first names what's new that day (TalkHand reads `returning`, not the unlock lines). */
@@ -341,6 +334,21 @@ const rackRows: readonly { id: string; name: string; prefix?: string; tools: rea
 ];
 const builtInNote: Partial<Record<ToolId, string>> = { read: "always on", grep: "searches text", glob: "finds file names", edit: "exact text", write: "whole file", bash_all: "any command" };
 const tagName = (tool: ToolId) => tool === "bash_all" ? "Bash" : tagText(tool).replace(/^./, (letter) => letter.toUpperCase());
+
+function AccessPreview({ station, on }: { station: Station; on: readonly ToolId[] }) {
+  const [filter, set] = useState("All calls");
+  const request = { counter: "Look up a repair and check part stock", parts: "Check and hold a part", triage: "Find and edit a bug, then read job status" }[station];
+  const required: Record<Station, ToolId[]> = { counter: ["get_status", "parts_lookup"], parts: ["parts_lookup", "reserve"], triage: ["read", "get_status", "grep", "edit"] };
+  const shown = tools.filter(({id,crate}) => !crate && (boardTools(station).includes(id) || fixed[station].includes(id)))
+    .filter(({id}) => filter === "New access" ? holds(on, id) && !holds(oldLoadout.boards[station], id)
+      : filter === "Still missing" ? required[station].includes(id) && !holds(on, id) : holds(on,id));
+  return <details className="work-aid"><summary>Preview {stationLabel(station)} access</summary>
+    <p>{stations.find(s => s.id === station)?.job} · {request}</p>
+    <div className="field-options">{["All calls","New access","Still missing"].map(f => <button type="button" key={f} aria-pressed={filter === f} onClick={() => set(f)}>{f}</button>)}</div>
+    <p aria-live="polite">{shown.map(t => t.plain).join(" · ") || "None"}</p>
+    <small>Server placement is set separately.</small>
+  </details>;
+}
 
 function ToolRack({ offered, on, today, locked, onToggle }: { offered: readonly ToolId[]; on: readonly ToolId[]; today: readonly ToolId[]; locked: readonly ToolId[]; onToggle: (tool: ToolId) => void }) {
   const id = useId();
@@ -522,8 +530,8 @@ function TalkBoards({ initial, configured, replay, save, onScene, onLaunch, foot
     save(draft, saved);
     setRan({ loadout: draft, result: result as CribResult });
   }
-  const boardToggles = (station: Station) => <ToolRack offered={boardTools(station)} on={draft.boards[station]} today={oldLoadout.boards[station]}
-    locked={fixed[station]} onToggle={(tool) => toggle(station, tool)} />;
+  const boardToggles = (station: Station) => <><AccessPreview key={station} station={station} on={draft.boards[station]} /><ToolRack offered={boardTools(station)} on={draft.boards[station]} today={oldLoadout.boards[station]}
+    locked={fixed[station]} onToggle={(tool) => toggle(station, tool)} /></>;
   const settings: PlanSetting[] = settingOrder.map((id) => {
     const page = pages[id];
     const server = serverOfSetting[id];

@@ -320,8 +320,8 @@ export function shotFor(moment: Moment, route: Route, id: number, assembly?: Ass
 }
 
 /** The rack before the move, as the learner sees it in the box: the capsules in the slots they sit in, nothing judged. */
-export function previewShot(moment: Moment, slots: Readonly<Record<string, string | null>>, id: number): TubeShot {
-  return { ...shotFor(moment, "hold", id, { slots, flagged: [], action: "hold" }), fly: false, claude: "idle", late: undefined, preview: true };
+export function previewShot(moment: Moment, slots: Readonly<Record<string, string | null>>, id: number, flagged: string[] = []): TubeShot {
+  return { ...shotFor(moment, "hold", id, { slots, flagged, action: "hold" }), fly: false, claude: "idle", late: undefined, preview: true };
 }
 
 /** A day step as the room shows it: the wrong exchange if there was one, else the last. */

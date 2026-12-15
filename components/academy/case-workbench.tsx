@@ -1,3 +1,7 @@
+import { useDeskWork } from "../use-desk-work";
+import { StudyLink, lessonSkill } from "../missions/study-link";
+import { CaseReplay, Transfer } from "../missions/field-work";
+import { rememberCase } from "../../lib/missions/field-notes";
 import { ArrowRight, BookOpen, Check, CircleAlert, ClipboardList, FileText, Gauge, Lightbulb, Play, RotateCcw, Terminal, Workflow } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -237,6 +241,12 @@ export function CaseWorkbench({ mission, exercise, record, speaker, onChange, on
   const retest = testedAgain && replayCasework(exercise, testedAgain, true);
   const sampleCurrent = tested === draft;
   const retestCurrent = testedAgain === draft;
+  const held = draft.close === "Staff before closure";
+  useDeskWork(mission.id === "support-pilot" ? {
+    desk: mission.id, status: sampleCurrent ? result?.passed ? "accepted" : "review" : draft.close ? "routed" : "editing",
+    marks: exercise.fields.flatMap(({ id }, index) => draft[id] == null ? [] : [index]),
+    lane: held ? draft.owner === "Staffed queue" ? 4 : 2 : 0, queue: held ? 40 : 0,
+  } : undefined);
   const sampleSections = exercise.cases.map(({ fields }) => layout.sections.findIndex((section) => section.fields.includes(fields[0])));
   const fieldsById = new Map(exercise.fields.map((field) => [field.id, field]));
   const issues = result?.checks.filter(({ passed }) => !passed).length ?? 0;
@@ -253,7 +263,7 @@ export function CaseWorkbench({ mission, exercise, record, speaker, onChange, on
   const prediction = exercise.prediction ?? { prompt: `How many of the ${exercise.cases.length} sample checks will hold?`, unit: "checks",
     tolerance: 0, actual: (shown: CaseDraft) => replayCasework(exercise, shown).checks.filter(({ passed }) => passed).length };
   // Predicting is offered from the second replay on, so the first screen holds only the choices and the Run button.
-  const askPrediction = !sampleCurrent && !!tested;
+  const askPrediction = !sampleCurrent && (mission.id === "support-pilot" ? draft.candidate != null && draft.close != null : !!tested);
   // After three failed runs on one field with no hint opened, Run asks for a hint first.
   const stuck = result ? failingFields(result).find((field) => (mastery.failures[field] ?? 0) >= 3 && !mastery.hints[field]) : undefined;
   const stuckField = stuck ? fieldsById.get(stuck) : undefined;
@@ -427,21 +437,45 @@ export function CaseWorkbench({ mission, exercise, record, speaker, onChange, on
       return;
     }
     setSaved(true);
+    if (mission.id === "support-pilot") rememberCase(mission.id, { concept: "trial", caseName: "Support pilot",
+      choice: "Candidate " + draft.candidate + " · " + draft.close, outcome: "Owner · " + draft.owner });
     onChange();
     onSaved();
   }
 
+  const pilot = mission.id === "support-pilot";
+  // All three decisions map to one exam objective. Teach the part at hand
+  // without changing the objective or linking to a different study guide.
+  const sectionField = fieldsById.get(layout.sections[activeSection]?.fields[0]) ?? exercise.fields[0];
+  const skillNames: Record<string, string> = {
+    candidate: "Measure cost and latency with review",
+    close: "Design a dispute review process",
+    stop: "Define a rollout stop rule",
+  };
+  const [expanded, expand] = useState(false);
   const surfaceResult = judging ? null : result;
-  return <GlossaryScope track={mission.track as TrackId}><section className={`casework ${styles.workbench}`} data-workstyle={exercise.view} data-surface={layout.kind} aria-labelledby={id + "-title"}>
-    <header className="casework-header">
-      <span className="casework-icon"><Icon size={21} aria-hidden="true" /></span>
-      <div><h3 id={id + "-title"}>{exercise.station}</h3></div>
-    </header>
-    {/* Where you are first, in plain words; what broke and what success looks like sit one tap away. */}
-    <MissionOrientation missionId={mission.id} fallback={brief?.problem ?? exercise.task} />
-    {brief && <WorkstationDirections brief={brief} showProblem collapsed />}
-    <Prebrief prebrief={exercise.prebrief} />
-
+  return <GlossaryScope track={mission.track as TrackId}><section className={`casework ${styles.workbench}`} data-pilot={pilot || undefined} data-expanded={pilot && expanded || undefined} data-workstyle={exercise.view} data-surface={layout.kind} aria-label={pilot ? exercise.station : undefined} aria-labelledby={pilot ? undefined : id + "-title"}>
+    {pilot ? <>
+      <div className={styles.pilotBar}>
+        <StudyLink skill={{ ...lessonSkill(mission.track, sectionField.objective, sectionField.label),
+          name: skillNames[sectionField.id] ?? sectionField.label, rule: sectionField.hints.concept }} />
+        <button type="button" className="button button-text" onClick={() => expand(!expanded)}>{expanded ? "Show room" : "Expand"}</button>
+      </div>
+      <details className={styles.context}><summary>Pilot brief and exam terms</summary>
+        <MissionOrientation missionId={mission.id} fallback={exercise.task} />
+        {brief && <WorkstationDirections brief={brief} showProblem collapsed />}
+        <Prebrief prebrief={exercise.prebrief} />
+      </details>
+      {saved && <Transfer assignment={mission.id} />}
+    </> : <>
+      <header className="casework-header">
+        <span className="casework-icon"><Icon size={21} aria-hidden="true" /></span>
+        <div><h3 id={id + "-title"}>{exercise.station}</h3></div>
+      </header>
+      <MissionOrientation missionId={mission.id} fallback={brief?.problem ?? exercise.task} />
+      {brief && <WorkstationDirections brief={brief} showProblem collapsed />}
+      <Prebrief prebrief={exercise.prebrief} />
+    </>}
     <section className="casework-panel casework-controls" aria-label={edit} ref={workbench}>
       {capacity && layout.kind !== "incident" && <Capacity value={capacity} />}
       <CaseSurface missionId={mission.id} active={activeSection} onSelectSection={setActiveSection} cycle={mastery.cycle}
@@ -456,10 +490,15 @@ export function CaseWorkbench({ mission, exercise, record, speaker, onChange, on
         {judging && <p className={styles.runStatus} data-state="stale" role="status">Read what happened in the replay, then mark each check.</p>}
         {askPrediction && !stuckField && <label className={styles.predict}>
           <span>Predict first <small>(optional)</small> · {prediction.prompt}</span>
-          <span className="casework-number"><input type="number" inputMode="numeric" value={guess} aria-label={`${prediction.prompt} (${prediction.unit})`}
+          <span className="casework-number"><input type="number" step="any" inputMode="decimal" value={guess} aria-label={`${prediction.prompt} (${prediction.unit})`}
             onChange={(event) => setGuess(event.currentTarget.value)} /><span>{prediction.unit}</span></span>
         </label>}
-        {stuckField ? <button type="button" className="button button-primary" onClick={() => {
+        {pilot && unset ? <button type="button" className="button button-outline" onClick={() => {
+          const missing = exercise.fields.find(field => draft[field.id] == null);
+          if (!missing) return;
+          setActiveSection(layout.sections.findIndex(section => section.fields.includes(missing.id)));
+          requestAnimationFrame(() => workbench.current?.querySelector<HTMLElement>(`[data-field="${missing.id}"] :is(input,select,button)`)?.focus());
+        }}>Still needed · {exercise.fields.find(field => draft[field.id] == null)?.label}</button> : stuckField ? <button type="button" className="button button-primary" onClick={() => {
           openHint(stuckField.id, 1);
           output.current?.focus();
         }}><Lightbulb size={16} aria-hidden="true" />Open a hint for {stuckField.label}</button>
@@ -488,6 +527,7 @@ export function CaseWorkbench({ mission, exercise, record, speaker, onChange, on
 
     {result && <section className="casework-results" aria-labelledby={id + "-results"}>
       <h4 id={id + "-results"} tabIndex={-1} ref={output}>{judging ? "Judge the replay" : "Replay results"}</h4>
+      {mission.id === "support-pilot" && <CaseReplay assignment={mission.id} />}
       {forecast && <p className={styles.forecast} data-matched={forecast.matched}>
         You predicted {forecast.predicted} {prediction.unit} · the replay shows {forecast.actual}.
       </p>}

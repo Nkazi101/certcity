@@ -2973,3 +2973,122 @@ html[data-restoring~="route"] .world-message.restore-status {
   .city-inspector .place-detail { min-height: 0; }
   .mission-journal .dialog-header { position: static; }
 }
+
+[data-room-label][data-crowded] { visibility: hidden; }
+.game-world [data-shift-panel][data-dock="talk"]:has([data-expanded], [data-world-work], [data-room-answers]) { max-height: min(82dvh, 780px); }
+.game-world [data-shift-panel][data-dock="talk"]:has([data-expanded="true"]) {
+  width: min(830px, 100%); left: 50%; transform: translateX(-50%); bottom: 0;
+  max-height: 96dvh; box-shadow: 0 0 0 110vmax rgb(12 26 23 / 62%);
+}
+
+/* The work sheet uses the room's paper and ink palette. Keep long record IDs readable. */
+.work-aid, .decision-actions {
+  min-width: 0; background: var(--stone-2); border: 1px solid var(--stone-5);
+  color: var(--stone-12); border-radius: var(--r-md); padding: 8px 12px;
+  font-size: var(--fs-2); line-height: 1.45; overflow-wrap: anywhere;
+}
+.work-aid summary { cursor: pointer; font-weight: 600; color: var(--green-11); min-height: 44px; padding: 11px 0; }
+.work-aid { padding-block: 0; }
+.work-aid[open] { padding-bottom: 12px; }
+.work-aid p { margin: 6px 0; }
+.work-aid pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.work-aid small, .related-shift { display: block; color: var(--stone-11); margin: 5px 0; font-size: var(--fs-1); }
+.work-aid button, .decision-actions button { padding: 8px 12px; min-height: 44px; max-width: 100%; white-space: normal; }
+.work-aid button { background: var(--stone-1); color: var(--stone-12); border: 1px solid var(--stone-6); border-radius: var(--r-sm); text-align: left; }
+.work-aid button:hover, .work-aid button[aria-pressed=true], [data-shift-panel] [data-route][aria-pressed=true] { border-color: var(--green-9); background: var(--green-3); color: var(--green-11); }
+.field-options, .decision-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-block: 6px; }
+.decision-actions strong { flex: 1 1 120px; }
+.compare-grid, .draft-pages { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); gap: 6px; margin: 8px 0; }
+.compare-grid > div, .draft-pages section { border-inline-start: 2px solid var(--gold-9); background: var(--stone-1); padding: 8px; min-width: 0; }
+.compare-grid dt { font-size: var(--fs-1); color: var(--stone-11); font-weight: 600; }
+.compare-grid dd { margin: 4px 0; white-space: pre-line; }
+.draft-tabs { display: none; }
+.timing-strip { display: grid; grid-template-columns: repeat(25,1fr); gap: 2px; }
+.timing-strip i { height: 10px; background: var(--green-9); }
+.timing-strip i[data-slow=true] { background: var(--gold-9); border-radius: 50%; }
+@media (max-width: 700px) {
+  .draft-tabs { display: flex; gap: 4px; }
+  .draft-pages [data-current=false] { display: none; }
+}
+.work-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; text-align: start; }
+.work-table th, .work-table td { padding: 6px; text-align: start; vertical-align: top; border-bottom: 1px solid var(--stone-5); overflow-wrap: anywhere; }
+
+/* Active work. The camera and its projected controls share exactly the same rectangle.
+   The briefing, exam and city navigation keep their independent layouts. */
+.game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) {
+  --desk-width: clamp(360px, 29vw, 400px);
+}
+.game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .world-hud { inset:12px auto auto 12px; }
+.game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .world-hud .header-content {
+  display:flex; align-items:center; flex-direction:row-reverse; gap:6px; min-height:0;
+}
+.game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .world-hud :is(.wordmark,.certification-nav,#places-toggle) { display:none; }
+.game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .world-hud .district-switcher { max-width:min(45vw,230px); }
+.game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .world-hud :is(.main-nav,.world-title) { height:44px; min-height:44px; }
+.game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .world-hud .nav-button { min-height:44px; }
+.game-shell:has([data-shift-panel] [data-expanded=true], [data-shift-panel][data-expanded=true], [data-pilot][data-expanded=true]) .world-hud { visibility:hidden; }
+.game-shell .game-world:has([data-case-desk]) :is(.camera-hud,.city-status-hud,.map-marker) { display:none; }
+.game-shell .game-world [data-shift-panel][data-dock="talk"]:has([data-case-desk]) > header { display:none; }
+.game-shell .game-world [data-shift-panel]:is([data-case-desk],:has([data-case-desk], [data-plan-desk])) {
+  inset:0 0 0 auto; width:var(--desk-width); height:auto; max-height:none;
+  border-radius:0; transform:none; animation:none; background:var(--stone-1); box-shadow:-2px 0 14px #231f161a;
+}
+.game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .game-world .world-scene:is([data-scene="mission"],[data-scene="depot"]) {
+  inset:0 var(--desk-width) 0 0; width:auto; height:auto; transform:none; transition:none;
+}
+.game-shell .game-world:has([data-case-desk]) [data-room-label][data-label]:not([data-open]) { display:none; }
+.game-shell .game-world:has([data-case-desk]) .world-markers:has([data-label][data-open]) [data-flag] { display:none; }
+.game-shell .game-world [data-shift-panel][data-dock="talk"]:has([data-case-desk][data-review]) {
+  inset:auto 16px 16px auto; max-height:calc(100dvh - 32px); border-radius:var(--r-md); box-shadow:var(--lift-2);
+}
+.game-shell .game-world:has([data-case-desk][data-review]) .world-scene[data-scene] { right:0; }
+@media(max-width:700px) {
+  .game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .world-hud { inset:6px 6px auto; }
+  .game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .world-hud .header-content { justify-content:flex-end; }
+  .game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .world-hud .district-switcher { max-width:calc(100% - 192px); }
+  .game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .world-hud .city-utility-actions { height:44px; }
+  .game-shell .game-world [data-shift-panel]:is([data-case-desk],:has([data-case-desk], [data-plan-desk])) {
+    inset:auto 0 0; width:100%; max-height:60dvh; border-radius:16px 16px 0 0;
+  }
+  .game-shell .game-world [data-shift-panel][data-dock="talk"]:has([data-case-desk][data-review]),
+  .game-shell .game-world [data-shift-panel][data-case-desk][data-review] {
+    inset:auto 0 0; max-height:32dvh; border-radius:16px 16px 0 0;
+  }
+  .game-shell:has([data-case-desk], [data-plan-desk], [data-pilot]) .game-world .world-scene[data-scene] {
+    inset:0 0 var(--desk-bottom, 60dvh);
+  }
+}
+@media(max-height:590px) and (max-width:700px) {
+  .game-shell .game-world [data-shift-panel]:is([data-case-desk],:has([data-case-desk], [data-plan-desk])) { max-height:60dvh; }
+  .game-shell .game-world [data-shift-panel]:has([data-case-desk][data-review]) { max-height:55dvh; }
+}
+.game-shell .game-world [data-shift-panel][data-dock]:is([data-expanded=true],:has([data-expanded=true])) {
+  inset:0; margin:auto; width:min(820px,100%); max-height:none; height:100%; border-radius:0;
+  box-shadow:0 0 0 110vmax rgb(12 26 23 / 62%);
+}
+.game-shell:has([data-plan-desk]) { --desk-width:min(525px, 56vw); }
+.game-shell:has([data-pilot]) { --desk-width:min(490px, 55vw); }
+.game-shell:has([data-pilot]) .world-markers { visibility:hidden; }
+.game-shell .game-world:has([data-plan-desk]) .map-marker { display:none; }
+.game-shell .game-world [data-shift-panel][data-dock="talk"]:has([data-plan-desk]) { max-height:100dvh; }
+.game-shell .conversation-dialog--station:has([data-pilot]) {
+  inset:0 0 0 auto; width:var(--desk-width); max-width:none; max-height:none; height:100%; border-radius:0;
+}
+.game-shell .conversation-dialog--station:has([data-pilot])::backdrop { background:transparent; }
+.game-shell [data-pilot] :is(.case-review,.case-lanes,.case-object-sources,.casework-controls) { grid-template-columns:minmax(0,1fr); }
+.game-shell [data-pilot] .case-surface-card { border:0; background:transparent; padding:0; }
+.game-shell [data-pilot] .case-surface-card > h4 { display:none; }
+@media(max-width:700px) {
+  .game-shell .game-world [data-shift-panel][data-dock="talk"]:has([data-plan-desk]):not(:has([data-expanded])) { max-height:64dvh; }
+  .game-shell .conversation-dialog--station:has([data-pilot]) { inset:auto 0 0; width:100%; height:60dvh; border-radius:16px 16px 0 0; }
+}
+.game-shell .conversation-dialog--station:has([data-pilot][data-expanded=true]) { inset:0; margin:auto; width:min(860px,100%); height:100%; border-radius:0; }
+
+/* Use the station's existing anchor when a trade has no more specific pin. */
+.game-shell .game-world:has([data-case-desk]:not([data-review],[data-expanded])) .world-markers:not(:has([data-flag],[data-label][data-open])) .map-marker[data-inspect]:not([hidden]) {
+  display:inline-flex; visibility:visible; min-height:44px; background:var(--stone-1); color:var(--green-11);
+  border:1px solid var(--green-9); animation:none;
+}
+.game-shell .game-world:has([data-expanded=true]) .world-markers { visibility:hidden; }
+.game-shell .game-world:has([data-case-desk]) [data-flag] button { min-height:44px; }
+.game-shell .game-world:has([data-case-desk]) [data-flag] button::after { animation:none; }

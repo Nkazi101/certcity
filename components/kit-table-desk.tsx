@@ -163,15 +163,11 @@ const watchAt: Record<Route, string> = {
   deep: "Watch the board over the readers: today's run is boxed in its spot check.",
   redo: "Watch the Back to Claude laptop, at the prep table's right end.",
 };
-/** The answers, deaf for a moment after they appear: Continue sits where an answer lands on the next screen, so a double
- *  click would otherwise answer unread. */
 function SteadyChoices(props: Parameters<typeof RoomChoices>[0]) {
-  const since = useRef<number | null>(null);
   const picked = useRef(false);
-  useEffect(() => { since.current = performance.now(); }, []);
   const { onPick } = props;
   return <RoomChoices {...props} onPick={(key) => {
-    if (picked.current || since.current === null || performance.now() - since.current < 400) return;
+    if (picked.current) return;
     picked.current = true;
     onPick(key);
   }} />;
@@ -218,7 +214,11 @@ function TalkTable({ shifts, onRecorded, onScene, progress, first, heldOn: heldD
     custom: ({ item, pick }) => {
       const choices = answersOf(item).map(({ route, label, detail }) => ({ key: route, label, detail,
         place: { name: placeName(route), at: kitPoint(placeFor(route).spot), ...(askOf(item) === "handoff" && route === "redo" ? { side: "down" as const, lift: 52 } : markerAt[route]) } }));
-      return <SteadyChoices key={item.id} name={questionOf(item)} choices={choices} flag={{ label: "On the pile", at: kitPoint("pile", .15) }}
+      return <SteadyChoices key={item.id} preview={route =>
+        ["kit","catalog","handoff","ideas"].includes(route) && <div data-copy>
+          {item.title} · {item.format}<br/>{route === "catalog" ? "Importer expects a JSON list with program IDs." : route === "kit" ? "Staff need an editable document." :
+            route === "handoff" ? "Available to new project chats." : "Held for brainstorming."}
+        </div>} name={questionOf(item)} choices={choices} flag={{ label: "On the pile", at: kitPoint("pile", .15) }}
         onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
     },
     hints: (piece) => hintsOf(piece),

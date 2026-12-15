@@ -164,10 +164,22 @@ const people: Record<string, { role: string; portrait?: string }> = {
 const roleOf = (name: string) => people[name]?.role ?? "Engineer";
 
 /** The box: the change, the session or the comment as the one large thing, two facts, the rest under "More details". */
+function ChangePlan({ task, selected }: { task: Task; selected: string }) {
+  const route = answersOf(task).find(a => a.route === selected);
+  if (!route) return null;
+  return <div data-copy>
+    <code>{task.where ?? task.session ?? task.id}</code>
+    {task.known && <p>Verified so far · {task.known}</p>}
+    {route.beat === "split" && task.next && <p>First stage · {task.next.title} · {task.next.where}</p>}
+    <p>{route.minutes} min · {route.detail}</p>
+  </div>;
+}
+
 function boxOf(task: Task): WorkModel["item"] {
   const kind = task.kind === "vague-feedback" ? "Review comment" : task.session ? `Session · ${task.session}` : "The change";
   const headline = task.kind === "vague-feedback" ? `“${task.comment}”` : task.headline ?? task.title;
   return { kind, headline, lines: task.facts, papersLabel: "More details",
+
     papers: [...task.papers.map(({ title, text }) => ({ title, text })), { title: "The task", text: `${task.id} · ${task.title}${task.session ? ` · session ${task.session}` : ""}${task.comment && task.where ? ` · ${task.where}` : ""}` }] };
 }
 
@@ -307,6 +319,7 @@ function TalkTonight({ shifts, onRecorded, onScene, progress, first, stages, onC
     box: (task) => boxOf(task),
     question: (task) => questions[task.kind],
     // Every answer keeps its minutes on the wall; the order is shuffled per task, so a place never gives it away.
+    preview: (task, route) => <ChangePlan task={task} selected={route} />,
     answers: (task) => arranged(task.id, answersOf(task), ({ route }) => route)
       .map(({ route, label, detail, minutes }) => ({ key: route, route, label, detail: priced(detail, minutes) })),
     hints: (task) => task.hints ?? hints[task.kind],

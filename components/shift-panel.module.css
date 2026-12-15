@@ -212,3 +212,25 @@
 .bridge strong { display: block; font-size: var(--fs-2); }
 .bridge small { display: block; margin-top: 2px; font-size: var(--fs-1); color: var(--ink-muted); line-height: 1.35; }
 .bridge :global(.button) { min-height: 44px; }
+.shift[data-case-desk] .header { align-items:center; padding:4px 12px; }
+.shift[data-case-desk] .kicker { display:none; }
+.shift[data-case-desk] .header h2 { font:550 var(--fs-3)/1.25 var(--display); }
+.shift[data-case-desk] .meter { margin:0; background:none; white-space:normal; }
+.shift[data-case-desk] .body { padding:10px 14px 16px; gap:10px; }
+.shift[data-case-desk] .parcel { background:var(--stone-2); border:1px solid var(--stone-6); border-left:3px solid var(--gold-9); border-radius:4px; }
+.shift[data-case-desk] .customer { border:0; padding:0; background:none; gap:4px; }
+.shift[data-case-desk] .customer p { font:400 var(--fs-2)/1.4 var(--sans); }
+.shift[data-case-desk] .chute { min-height:44px; padding:7px 9px; }
+.study { padding:0 14px; }
+.shift[data-review] .outcome { background:transparent; padding:0; border:none; gap:6px; }
+.shift[data-review] summary { min-height:44px; cursor:pointer; padding:10px 0; color:var(--green-11); }
+.shift[data-review] .outcome > :global(.button-primary) { order:-1; justify-self:start; }
+.shift[data-review] .outcome .outcomeHead { order:-2; }
+.shift[data-case-desk] .parcel dl { font:400 var(--fs-2)/1.35 var(--sans); }
+.shift[data-case-desk] .parcel dl dt { min-width:85px; }
+.shift[data-case-desk] .parcelId { font:600 var(--fs-2)/1.4 var(--mono); }
+
+.shift[data-case-desk] .chute[aria-pressed=true] { box-shadow:inset 3px 0 var(--green-9); }
+@media(hover:none) {
+  .shift[data-case-desk] .chute[aria-pressed=false]:hover { background:white; border-color:var(--stone-6); }
+}

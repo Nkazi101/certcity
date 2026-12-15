@@ -610,20 +610,6 @@
    later stage, the day's end) never shows, whatever is left in the room's marker layer. */
 :global(.game-world):not(:has([data-shift-panel] [data-room-answers])) .place[data-room-label] { display: none; }
 
-/* The lowered sheet (TalkWork, phones only): after a move the box drops to one line so the room shows what the move did. */
-.loweredLine { display: none; }
-@media (max-width: 700px) {
-  .talk[data-lowered] { gap: var(--sp-2); padding-top: var(--sp-2); padding-bottom: var(--sp-3); }
-  .talk[data-lowered] > :not(.review) { display: none; }
-  .talk[data-lowered] .review { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
-  .talk[data-lowered] .review > :not(.loweredLine):not(:global(.button)) { display: none; }
-  .talk[data-lowered] .review > :global(.button) { margin-left: auto; }
-  .talk[data-lowered] .loweredLine { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); flex: 1 1 12rem; min-width: 0; margin: 0; font-size: var(--fs-1); color: var(--stone-11); }
-  .loweredLine strong { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-2); color: var(--signal-11); }
-  .loweredLine strong[data-correct="true"] { color: var(--green-11); }
-  .loweredLine .textAction { min-height: 32px; padding: 0; }
-}
-
 /* Phone, before a move (2026-11-29: the stage-1 sheet scrolled 629/534 and hid the third answer). Everything a move needs
    fits the sheet: tighter gaps, the person a caption with a shorter line, the facts in small type, "More details" folded
    in the slip with the evidence (above the question, as on every width), and the skill line under the question on one line. */
@@ -658,8 +644,6 @@
 /* An opened "More details" scrolls in its own space past a few lines, so the question and answers stay in the box. */
 .papersBody { max-height: min(40vh, 320px); overflow-y: auto; overscroll-behavior: contain; }
 .papers[data-facts] .papersBody > dl { margin: var(--sp-1) 0 0; font-size: var(--fs-1); }
-/* Phone, last resort after folding the facts: the evidence keeps its own scroll so the first answer stays in view. */
-.talk[data-fold] .slipBody, .talk[data-fold] .slip:not(:has(.slipBody)) .slipHeadline { max-height: var(--evidence-cap, 40vh); overflow-y: auto; overscroll-behavior: contain; }
 /* Room labels slide back on screen and above the work sheet (room-held.tsx sets --clamp-x/y on the place). */
 .placeName, .flagMarker, .placeMarker { translate: var(--clamp-x, 0px) var(--clamp-y, 0px); }
 /* The picked answer's place, held lit while its result is read. */
@@ -686,7 +670,7 @@
 .talk .slip { background: var(--stone-2); border-color: var(--stone-5); border-left: 3px solid var(--gold-9); padding: 10px 12px; }
 .talk .question { font-size: var(--fs-3); line-height: 1.4; }
 .talk .intro { color: var(--green-11); font-size: var(--fs-2); }
-.talk[data-review]:not([data-lowered]) .line { font-size: var(--fs-3); }
+.talk[data-review] .line { font-size: var(--fs-3); }
 @media (pointer: coarse), (max-width: 700px) {
   .talk .talkTop :is(button, summary), .talk .textAction, .talk .slip summary, .talk .ask button { min-height: 44px; }
   .talk .talkTop :is(.close,.back) { min-width: 44px; }
@@ -701,3 +685,95 @@
   .talk:not([data-review]) .talkTop { gap: 3px; }
   .talk:not([data-review]) .talkTitle { font-size: 14px; }
 }
+
+.talk[data-expanded] { align-content: start; min-height: 90dvh; }
+.talk .review:focus { outline-offset: -2px; }
+.talk .review > :global(.work-aid) { justify-self: stretch; }
+.talk .talkTop .textAction { padding-inline: 8px; min-height: 44px; }
+.talk .talkTop .textAction[aria-pressed] { border-radius: var(--r-sm); background: var(--stone-3); }
+.talk .movesCompact > button { scroll-margin-block: 10px; min-height: 44px; }
+.talk .slip dl > div { min-width: 0; }
+@media (max-width: 700px) {
+  .talk .talkTop .textAction[aria-pressed] { margin-inline-start: auto; }
+  .talk .talkTitle { max-width: 45vw; }
+}
+
+/* The record stays together on narrow work surfaces. */
+[data-case-desk] .slip {
+  display:grid; gap:6px; border:0; border-radius:2px; border-left:3px solid var(--gold-9);
+  background:var(--stone-2); padding:10px 12px; min-width:0;
+}
+[data-case-desk] .slipHeadline { font:550 var(--fs-3)/1.35 var(--display); white-space:pre-line; }
+[data-case-desk] .slipKind { font-size:var(--fs-1); color:var(--stone-11); }
+[data-case-desk] .slip dl { line-height:1.4; gap:5px 12px; }
+[data-case-desk] .slip dl:empty { display:none; }
+[data-case-desk] .papersBody { max-height:none; overflow:visible; }
+[data-case-desk] .papers summary { padding:5px 0; font-size:var(--fs-2); min-height:30px; }
+[data-case-desk] .papers:only-child { margin:0; }
+[data-case-desk] .slipBody { overflow-wrap:anywhere; }
+[data-case-desk] .movesCompact button { animation:none; }
+@media (hover:none) {
+  [data-case-desk] .movesCompact button[data-answer][aria-pressed=false]:hover { background:var(--stone-1); border-color:var(--stone-6); }
+}
+.talk:has([data-plan-desk]) { gap:10px; padding:12px 16px; }
+.talk [data-plan-desk] { margin:0; flex-wrap:wrap; gap:4px 10px; }
+.talk [data-plan-desk] > [data-study] { order:2; flex-basis:100%; }
+.talk:has([data-plan-desk]) .introRow { grid-template-columns:40px minmax(0,1fr); gap:10px; }
+.talk:has([data-plan-desk]) .line { font:400 var(--fs-2)/1.4 var(--sans); }
+.talk:has([data-plan-desk]) .talkPortrait { width:40px; height:46px; }
+.talk:has([data-plan-desk]) .question { font-size:var(--fs-3); }
+.talk:has([data-plan-desk]) .options { grid-template-columns:minmax(0,1fr); }
+
+/* Keep the original proportions of each record when reading it across the desk. */
+[data-case-desk] .slip { grid-template-columns:minmax(0, 1fr); font-variant-numeric:tabular-nums; }
+[data-case-desk] .slip :is(dt, dd, pre) { min-width:0; overflow-wrap:anywhere; }
+[data-case-desk] .slipKind:empty { display:none; }
+[data-case-desk] .readings span { white-space:normal; }
+[data-case-desk] .slip :global(.work-aid) { margin:0; }
+[data-case-desk] .slip :global(.work-aid) summary { padding-block:10px; }
+[data-case-desk] .slipBody:has(> :global(.work-aid):only-child) { order:1; }
+[data-case-desk] .slipBody:empty { display:none; }
+:is([data-case-desk=enrollment-table], [data-case-desk=notice-pilot], [data-case-desk=reference-project], [data-case-desk=printworks]) .slip {
+  background:#fffef7; box-shadow:0 1px 3px #40331a26; border:1px solid #dbd7c6;
+}
+:is([data-case-desk=enrollment-table], [data-case-desk=notice-pilot], [data-case-desk=reference-project]) .slip > dl {
+  border-top:1px solid #d1d8d1; padding-top:6px;
+}
+:is([data-case-desk=billing-audit], [data-case-desk=market-close], [data-case-desk=control-audit], [data-case-desk=market-scales], [data-case-desk=supplier-ledger]) .slip {
+  border:0; background:#f7f4e8; border-block:1px dashed #a69c83;
+}
+:is([data-case-desk=billing-audit], [data-case-desk=market-close], [data-case-desk=control-audit], [data-case-desk=supplier-ledger]) .slip > dl {
+  grid-template-columns:minmax(0, 1fr) minmax(0,1fr); gap:0;
+}
+:is([data-case-desk=billing-audit], [data-case-desk=market-close], [data-case-desk=control-audit], [data-case-desk=supplier-ledger]) .slip > dl :is(dt, dd) {
+  padding-block:4px; border-bottom:1px solid #ded8c4;
+}
+:is([data-case-desk=billing-audit], [data-case-desk=market-close], [data-case-desk=control-audit], [data-case-desk=supplier-ledger]) .slip > dl dd {
+  text-align:end; padding-left:6px; font-weight:600;
+}
+:is([data-case-desk=proof-stream], [data-case-desk=arena-engine], [data-case-desk=stadium-breakers], [data-case-desk=fleet-console], [data-case-desk=release-yard]) .slipHeadline[data-raw] {
+  background:#20312f; color:#f2f6ec; padding:10px; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55;
+}
+:is([data-case-desk=night-freight], [data-case-desk=permit-intake], [data-case-desk=room-booking], [data-case-desk=tenant-keys]) .slip {
+  border-color:#526e7a; background:#eef2ef;
+}
+:is([data-case-desk=archive-search], [data-case-desk=archive-index], [data-case-desk=catalog-forms], [data-case-desk=central-library]) .slip {
+  border:none; border-top:3px double #aa936b; background:#f7f1e5;
+}
+[data-case-desk] .readings { white-space:normal; flex-wrap:wrap; gap:4px 8px; }
+[data-case-desk=permit-intake] .slip:not(:has(.slipHeadline,.slipBody,dt)) {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; padding:5px 10px;
+}
+[data-case-desk=enrollment-table] .slip > dl { grid-template-columns:minmax(0,1fr); gap:3px; }
+[data-case-desk=enrollment-table] .slip > dl dt { font-size:var(--fs-1); font-weight:600; }
+[data-case-desk=enrollment-table] .slip > dl dd { margin:0; }
+
+.answerConfirm > [data-copy], .answerConfirm > details {
+  flex: 1 0 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  padding-block: 6px;
+}
+.answerConfirm [data-copy] code { white-space: pre-wrap; }
+.answerConfirm button:disabled { opacity: .52; cursor: not-allowed; }

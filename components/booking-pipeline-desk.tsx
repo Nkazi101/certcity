@@ -153,15 +153,10 @@ function placeOf(route: Route): Place {
     default: return { name: "Sara's desk", at: pipelinePoint("sara", 1.5), side: "up", lift: 34 };
   }
 }
-/** The last pick's time, across remounts: a double click (or a click carried onto the next booking's answers) counts once. */
-let lastPickAt = 0;
 function GuardedChoices({ booking, details, pick }: { booking: Booking; details: boolean; pick: (route: string, label: string) => void }) {
   const choices = arrangedAnswers(booking, details).map(({ route, label, detail }) => ({ key: route, label, detail, place: placeOf(route) }));
   const flag = groupOf(booking) === "times" ? { label: "Comes in here", at: pipelinePoint("lookup", 1.75) } : { label: "Comes in here", at: pipelinePoint("request", 1.05) };
   return <RoomChoices name={questionOf(booking)} choices={choices} flag={flag} onPick={(key) => {
-    const now = Date.now();
-    if (now - lastPickAt < 400) return;
-    lastPickAt = now;
     pick(key, choices.find((choice) => choice.key === key)!.label);
   }} />;
 }
@@ -174,7 +169,12 @@ const floorStory: HandStory<Booking> = {
   unit: { one: "booking", many: "bookings" },
   conceptOf: (booking) => booking.kind,
   speaker: (booking) => { const who = speakerOf(booking); return { name: who.name, role: who.role, portrait: who.portrait, line: sayOf(booking) }; },
-  box: (booking) => { const evidence = evidenceOf(booking); return { id: booking.id, kind: evidence.kind, headline: evidence.headline, raw: evidence.raw, lines: evidence.facts, papersLabel: "More details", papers: evidence.papers }; },
+  box: (booking) => { const evidence = evidenceOf(booking); return { id: booking.id, body: <details className="work-aid">
+      <summary>Booking receipt · no confirmed write yet</summary>
+      <ol><li>Requested · {booking.ask}</li><li>Insurance · {booking.insurance || "No record"}</li>
+        <li>Key holder · {booking.keyHolder || "Unconfirmed"}</li><li>Calendar check · {booking.calendar || "Pending"}</li>
+        <li>Reservation · awaiting a successful write</li></ol>
+    </details>, kind: evidence.kind, headline: evidence.headline, raw: evidence.raw, lines: evidence.facts, papersLabel: "More details", papers: evidence.papers }; },
   question: questionOf,
   inRoom: true,
   hints: hintsOf,

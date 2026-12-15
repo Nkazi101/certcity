@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { goalLabels } from "../lib/missions/kit";
 import type { AnyPack, DayResult, DayStep } from "../lib/missions/kit";
-import { channelOf, eventFor, fleetConsole as pack, tagOf } from "../lib/missions/packs/fleet-console";
+import { settingFor, channelOf, eventFor, fleetConsole as pack, tagOf } from "../lib/missions/packs/fleet-console";
 import type { Concept, FleetEvent } from "../lib/missions/packs/fleet-console";
 import {
   answersOf, clues, consoleOf, controlOf, controls, emptyIncidents, emptyScene, evidenceOf, hints, hintsOf, incidentOf, incidentWords, incidentsOf, missOf,
@@ -175,7 +175,7 @@ function TalkConsole({ shifts, onRecorded, onScene, progress, first, heldOn: hel
     speaker: (event) => { const who = speakerOf(event); return { name: who.name, role: who.role, portrait: who.portrait, line: sayOf(event) }; },
     box: (event) => {
       const evidence = evidenceOf(event);
-      return { kind: evidence.kind, headline: evidence.headline, raw: evidence.raw, lines: evidence.facts, papersLabel: "More details", papers: evidence.papers };
+      return { kind: `Channel ${event.channel} · ${evidence.kind}`, headline: evidence.headline, raw: evidence.raw, lines: event.repo ? [["Workspace", event.repo], ...evidence.facts] : evidence.facts, papersLabel: "More details", papers: evidence.papers };
     },
     question: questionOf,
     // The answers are in the box; the room marks where each one would act on the console, and the strip it's happening on.
@@ -183,7 +183,12 @@ function TalkConsole({ shifts, onRecorded, onScene, progress, first, heldOn: hel
     custom: ({ item, pick }) => {
       const choices = answersOf(item).map(({ route, label, detail }) => ({ key: route, label, detail,
         place: { name: placeName(route), at: consolePoint(item.channel, route), ...markerAt[route] } }));
-      return <RoomChoices key={item.id} name={questionOf(item)} choices={choices} flag={{ label: "Happening here", at: flagAt(item.channel) }}
+      return <RoomChoices key={item.id} name={questionOf(item)} choices={choices}
+        preview={route => <div data-copy>
+          Channel {item.channel} · {item.command ?? item.file ?? item.repo ?? item.job ?? item.server ?? item.team ?? item.id}
+          <br/>{({ input: "At sign-in", insert: "Before execution", bus: "In the workspace", send: "At review",
+            automation: "During the job", master: "On every machine", talkback: "In the instructions" } as const)[route as Route]} · {settingFor[item.kind][route as Route]}
+        </div>} flag={{ label: "Happening here", at: flagAt(item.channel) }}
         onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
     },
     hints: (event) => hintsOf(event),

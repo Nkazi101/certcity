@@ -22,7 +22,7 @@ import type { DayResult, DayStep } from "../lib/missions/kit";
 import { arranged } from "../lib/missions/arrange";
 import { goalLabels } from "../lib/missions/kit";
 import type { AnyPack } from "../lib/missions/kit";
-import { consequence, fixtureOf, itemFor, releaseYard, wagonShareCents } from "../lib/missions/packs/release-yard";
+import { consequence, fixtureOf, itemFor, lastGood, releaseYard, wagonShareCents } from "../lib/missions/packs/release-yard";
 import type { Concept, Fixture, Route, YardItem } from "../lib/missions/packs/release-yard";
 import {
   becauseOf, clueOf, evidenceOf, fixtureName, hintsOf, kindRules, missOf, movesFor, normalDay, oldYard, optionOf, parseYard, placeName, playYard, practise,
@@ -123,7 +123,13 @@ const choicesOf = (item: YardItem): (RoomChoice & { route: string })[] =>
   arranged(item.id, movesFor(item), (move) => move.route).map(({ route, label, detail, place }) => ({ key: route, route, label, detail, place: place ? pointOf[place] : undefined }));
 const boxOf = (item: YardItem): WorkModel["item"] => {
   const { kind, headline, raw, lines, papers } = evidenceOf(item);
-  return { kind, headline, raw, lines, papers, papersLabel: "More details" };
+  return { kind, headline, raw, lines, papers, papersLabel: "More details",
+    body: (item.car || item.score) && <details className="work-aid"><summary>Check versions at the gate</summary>
+      <p>Live · {lastGood}</p><p>Candidate · <code>{item.train}</code></p>
+      {item.car && <p>{item.car.name} · {item.car.reads} · plate {item.car.plate}</p>}
+      {item.score && <><p>Tested · <code>{item.score.revision}</code> · minimum 80% per group</p>
+        {Object.entries(item.score.slices).map(([name, values]) => <p key={name}>{name} · {values.join(" · ")} of 10 per run</p>)}</>}
+    </details> };
 };
 /** Where to look in the room while a result is read: something in frame above the box. */
 const watchOf: Record<Fixture, string> = {

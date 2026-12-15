@@ -6,6 +6,13 @@
 // In all three you pick what kind of thing to do first, then how (Hick's law), and the room follows each move.
 import { Archive, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, Eye, Lightbulb, Lock, MessagesSquare, RotateCcw, Scissors, Search, Target, Timer, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { CaseControls, useCaseControls } from "./case-controls";
+import { CaseReplay, FieldWork, SchoolHistory } from "./field-work";
+import { StudyLink } from "./study-link";
+import station from "./station.module.css";
+import { Maximize2, Minimize2, Menu } from "lucide-react";
+import { useDeskId } from "../use-activity-draft";
+import { RoomChoices } from "./room-answers";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
@@ -151,8 +158,8 @@ export function Hint({ hints, onUse }: { hints: readonly string[]; onUse?: () =>
   return <div className={css.hint} data-open={shown > 0 || undefined} title={shown === 0 ? "Free. Your recap notes that you used one." : undefined}>
     {shown > 0 && <ol aria-live="polite">{hints.slice(0, shown).map((hint, at) => <li key={hint}><Lightbulb size={14} aria-hidden="true" /><span>{hints.length > 1 && <small>Hint {at + 1} of {hints.length}{at === hints.length - 1 ? " · the rule" : ""}</small>}<Glossed text={hint} /></span></li>)}</ol>}
     {shown < hints.length && <button type="button" className={css.hintButton} onClick={more}>
-      {shown === 0 && <Lightbulb size={14} aria-hidden="true" />}{shown === 0 ? "Need a hint?" : "Another hint"}
-      {shown === 0 && <small>free</small>}
+      {shown === 0 && <Lightbulb size={14} aria-hidden="true" />}{shown === 0 ? "Hint" : "Another hint"}
+
     </button>}
   </div>;
 }
@@ -170,7 +177,7 @@ function Outcome({ outcome }: { outcome: WorkModel["outcome"] }) {
   if (!outcome) return null;
   return <p className={css.outcome} data-correct={outcome.correct} role="status">
     {outcome.correct ? <Check size={16} aria-hidden="true" /> : <X size={16} aria-hidden="true" />}
-    <span><Glossed text={outcome.text} />{outcome.why && <span className={css.why}>{outcome.why.who}: <Glossed text={outcome.why.note} /></span>}
+    <span><strong>{outcome.correct ? "Right. " : "Not quite. "}</strong><Glossed text={outcome.text} />{outcome.why && <span className={css.why}>{outcome.why.who}: <Glossed text={outcome.why.note} /></span>}
       {/* The exam skill this move used, by its exam-guide name, with its lesson one tap away (a new tab keeps the day). */}
       {outcome.skill && <span className={css.skillTag}>Exam skill {outcome.skill.code} · {outcome.skill.name}{outcome.skill.here && <> · here: {runOn(outcome.skill.here)}</>}
         {/* Hover or focus previews the lesson's key rule right here; clicking opens the full lesson in a new tab. */}
@@ -199,7 +206,8 @@ function Kinds({ groups, kind, setKind, tools = false, tabs = false }: { groups:
 
 function Moves({ group, onPick, compact = false }: { group: ChoiceGroup | undefined; onPick: (key: string) => void; compact?: boolean }) {
   if (!group) return null;
-  return <div className={compact ? css.movesCompact : css.moves} role="group" aria-label={`${group.name}: ${group.meaning}`}>
+  if (compact) return <RoomChoices alternate={group.name === "Something else"} name={group.meaning} choices={group.choices} onPick={onPick} />;
+  return <div className={css.moves} role="group" aria-label={`${group.name}: ${group.meaning}`}>
     {group.choices.map(({ key, label, detail }) => <button key={key} type="button" onClick={() => onPick(key)}>
       <strong><Glossed text={label} inert /></strong>{detail && <span><Glossed text={detail} inert /></span>}
     </button>)}
@@ -215,7 +223,7 @@ function Papers({ item, facts }: { item: WorkModel["item"]; facts?: { count: num
   if (!item.papers.length && !facts) return null;
   const papers = item.papers.length ? item.papersLabel ?? `Background: ${item.papers.map(({ title }) => title).join(" · ")}` : "";
   // Keyed by item: the next item's "More details" starts closed, not open where the last one was left.
-  return <details key={slipKey(item)} className={css.papers} data-facts={facts ? "" : undefined}>
+  return <details key={slipKey(item)} data-papers className={css.papers} data-facts={facts ? "" : undefined}>
     <summary>{facts ? `${facts.count === 1 ? "1 fact" : `${facts.count} facts`}${papers ? ` · ${item.papersLabel ?? "background"}` : ""}` : papers}</summary>
     {/* Opened, its own scroll past a few lines, so it never pushes the question and answers off the box. */}
     <div className={css.papersBody}>
@@ -226,17 +234,19 @@ function Papers({ item, facts }: { item: WorkModel["item"]; facts?: { count: num
   </details>;
 }
 
-export function Slip({ item, large = false, fold = false }: { item: WorkModel["item"]; large?: boolean;
+export function Slip({ item, large = false, fold = false, working = false }: { working?: boolean; item: WorkModel["item"]; large?: boolean;
   /** Fold the fact lines under the details (TalkWork on a phone, when they would push the answers below the box). */
   fold?: boolean }) {
+  const work = useCaseControls();
+  const inline = working && work?.task && ["permit-hearing","notice-pilot"].includes(work.id);
   const lines = item.lines.filter(([, value]) => value !== item.headline);
   const list = <dl>{lines.map(([field, value]) => <div key={field}><dt><TermLabel text={field} /></dt><dd><Glossed text={value} /></dd></div>)}</dl>;
   const folded = fold && lines.length > 0;
-  return <div className={large ? css.slipLarge : css.slip}>
+  return <div data-record className={large ? css.slipLarge : css.slip}>
     <p className={css.slipKind}><Glossed text={item.kind} /></p>
-    {item.headline && <p className={css.slipHeadline} data-raw={item.raw || undefined}>{item.headline}</p>}
+    {inline ? <CaseControls inline /> : item.headline && <p className={css.slipHeadline} data-raw={item.raw || undefined}>{item.headline}</p>}
     {item.body && <div className={css.slipBody}>{item.body}</div>}
-    {!folded && list}
+    {!folded && !(inline && work.id === "permit-hearing") && list}
     <Papers item={item} facts={folded ? { count: lines.length, list } : undefined} />
   </div>;
 }
@@ -282,27 +292,28 @@ export function JobPeek({ job }: { job: NonNullable<WorkModel["job"]> }) {
  * place, continue: research/design-direction.md §4 rule 8). The result isn't stacked on the next request, so it gets
  * read, and the last result of the day is shown like any other.
  */
-function Review({ model, onRaise }: { model: WorkModel; onRaise?: () => void }) {
-  const go = useRef<HTMLButtonElement>(null);
-  useEffect(() => { go.current?.focus({ preventScroll: true }); }, [model.step]);
+function Review({ model }: { model: WorkModel }) {
+  const result = useRef<HTMLDivElement>(null);
+  useEffect(() => { result.current?.focus({ preventScroll: true }); }, [model.step]);
   if (!model.review) return null;
-  return <div className={css.review}>
-    {/* The lowered sheet's one line (phones only): the verdict, where to look, and the way to the whole result. */}
-    {onRaise && <p className={css.loweredLine}>
-      {model.outcome && <strong data-correct={model.outcome.correct}>{model.outcome.correct ? <Check size={15} aria-hidden="true" /> : <X size={15} aria-hidden="true" />}{model.outcome.correct ? "Right" : "Not quite"}</strong>}
-      <span>{model.review.watch ?? "Watch the room."}</span>
-      <button type="button" className={css.textAction} onClick={onRaise}>Read the result</button>
-    </p>}
-    {/* One rule for every answer: "You chose: " and the answer as it was written (its capitals, names and `code` kept),
-        ending with a full stop unless it already ends a sentence ("You chose: Hybrid search." / "You chose: No. Refuse it."). */}
-    <p className={css.chose}>You chose: <strong><Glossed text={model.review.choice} /></strong>{/[.?!…”"’']$/.test(model.review.choice.trim()) ? "" : "."}
-      {/* The room carries part of the result, so the result says where to look. */}
-      {model.review.watch && <span className={css.watch}><Eye size={14} aria-hidden="true" />{model.review.watch}</span>}</p>
-    <Outcome outcome={model.outcome} />
-    {model.review.extra && <div className={css.reviewExtra}>{model.review.extra}</div>}
-    <button ref={go} type="button" className="button button-primary" onClick={model.review.onContinue}>
-      {model.review.next ? model.review.nextLabel ?? `Next: ${model.review.next}` : "See how the day went"}<ArrowRight size={16} aria-hidden="true" />
-    </button>
+  const { review, outcome } = model;
+  return <div className={station.receipt} tabIndex={-1} ref={result}>
+    <Outcome outcome={outcome && { correct: outcome.correct, text: outcome.text }} />
+    <div className={station.advance}>
+      <button type="button" className="button button-primary" onClick={review.onContinue}>
+        {review.next ? review.nextLabel ?? `Next: ${review.next}` : "See how the day went"}<ArrowRight size={16} aria-hidden="true" />
+      </button>
+    </div>
+    {review.extra && <div className={css.reviewExtra}>{review.extra}</div>}
+    <details className={station.reason}>
+      <summary>Review this decision</summary>
+      <p><strong>You chose </strong><Glossed text={review.choice} /></p>
+      {outcome?.why && <p><strong>{outcome.why.who} </strong><Glossed text={outcome.why.note} /></p>}
+      {review.watch && <p>{review.watch}</p>}
+      <Slip item={{ ...model.item, body: undefined }} />
+      <Readings readings={model.readings} queue={model.queue} />
+    </details>
+    <CaseReplay />
   </div>;
 }
 
@@ -330,8 +341,8 @@ function Answers({ model }: { model: WorkModel }) {
 }
 
 /**
- * A: the conversation box over the room. A slim top row (where you are, the day's numbers, the way out), then the person
- * and what they need with the item beside them, then the kinds of job and, once you pick one, its moves.
+ * The shared case desk. Anchor the request in the room when there is space.
+ * In reading mode keep the request in the same scroll region as the evidence.
  */
 export function TalkWork({ model }: { model: WorkModel }) {
   const [kind, setKind] = useKind(model.step);
@@ -339,82 +350,106 @@ export function TalkWork({ model }: { model: WorkModel }) {
   const box = useRef<HTMLDivElement>(null);
   // A new item starts at the top of the box, not wherever the last one's details left it.
   const shown = slipKey(model.item);
-  useEffect(() => { box.current?.scrollTo({ top: 0 }); }, [shown]);
-  // On a phone the sheet covers the room, which is where a move's effect shows: after each move it lowers to one line
-  // (right or not, where to look, Continue) until the learner asks to read the result. Wider screens never lower.
-  const [raised, setRaised] = useState(-1);
-  const lowered = !!model.review && raised !== model.step;
-  // A double click must not carry over: the second click of one on Continue would land on the next item's answers (and
-  // one on an answer, on Continue). Clicks in the box, the room's answer markers included, wait ~400 ms after each change
-  // of screen. (Desks' own guards, written before this one, are now redundant and harmless.)
-  const screen = `${model.step}:${model.review ? 1 : 0}:${shown}`;
-  const since = useRef(0);
-  useLayoutEffect(() => { since.current = performance.now(); }, [screen]);
+  const deskId = useDeskId();
+  const [expanded, expand] = useState(false);
+  const lastControl = useRef<{ button: Element; step: number; reviewing: boolean } | null>(null);
+  const reviewing = !!model.review;
+  const paper = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const skill = model.skills?.find(s => s.code === model.currentSkill);
+  const [overflow, setOverflow] = useState(0);
+  const [room, setRoom] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const short = window.matchMedia("(max-width:700px) and (max-height:690px)");
+    const placeCaption = () => setRoom(short.matches ? null : box.current?.closest<HTMLElement>(".game-world") ?? null);
+    placeCaption();
+    short.addEventListener("change", placeCaption);
+    return () => short.removeEventListener("change", placeCaption);
+  }, []);
+  useLayoutEffect(() => {
+    expand(false);
+    box.current?.scrollTo({ top: 0 });
+    if (!reviewing) box.current?.focus({ preventScroll: true });
+  }, [shown, reviewing, model.step]);
+  // Offer a jump only when the last alternative is actually below the fold.
+  useLayoutEffect(() => {
+    const root = box.current, content = paper.current;
+    if (!root || !content || reviewing) { setOverflow(0); return; }
+    const measure = () => {
+      const options = content.querySelectorAll<HTMLButtonElement>("[data-room-answers] > button[aria-pressed]");
+      const last = options[options.length - 1];
+      setOverflow(last && last.getBoundingClientRect().bottom + root.scrollTop > root.getBoundingClientRect().bottom + 1 ? options.length : 0);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(root); observer.observe(content);
+
+    measure();
+    return () => observer.disconnect();
+  }, [reviewing, shown]);
+  const request = <aside className={station.request} data-request>
+    <strong>{model.person.name}</strong> <Glossed text={model.person.line} />
+  </aside>;
   // The picked answer's place stays lit in the room while its result is read, and goes on Continue.
   useEffect(() => { if (!model.review) holdPlace(null); }, [model.review]);
   useEffect(() => () => holdPlace(null), []);
   useRoomLabelsInView();
-  // Phone: a box too long for its answers folds its fact lines under the details first and, only if the question's first
-  // two answers are still out of view, gives the evidence its own scroll (folding first: research/mission-briefs, 2026-12-07).
-  const [fold, setFold] = useState({ item: shown, level: 0, cap: 0 });
-  const level = fold.item === shown ? fold.level : 0;
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element || model.review || level >= 2 || !window.matchMedia?.("(max-width: 700px)").matches) return;
-    // At least two answers in view, so there is a choice on screen without scrolling (one, when there is only one).
-    const answers = element.querySelectorAll<HTMLElement>(`.${css.ask} ~ * button, .${css.ask} ~ * [role="button"]`);
-    const last = answers[Math.min(1, answers.length - 1)];
-    if (!last) return;
-    const over = last.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom + 8;
-    if (over <= 0) return;
-    if (level === 0 && model.item.lines.some(([, value]) => value !== model.item.headline)) { setFold({ item: shown, level: 1, cap: 0 }); return; }
-    const evidence = element.querySelector<HTMLElement>(`.${css.slipBody}`) ?? element.querySelector<HTMLElement>(`.${css.slipHeadline}`);
-    const height = evidence?.getBoundingClientRect().height ?? 0;
-    if (height > 140) setFold({ item: shown, level: 2, cap: Math.max(120, Math.round(height - over)) });
-    else setFold({ item: shown, level: 2, cap: 0 });
-  }, [shown, level, model.review, model.item]);
-  return <div ref={box} className={css.talk} data-review={model.review ? "" : undefined} data-world-work={model.inRoom ? "" : undefined}
-    data-lowered={lowered || undefined} data-fold={level === 2 && fold.cap ? "" : undefined}
-    style={level === 2 && fold.cap ? { "--evidence-cap": `${fold.cap}px` } as CSSProperties : undefined}
-    onClickCapture={(event) => {
-      if (performance.now() - since.current >= 400) return;
-      if (!(event.target as Element).closest?.("button, summary, label, a, [role='button']")) return;
-      event.preventDefault(); event.stopPropagation();
+  return <div ref={box} className={station.work} tabIndex={-1} data-case-desk={deskId} data-review={reviewing ? "" : undefined}
+    data-expanded={expanded || undefined} aria-label={model.title}
+    onKeyDown={event => {
+      if (event.key === "Escape" && expanded && !event.currentTarget.querySelector("dialog[open], :popover-open")) {
+        event.preventDefault(); event.stopPropagation(); expand(false);
+      }
+    }}
+    onClickCapture={event => {
+      const button = (event.target as Element).closest("button");
+      if (!button) return;
+      const last = lastControl.current;
+      if (event.detail > 1 && last && (last.button === button || last.step !== model.step || last.reviewing !== reviewing)) {
+        event.preventDefault(); event.stopPropagation();
+        return;
+      }
+      lastControl.current = { button, step: model.step, reviewing };
     }}>
-    <div className={css.talkTop}>
-      {model.onBack && <button type="button" className={css.back} onClick={model.onBack} aria-label="Back to the start of the mission (your day is kept)" title="Back to the start (your day is kept)"><ArrowLeft size={18} aria-hidden="true" /></button>}
-      {model.title && <p className={css.talkTitle}>{model.title}</p>}
-      {model.job && <JobPeek job={model.job} />}
-      {/* The narrower in-room box drops the strip; the full strip is on arrival and at the end. No chip is marked before the pick. */}
-      {model.skills && !model.inRoom && <details className={css.skillFold}>
-        <summary>Skills</summary><ExamSkillStrip skills={model.skills} current={shownSkill(model)} />
-      </details>}
-      <span className={css.spacer} />
-      {model.onClose && <button type="button" className={css.close} onClick={model.onClose} aria-label={`Close ${model.title ?? "the work"}`}><X size={18} aria-hidden="true" /></button>}
+    <header className={station.bar}>
+      <button type="button" popoverTarget={menuId} aria-label={`${model.title} · job and progress`}><Menu size={18} /></button>
+      {skill ? <StudyLink skill={skill} related={model.skills} /> : <strong>{model.title}</strong>}
+      <span className={station.count} aria-label="Current case">{(model.queue.current ?? 0) + 1} / {model.queue.items.length}</span>
+      <button type="button" aria-label={expanded ? "Show room" : "Expand"} aria-pressed={expanded}
+        title={expanded ? "Show room" : "Expand the work area"} onClick={() => expand(!expanded)}>
+        {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+      </button>
+      {model.onClose && <button type="button" onClick={model.onClose} aria-label={`Close ${model.title ?? "the work"}`}><X size={19} /></button>}
+    </header>
+    <div popover="auto" id={menuId} className={station.menu}>
+      <h3>{model.title}</h3>
+      <Readings readings={model.readings} queue={model.queue} />
+      <p>{model.intro ?? model.job?.goal}</p>
+      {model.job && <><ol>{model.job.steps.map(step => <li key={step}>{step}</li>)}</ol>
+        <button className="button button-outline" type="button" onClick={event => {
+          event.currentTarget.parentElement?.hidePopover(); model.job?.onBriefing();
+        }}>Hear the briefing</button></>}
+      {model.onBack && <button type="button" className="button button-text" onClick={model.onBack}>Back to the start · keep my work</button>}
     </div>
-    {/* What you're doing here, once, on the day's first item: a quiet line, not a block (the speaker stays the voice). */}
-    {model.intro && !model.review && <p className={css.intro}><Glossed text={model.intro} /></p>}
-    <div className={css.talkRow}>
-      <IllustratedPortrait className={css.talkPortrait} id={model.person.portrait} name={model.person.name} speaking={model.person.line}
-        expression={model.review && model.outcome ? model.outcome.correct ? "pleased" : "concerned" : undefined} />
-      <div className={css.talkMain}>
-        <p className={css.who}>{model.person.name}{model.person.role && <small> · {model.person.role}</small>}</p>
-        <p className={css.line}><Glossed text={model.person.line} /></p>
+    {reviewing ? <><Review model={model} /><HeldPlaceLabel /></> : <div ref={paper} className={station.paper} key={shown}>
+      {room && !expanded ? createPortal(request, room) : request}
+      <div className={station.task}>
+        <h2>{model.question}</h2>
+        {!!overflow && <button className={station.jump} aria-label={`See ${overflow} choices`} type="button" onClick={() => {
+          const first = paper.current?.querySelector<HTMLButtonElement>("[data-room-answers] > button[aria-pressed]");
+      first?.focus({ preventScroll: true });
+      first?.scrollIntoView({ block: "start" });
+    }}>Choices <ChevronDown size={15} /></button>}
+
+        {!!model.hints?.length && <Hint key={model.step} hints={model.hints} onUse={model.onHint} />}
       </div>
-      <Slip item={model.item} fold={level >= 1} />
-    </div>
-    {model.review ? <Review model={model} onRaise={() => setRaised(model.step)} /> : <>
-      <Question model={model} />
+      <Slip working item={deskId === "enrollment-table" ? { ...model.item, papers: [] } : model.item} />
+      <FieldWork model={model} />
       {model.answers?.length || model.custom ? <Answers model={model} /> : <>
         <Kinds groups={model.groups} kind={kind} setKind={setKind} />
         <Moves group={group} onPick={model.onPick} compact />
       </>}
-    </>}
-    {model.review && <HeldPlaceLabel />}
-    {/* The day's numbers in one place at the foot of the box, where each move's effect shows. */}
-    <div className={css.talkFoot}>
-      {model.draftStatus && <small className={css.save} role="status">{model.draftStatus}</small>}
-      <Readings readings={model.readings} queue={model.queue} /></div>
+    </div>}
+    {model.draftStatus && <small className={station.save} role="status">{model.draftStatus}</small>}
   </div>;
 }
 
@@ -492,7 +527,7 @@ export function WorldWork({ model }: { model: WorkModel }) {
       </>}
     </div>}
     <div className={css.talkFoot}>
-      {model.draftStatus && <small className={css.save} role="status">{model.draftStatus}</small>}
+    {model.draftStatus && <small className={css.save} role="status">{model.draftStatus}</small>}
       <Readings readings={model.readings} queue={model.queue} /></div>
     {layer && !model.review && createPortal(places.map(({ name, does, group, at, side, lift }) => <WorldPlace key={name} name={name} does={does} group={group.name === model.answerPlace && model.answers?.length ? { ...group, meaning: model.question, choices: model.answers } : group} at={at} side={side} lift={lift} here={group.name === model.answerPlace}
       open={open === group.name} onOpen={() => setOpen(open === group.name ? null : group.name)} onClose={() => setOpen(null)} onPick={model.onPick} />), layer)}
@@ -603,6 +638,8 @@ export function TalkIntro({ title, about, stages, job, skills, person, start, on
  * questions are open they are it (and the next stage waits as a quiet link); once answered, the next stage is the one
  * green button. Progress stays folded under one line (peak-end: the close is short, earned and points somewhere).
  */
+function RelatedPractice() { return useDeskId() === "enrollment-table" ? <SchoolHistory /> : null; }
+
 export function TalkDone({ title, stages, skills, person, result, recap, exam, examOpen, next, again, progress, onClose, practice }: {
   title: string;
   /** A practice day: said in the title row, so its result isn't read as a counted day. */
@@ -674,6 +711,7 @@ export function TalkDone({ title, stages, skills, person, result, recap, exam, e
     </div>
     {/* The questions keep their place in the tree when they are answered, so what was asked can still be read back. */}
     <div className={css.doneCols}>{!examOpen && recapped}{questions}</div>
+    {!examOpen && <RelatedPractice />}
     {progress && !examOpen && <details className={css.introProgress}>
       <summary>Your progress toward the exam</summary>
       {progress}

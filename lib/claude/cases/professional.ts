@@ -1,7 +1,7 @@
 import { answer, field as f, fixture as r, hints as h, option as o, quantity as q } from "../casework";
 import type { CaseDraft, Casework } from "../casework";
 
-const pilotBase: Readonly<Record<string, readonly [latency: number, cost: number]>> = { A: [1.6, 1.8], B: [2.7, 3.3], C: [1.9, 1.7] };
+export const pilotBase: Readonly<Record<string, readonly [latency: number, cost: number]>> = { A: [1.6, 1.8], B: [2.7, 3.3], C: [1.9, 1.7] };
 
 function pilotRecord({ candidate, close }: CaseDraft) {
   const staff = close === "Staff before closure";
@@ -19,7 +19,7 @@ const incidentMinutes: Readonly<Record<"page" | "queue" | "investigate", Readonl
 
 export const professionalCases = {
   "support-pilot": {
-    station: "Pilot decision board", view: "operations",
+    station: "Pilot decision board", preserveUnsetOutput: true, view: "operations",
     opening: "We can test the new support service this week. Forty disputes are coming through the pilot. I need a stop rule before it goes live.",
     task: "Fit the candidate inside the service and finance limits. Record what stops promotion and who handles disputed tickets.",
     brief: {
@@ -37,7 +37,7 @@ export const professionalCases = {
       },
     },
     references: [
-      ["Controlled trial", "A: 1.6 s p95 and 1.8¢ per resolution. B: 2.7 s and 3.3¢. C: 1.9 s and 1.7¢. Staff review adds 200 ms and a tenth of a cent to any candidate."],
+      ["Controlled trial", "A: 1.6 s p95 and 1.8¢ per resolution. B: 2.7 s and 3.3¢. C: 1.9 s and 1.7¢. Staff review adds two tenths of a second and a tenth of a cent to any candidate."],
       ["Operating limits", "p95 under 2 s; at most 2¢ per resolution. No disputed ticket may close without a recorded decision by the support team.", "policy"],
       ["Escalation policy", "Any dispute closed without a recorded decision halts promotion at once. Held disputes need someone on shift who can act on them within one business day.", "policy"],
     ],
@@ -89,10 +89,22 @@ export const professionalCases = {
     output: (draft) => {
       const { candidate, stop, owner } = draft;
       const { staff, latency, cost } = pilotRecord(draft);
-      return [["Decision record", `Candidate ${candidate}\np95: ${latency.toFixed(1)} s · target under 2 s\n${cost.toFixed(1)}¢ per resolution · limit 2¢\n${staff ? "40 disputes held for approval" : "Disputes close before anyone reviews them"}\nOwner: ${owner}\nStop after more than ${stop} unauthorized closures`]];
+      const pending = "Awaiting selection";
+      const measured = candidate != null && draft.close != null;
+      const base = pilotBase[String(candidate)];
+      const rows = [
+        !base ? "Choose a pilot candidate" : `Candidate ${candidate} · base ${base[0]} s and ${base[1]}¢`,
+        "Staff review adds 0.2 s and 0.1¢ per resolution.",
+        measured ? `p95 latency · ${latency.toFixed(1)} s (under 2 s required)` : "Latency · Not evaluated",
+        measured ? `Cost · ${cost.toFixed(1)}¢ per resolution (limit 2¢)` : "Cost · Not evaluated",
+        draft.close == null ? "Disputes · " + pending : staff ? "40 disputes held for approval" : "Disputes can close before staff review",
+        `Owner · ${owner ?? pending}`,
+        stop == null ? "Stop rule · " + pending : stop === 0 ? "Stop on the first unauthorized closure" : `Stop after more than ${stop} unauthorized closures`,
+      ];
+      return [["Decision record", rows.join("\n")]];
     },
-    prediction: { prompt: "What p95 latency, in milliseconds, will the replay show?", unit: "ms", tolerance: 100,
-      actual: (draft) => Math.round(pilotRecord(draft).latency * 1000) },
+    prediction: { prompt: "What is the total p95 latency including your review policy?", unit: "s", tolerance: 0.05,
+      actual: (draft) => Number(pilotRecord(draft).latency.toFixed(1)) },
     debrief: "Combine measured performance with hard authorization constraints. Use a deterministic approval gate, a named operating owner and an observable rollback trigger.", objectives: ["6.3"],
   },
   "public-permit-discovery": {

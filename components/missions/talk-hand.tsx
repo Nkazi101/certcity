@@ -5,6 +5,11 @@
 // hints, and what the room should show. The flow is the cutting table's (components/catalog-desk.tsx): arrival, one
 // question, the result on its own screen with Continue, then the day's recap and exam questions. What differs between
 // missions (research/mission-map.md) lives in the story, never here.
+import { useDeskWork } from "../use-desk-work";
+import { CaseContext, useCaseWork, workMarks } from "./case-controls";
+import { assess, readyFor, taskFor, type Edits } from "../../lib/missions/case-work";
+import { clearDraft } from "../../lib/activity-drafts";
+import { rememberCase } from "../../lib/missions/field-notes";
 import { RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -27,7 +32,7 @@ type Ticket<I> = ShiftTicket<string, I>;
 export type Speaker = WorkModel["person"];
 /** One move: the item it was on, the route it took and how that went. `entry` is the place in the day's queue it belongs to
  *  (a follow-up shares its entry with the item it came back from); the day counts entries, not moves. */
-export type HandDone<I> = { item: I; concept: string; route: string; correct: boolean; ticket: number; entry: number };
+export type HandDone<I> = { edits?: Edits; item: I; concept: string; route: string; correct: boolean; ticket: number; entry: number };
 
 export type HandStory<I> = {
   /** The stage's name ("The handover desk"). */
@@ -49,15 +54,20 @@ export type HandStory<I> = {
   speaker: (item: I, ticket: Ticket<I>) => Speaker;
   /** The thing in the box (default: the pack's card and papers). `raw` shows the headline as machine text (stream
    * frames, a log); `body` is evidence bigger than a line, hidden while the result is read. */
-  box?: (item: I, ticket: Ticket<I>) => WorkModel["item"];
+  box?: (item: I, ticket: Ticket<I>, edits?: Edits) => WorkModel["item"];
   /** The question, in the words of the real concept. It never names the answer. */
   question: (item: I, ticket: Ticket<I>) => string;
   /** The direct answers: each is a route of the pack, worded as an answer to the question. */
   answers?: (item: I, ticket: Ticket<I>) => readonly (Choice & { route: string })[];
   /** Every other move, folded under "Something else" (default: none). */
   more?: (item: I, ticket: Ticket<I>) => readonly (Choice & { route: string })[];
+  /** Optional physical arrangement needed to reconstruct a later turn, stored in the same revision as the route. */
+  savedWork?: (item: I) => unknown;
+  restoreWork?: (item: I, work: unknown, route: string) => void;
+  replayRoute?: (item: I, route: string) => boolean;
   /** The desk's own picker in place of answer buttons (a floor plan, a pipeline, a rack). */
-  custom?: (context: { item: I; ticket: Ticket<I>; pick: (route: string, label: string) => void }) => ReactNode;
+  preview?: (item: I, route: string) => ReactNode;
+  custom?: (context: { done: readonly HandDone<I>[]; item: I; ticket: Ticket<I>; pick: (route: string, label: string) => void }) => ReactNode;
   /** The custom picker answers in the room, so the box steps aside and the room stays whole (per item, for desks
    * where only some items are answered in the room). */
   inRoom?: boolean | ((item: I) => boolean);
@@ -69,7 +79,7 @@ export type HandStory<I> = {
   /** A line added to the result, whichever way it went (what the request was really after). */
   resultNote?: (item: I, route: string) => string | undefined;
   /** Something shown under the result line, whichever way it went (a free second look at what the move did). */
-  resultExtra?: (item: I, route: string, correct: boolean) => ReactNode;
+  resultExtra?: (item: I, route: string, correct: boolean, done: readonly HandDone<I>[], final: boolean) => ReactNode;
   /** Where to look, then the rule. Never the answer. */
   hints?: (item: I, ticket: Ticket<I>) => readonly string[];
   /** The rule behind a right move, said after it. */
@@ -84,7 +94,7 @@ export type HandStory<I> = {
   /** The day's numbers after "N of M done". */
   readings?: (done: readonly HandDone<I>[]) => readonly Reading[];
   /** What the room shows: everything done so far, who is at the desk, and whether a result is being read. */
-  scene: (state: { done: readonly HandDone<I>[]; current: { item: I; ticket: Ticket<I> } | null; reviewing: boolean; base: number }) => RoomReaction | null;
+  scene: (state: { edits: Edits; done: readonly HandDone<I>[]; current: { item: I; ticket: Ticket<I> } | null; reviewing: boolean; base: number }) => RoomReaction | null;
   /** The next stage, offered at the end of any day once that stage is open (the stage menu says which is). */
   next?: string;
   skills?: SkillCopy;
@@ -131,8 +141,11 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
   const ticket = entry && plan ? plan.tickets[entry.ticket] as Ticket<I> : null;
   const conceptOf = (item: I, at: Ticket<I>) => story.conceptOf?.(item, at) ?? at.concept;
 
-  const scene = useMemo(() => story.scene({ done, current: entry && ticket ? { item: entry.item, ticket } : null, reviewing: !!review, base }),
-    [story, done, entry, ticket, review, base]);
+  const work = useCaseWork(pack.id, entry?.item, cursor === entries.length - 1, ticket?.id,
+    done.length - Number(!!review), hand.practiceSeed.current);
+  useDeskWork(review ? { desk: pack.id, status: review.correct ? "accepted" : "review", marks: workMarks(work) } : undefined);
+  const scene = useMemo(() => story.scene({ edits: work.edits, done, current: entry && ticket ? { item: entry.item, ticket } : null, reviewing: !!review, base }),
+    [story, done, entry, ticket, review, base, work.edits]);
   useEffect(() => { onScene(scene); }, [scene, onScene]);
 
   function start(practice: boolean) {
@@ -155,12 +168,15 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
       const queue: Entry<I>[] = next.tickets.flatMap((at, ticket) => at.items.map(item => ({ ticket, item, done: false })));
       const past: HandDone<I>[] = [];
       let index = 0;
-      for (const { route } of draft.moves) {
+      for (const { route, work, edits } of draft.moves) {
         const current = queue[index];
-        if (!current || !pack.routes.some(r => r.id === route)) throw Error("Unknown move");
+        if (!current || !(story.replayRoute?.(current.item, route) ?? pack.routes.some(r => r.id === route))) throw Error("Unknown move");
         const { item, ticket } = current;
-        const result = hand.decide(ticket, item, route, next);
-        past.push({ item, ticket, entry: index, concept: conceptOf(item, next.tickets[ticket]), correct: result.correct, route });
+        story.restoreWork?.(item, work, route);
+        // Moves from before evidence was graded retain their original route-only scoring.
+        const task = taskFor(pack.id, item, index === queue.length - 1);
+        const result = hand.decide(ticket, item, route, next, edits && task ? assess(task, edits, route) : undefined);
+        past.push({ item, ticket, edits, entry: index, concept: conceptOf(item, next.tickets[ticket]), correct: result.correct, route });
         if (result.follow !== undefined) current.item = result.follow;
         else { current.done = true; index++; }
       }
@@ -177,9 +193,16 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
   function pick(route: string, label: string) {
     if (!entry || !ticket || review) return;
     const concept = conceptOf(entry.item, ticket);
-    const result = hand.decide(entry.ticket, entry.item, route);
-    setDone([...done, { item: entry.item, concept, route, correct: result.correct, ticket: entry.ticket, entry: cursor }]);
-    const note = result.correct ? story.rightRule?.(concept, entry.item)
+    if (!readyFor(work.task, work.edits, route)) return;
+    const edits = work.task ? work.edits : undefined;
+    const assessment = work.task && edits ? assess(work.task, edits, route) : undefined;
+    const result = hand.decide(entry.ticket, entry.item, route, plan, assessment);
+    if (pack.id === "central-library") clearDraft("threads-" + pack.id);
+    if (pack.id === "enrollment-table") clearDraft("papers-" + pack.id);
+    clearDraft("notes-" + pack.id);
+    rememberCase(pack.id, { concept, caseName: ticket.customer, choice: label, outcome: result.text });
+    setDone([...done, { edits, item: entry.item, concept, route, correct: result.correct, ticket: entry.ticket, entry: cursor }]);
+    const note = assessment && !assessment.correct ? undefined : result.correct ? story.rightRule?.(concept, entry.item)
       : story.missNote?.(entry.item, concept, route) ?? (pack.content.conceptNotes as Record<string, { note: string }>)[concept]?.note;
     const extra = story.resultNote?.(entry.item, route);
     const who = story.why?.(concept, entry.item) ?? pack.people.why(concept);
@@ -189,8 +212,8 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
     setReview({ choice: label, route, correct: result.correct, follow: result.follow as I | undefined, next: remaining[0] ?? null });
     const finished = result.follow === undefined && !remaining.length;
     if (plan && !finished) {
-      const saved = checkpoint(pack.id, plan, [...done, { route }].map((move, index) =>
-        ({ route: move.route, hinted: hinted.has(index) })), hand.practiceSeed.current);
+      const saved = checkpoint(pack.id, plan, [...done, { route, edits, item: entry.item }].map((move, index) =>
+        ({ route: move.route, edits: move.edits, hinted: hinted.has(index), work: story.savedWork?.(move.item) })), hand.practiceSeed.current);
       setDraftStatus(saved ? "Saved on this device" : "Changes in memory only");
     }
     if (finished) hand.finish();
@@ -270,11 +293,11 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
     return {
       intro: shown === 0 ? story.intro : undefined,
       person: story.speaker(entry.item, ticket),
-      item: { ...story.box?.(entry.item, ticket) ?? boxOf(pack.card(entry.item), pack.context?.({ ...ticket, items: [entry.item] } as never) ?? []), id: String(shown) },
+      item: { ...story.box?.(entry.item, ticket, work.edits) ?? boxOf(pack.card(entry.item), pack.context?.({ ...ticket, items: [entry.item] } as never) ?? []), id: String(shown) },
       question: story.question(entry.item, ticket),
       groups: [],
       answers, more,
-      custom: story.custom?.({ item: entry.item, ticket, pick }),
+      custom: story.custom?.({ done, item: entry.item, ticket, pick }),
       inRoom: typeof story.inRoom === "function" ? story.inRoom(entry.item) : story.inRoom,
       hints: story.hints?.(entry.item, ticket),
       onHint: () => setHinted((before) => new Set([...before, done.length])),
@@ -287,7 +310,7 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
         next: review.follow !== undefined ? ticket.customer : review.next === null ? null : (plan!.tickets[entries[review.next].ticket] as Ticket<I>).customer,
         onContinue: proceed, nextLabel: story.nextLabel,
         watch: typeof story.watch === "function" ? story.watch(entry.item, review.route) : story.watch,
-        extra: story.resultExtra?.(entry.item, review.route, review.correct) } : null,
+        extra: story.resultExtra?.(entry.item, review.route, review.correct, done, review.follow === undefined && review.next === null) } : null,
       draftStatus, onBack: () => setPhase("brief"),
       skills, currentSkill: kit.objectiveOf(concept), skillBeforePick: story.skillBeforePick,
       onClose, title: story.title, step: done.length, job, names,
@@ -317,7 +340,7 @@ export function TalkHand<I>({ pack, story, shifts, onRecorded, onScene, progress
         : { label: practiceLabel(), icon: <RotateCcw size={16} aria-hidden="true" />, onClick: () => start(true) }}
       onBriefing={briefing.show} progress={progress?.(null, skillList)}
       prepare={<ExamPrimer skills={skills} today={first ? kit.firstDay() : new Set(kit.objectives())} />} />}
-    {model && <TalkWork model={model} />}
+    {model && <CaseContext.Provider value={{ ...work, preview: key => entry && story.preview?.(entry.item,key) }}><TalkWork model={model} /></CaseContext.Provider>}
     {phase === "done" && plan && record && hand.saved && <TalkDone title={story.title} stages={stages} skills={skills} onClose={onClose} practice={!!record.practice}
       person={{ name: pack.people.summary.name, role: pack.people.summary.role, portrait: pack.people.summary.portrait, line: closing(record.callbackMinutes) }}
       result={<>You handled <strong>{tally.length - wrong} of {tally.length}{unit(tally.length)}</strong> right.{record.counts?.stake ? <> {pack.copy.stakeLabel}: <strong>{record.counts.stake}</strong>.</> : null}</>}

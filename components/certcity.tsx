@@ -819,6 +819,17 @@ export function CertCity() {
     // One panel drives the room at a time: the front office closes the building mission's desk.
     setMissionDeskOpen(false);
     setFrontOfficeOpen(true);
+    // The counter and the light table share the school room but have different drafts.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("mission");
+    url.searchParams.delete("pathway");
+    url.searchParams.set("shift", "front-office");
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  function closeFrontOffice() {
+    setFrontOfficeOpen(false);
+    if (frontOfficeOpen && interiorMission) replaceMissionLocation(interiorMission, undefined, sampling);
   }
 
   function openShift() {
@@ -940,7 +951,7 @@ export function CertCity() {
     // A building mission's work station is its mission panel.
     if (station === "work" && packForMission(interiorMission?.id)) {
       setBuildingStation(null);
-      setFrontOfficeOpen(false);
+      closeFrontOffice();
       setMissionDeskOpen(true);
       return;
     }
@@ -1223,7 +1234,7 @@ export function CertCity() {
               </div>
             </div>
           </aside>}
-          {inSchoolRoom && frontOfficeOpen && <FrontOfficeShift key={remoteRevision["front-office"]} onClose={() => setFrontOfficeOpen(false)} onScene={setSchoolScene} />}
+          {inSchoolRoom && frontOfficeOpen && <FrontOfficeShift key={remoteRevision["front-office"]} onClose={closeFrontOffice} onScene={setSchoolScene} />}
           {interiorPack && missionDeskOpen && briefingScope && <BriefingProvider value={briefingScope}><ResumeQuestions pack={interiorPack} key={interiorPack.id + ":" + (remoteRevision[interiorPack.id] ?? 0)}>{(() => {
             // Each building plays its mission its own way: Northline's migration as a night on the war-room wall, the
             // branch library's search on the map table, the repair shop's tools on the pegboards, Central Library's captions

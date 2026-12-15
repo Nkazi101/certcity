@@ -610,9 +610,26 @@ function evidenceOf(s: Slice): { kind: string; headline: string; facts: readonly
 }
 
 /** The box: the one thing large, its two facts, and the rest under More details (the kit keys the fold by item). */
+function Coverage({ slice }: { slice: Slice }) {
+  const [ward, inspect] = useState(asked(slice)[0]);
+  const assigned = asked(slice);
+  const noReply = slice.kind === "unassigned" || slice.kind === "transient" || slice.gap.includes(ward);
+  return <details className="work-aid">
+    <summary>Ward coverage · {slice.accession}</summary>
+    <div className="field-options" aria-label="Wards in this search" role="group">
+      {wards.filter(w => assigned.includes(w)).map(w => <button key={w} type="button" aria-pressed={ward === w}
+        onClick={() => inspect(w)}>{w}</button>)}
+    </div>
+    <p aria-live="polite">{ward} · {noReply ? "No result on file" : slice.kind === "empty" ? "Search finished · no matches" : slice.text}</p>
+    <dl>{detailsOf(slice).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  </details>;
+}
+
 function boxOf(s: Slice, papers: readonly { title: string; text: string }[]): WorkModel["item"] {
   const { kind, headline, facts } = evidenceOf(s);
+  const showLog = (groupOf(s) === "report" || groupOf(s) === "stack") && asked(s).length > 0;
   return { kind, headline, lines: facts, papersLabel: "More details",
+    body: showLog ? <Coverage key={s.id} slice={s} /> : undefined,
     papers: [{ title: "This search", text: detailsOf(s).map(([field, value]) => `${field}: ${value}.`).join(" ") }, ...papers] };
 }
 

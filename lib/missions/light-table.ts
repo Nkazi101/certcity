@@ -153,8 +153,8 @@ const answer = (route: Route, label: string, detail: string): Answer => ({ key: 
 /** Each group's answers: the ones on show (the right one is never the longest), then the rest, folded. */
 const answerSets: Record<Group, { shown: readonly Answer[]; folded: readonly Answer[] }> = {
   fact: {
-    shown: [answer("keep", "Exactly what Claude wrote", "Send it as written."), answer("correct", "The bulletin’s date instead", "Change it to this year’s."),
-      answer("strike", "That it’s not announced yet", "Leave the date out."), answer("felicia", "Nothing until Felicia checks", "Hold it in her stack."),
+    shown: [answer("keep", "Use this wording", "Send it as written."), answer("correct", "Correct it from the bulletin", "Use the current requirement or date."),
+      answer("strike", "Say it’s unconfirmed", "Leave the claim out."), answer("felicia", "Refer it to Felicia for a decision", "Hold it in her stack."),
       // The exam's favourite wrong move for this skill: Claude confirming its own line against the same files.
       answer("recheck", "Whatever Claude’s double-check says", "Claude checks its own line.")],
     folded: [answer("claude", "A new draft from the bulletin", "Claude writes it again.")],

@@ -2,6 +2,7 @@ import { ArrowRight, Check, CircleAlert, Clock3, FileText, Gauge, GitPullRequest
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { CaseDraft, CaseField, CaseOption, CaseValue, Casework } from "../../lib/claude/casework";
+import { pilotBase } from "../../lib/claude/cases/professional";
 import { caseCapacity, isChoice } from "../../lib/claude/casework";
 import { caseOptionOrder } from "../../lib/claude/missions";
 import type { replayCasework } from "../../lib/claude/casework";
@@ -141,7 +142,10 @@ export function CaseSurface({ missionId, exercise, layout, draft, busy, update, 
   const panel = useId();
   const fields = new Map(exercise.fields.map((field) => [field.id, field]));
   const capacity = caseCapacity(exercise, draft);
-  const generated = exercise.output?.(draft) ?? [];
+  const generated = (exercise.output?.(draft) ?? []).map(([name, text]) => {
+    if (missionId !== "support-pilot" || sampleCurrent || draft.candidate == null || draft.close == null) return [name, text] as const;
+    return [name, text.replace(/^p95 latency · .*$/m, "Latency · Predict the total below").replace(/^Cost · .*$/m, "Cost · Revealed on replay")] as const;
+  });
   const { kind, sections } = layout;
   const chosenSection = sections[active];
   const retestSection = missionId === "regional-operations" ? 2 : sections.findIndex(({ fields }) =>
@@ -367,6 +371,25 @@ export function CaseSurface({ missionId, exercise, layout, draft, busy, update, 
       {nextSection()}
     </div>;
   }
+
+  if (missionId === "support-pilot") return <div className={styles.pilot}>
+    {sectionTabs()}
+    <section aria-label={chosenSection.title} key={active}>
+      {active === 0 ? <>
+        <p>Keep p95 under 2 seconds and cost at or below 2¢ per resolution, including review.</p>
+        <table className="work-table">
+          <thead><tr><th>Trial</th><th>p95</th><th>Cost</th></tr></thead>
+          <tbody>{Object.entries(pilotBase).map(([name,[seconds,cents]]) =>
+            <tr key={name} data-picked={draft.candidate === name || undefined}><th scope="row">{name}</th><td>{seconds.toFixed(1)} s</td><td>{cents.toFixed(1)}¢</td></tr>)}</tbody>
+          <tfoot><tr><th scope="row">Staff review</th><td>+0.2 s</td><td>+0.1¢</td></tr></tfoot>
+        </table>
+      </> : <p>{exercise.references[active][1]}</p>}
+      {chosenSection.fields.map(id => fieldControl(id))}
+      {outcomes(active)}
+      {nextSection()}
+    </section>
+    {generated[0] && <Paper title={generated[0][0]} content={generated[0][1]} />}
+  </div>;
 
   return <div className={kind === "lanes" ? "case-lanes" : "case-review"} data-paged={paged || undefined}>
     {sectionTabs()}

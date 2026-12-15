@@ -1,5 +1,9 @@
 "use client";
 
+import { useDeskWork } from "./use-desk-work";
+import { lessonSkill, StudyLink } from "./missions/study-link";
+import { Maximize2, Minimize2 } from "lucide-react";
+import { CaseReplay, DispatchExample, SchoolHistory, Transfer } from "./missions/field-work";
 import { readProof, saveProof } from "../lib/shifts/proof-draft";
 import { fingerprint, clearDraft, readDraft, saveDraft } from "../lib/activity-drafts";
 import { ArrowRight, Check, PhoneCall, RotateCcw, X } from "lucide-react";
@@ -100,6 +104,7 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
 }) {
   const { content } = desk;
   const [state, setState] = useState<ShiftState<C> | null>(null);
+  const [expanded, expand] = useState(false);
   const [practice, setPractice] = useState(false);
   const [phase, setPhase] = useState<Phase>("brief");
   const [plan, setPlan] = useState<ShiftPlan<C, I> | null>(null);
@@ -110,7 +115,16 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   const [paired, setPaired] = useState<Record<string, string>>({});
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const [outcome, setOutcome] = useState<Shown<I> | null>(null);
-  const [why, setWhy] = useState(false);
+  const feedback = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (outcome && !outcome.follow) {
+      feedback.current?.focus({ preventScroll: true });
+      feedback.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [outcome]);
+  const [pending, setPending] = useState<R | null>(null);
+  const send = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (pending) send.current?.scrollIntoView({ block: "nearest" }); }, [pending]);
   const [proof, setProof] = useState<ProofQuestion<C>[]>([]);
   const [proofIndex, setProofIndex] = useState(0);
   const [proofPicks, setProofPicks] = useState<string[]>([]);
@@ -131,9 +145,9 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   type Move = { ticket: number; route: string } | { ticket: number; item: string; slot: string };
   const moves = useRef<Move[]>([]);
   const seed = useRef<number | undefined>(undefined);
-  function persist(advanced: boolean) {
+  function persist(advanced: boolean, preview?: R, pairing = false) {
     if (!plan) return;
-    saveDraft(counterKey, { date: localDate(), seed: seed.current, signature: fingerprint(plan.tickets), moves: moves.current, advanced });
+    saveDraft(counterKey, { date: localDate(), seed: seed.current, signature: fingerprint(plan.tickets), moves: moves.current, advanced, preview, pairing });
   }
   function remember(move: Move) {
     if (!plan) return;
@@ -155,9 +169,9 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
       setRecordId(review.record.id); setPractice(!!review.record.practice); setPhase("proof");
       return;
     }
-    const draft = readDraft<{ date: string; seed?: number; signature: string; moves: Move[]; advanced?: boolean }>(counterKey,
+    const draft = readDraft<{ date: string; seed?: number; signature: string; moves: Move[]; advanced?: boolean; preview?: R; pairing?: boolean }>(counterKey,
       d => d.date === localDate() && (d.seed === undefined ? shiftAvailableToday(saved) : Number.isSafeInteger(d.seed))
-        && Array.isArray(d.moves) && d.moves.length > 0 && d.moves.length <= 500);
+        && Array.isArray(d.moves) && (d.moves.length > 0 || !!d.preview || !!d.pairing) && d.moves.length <= 500);
     if (!draft) return;
     const n = nextShiftNumber(saved);
     const number = draft.seed === undefined ? n : Math.max(content.unlockOrder.length, n);
@@ -189,7 +203,7 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
           || !desk.pair.slots(ticket).some(s => s.id === move.slot)) return;
         if (pairs[move.item] || Object.values(pairs).includes(move.slot)) return;
         pairs[move.item] = move.slot;
-        if (Object.keys(pairs).length < ticket.items.length) continue;
+        if (Object.keys(pairs).length < ticket.items.length || (draft.pairing && move === draft.moves.at(-1))) continue;
         const answer = pairResult(ticket, [...ticket.items].reverse(), pairs, made.length);
         made.push(...answer.decisions);
         result = answer.outcome;
@@ -199,8 +213,10 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     if (draft.advanced && result && at + 1 < next.tickets.length) {
       at++; result = null; pairs = {};
     }
-    const queue = follow ? [follow] : next.tickets[at].kind === "pair" && Object.keys(pairs).length
-      ? [...next.tickets[at].items].reverse() : !desk.reveal && !result ? [...next.tickets[at].items] : [];
+    const preview = desk.routes.find(r => r.id === draft.preview);
+    setPending(preview?.id ?? null);
+    const queue = follow ? [follow] : next.tickets[at].kind === "pair" && (Object.keys(pairs).length || draft.pairing)
+      ? [...next.tickets[at].items].reverse() : (!desk.reveal || preview) && !result ? [...next.tickets[at].items] : [];
     moves.current = draft.moves; seed.current = draft.seed; followed.current = repeats;
     setPlan(next); setTicketIndex(at); setQueue(queue); setPaired(pairs); setPractice(draft.seed !== undefined);
     setSelected(queue.map(desk.itemKey).find(key => !pairs[key]) ?? null);
@@ -217,6 +233,8 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   const lastResolved = plan && resolved > 0 ? plan.tickets[resolved - 1] : null;
   const owedTickets = wrongTickets(resolved);
   const lastCorrect = lastResolved ? decisions.filter(({ ticketId }) => ticketId === lastResolved.id).every(({ correct }) => correct) : true;
+  useDeskWork(phase === "work" ? { desk: desk.id, status: outcome ? outcome.correct ? "accepted" : "review" : pending || Object.keys(paired).length ? "routed" : "editing",
+    lane: pending ? desk.routes.findIndex(r => r.id === pending) : undefined, marks: ticket?.kind === "pair" && desk.pair ? Object.values(paired).map(slot => desk.pair!.slots(ticket).findIndex(s => s.id === slot)) : decisions.slice(-6).map(d => Number(d.correct)) } : undefined);
   const previewSize = state ? content.size(nextShiftNumber(state)) : 5;
 
   useEffect(() => {
@@ -299,7 +317,13 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
       outcome: { ...result, ticketId: ticket.id, reaction } };
   }
 
+  function choose(choice: R | null) {
+    const next = pending === choice ? null : choice;
+    setPending(next);
+    persist(false, next ?? undefined);
+  }
   function route(choice: R) {
+    setPending(null);
     if (!ticket || outcome || ticket.kind === "pair") return;
     const item = queue[0];
     if (!item) return;
@@ -311,33 +335,42 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     if (result.follow) {
       followed.current.add(desk.itemKey(result.follow));
       setOutcome({ ...result, ticketId: ticket.id, reaction: "" });
-      window.setTimeout(() => {
-        setQueue([result.follow!]);
-        setSelected(desk.itemKey(result.follow!));
-        setOutcome(null);
-      }, 700);
       return;
     }
     setQueue([]);
     setOutcome(result);
-    setWhy(false);
+
   }
 
   function pairTo(slotId: string) {
     const pair = desk.pair;
     if (!pair || !ticket || ticket.kind !== "pair" || !selected || outcome) return;
     const item = queue.find((entry) => desk.itemKey(entry) === selected);
-    if (!item) return;
+    if (!item || paired[selected] || Object.values(paired).includes(slotId)) return;
     const next = { ...paired, [selected]: slotId };
-    remember({ ticket: ticketIndex, item: selected, slot: slotId });
+    moves.current.push({ ticket: ticketIndex, item: selected, slot: slotId });
+    persist(false, undefined, true);
     setPaired(next);
     setSelected(queue.map(desk.itemKey).find((key) => !next[key]) ?? null);
-    if (Object.keys(next).length < queue.length) return;
-    const answer = pairResult(ticket, queue, next, decisions.length);
+  }
+  function undoPair() {
+    const move = moves.current.at(-1);
+    if (!move || move.ticket !== ticketIndex || !("item" in move)) return;
+    moves.current.pop();
+    const next = { ...paired };
+    delete next[move.item];
+    setPaired(next);
+    setSelected(move.item);
+    persist(false, undefined, true);
+  }
+  function sendPairs() {
+    if (!ticket || outcome || ticket.kind !== "pair" || Object.keys(paired).length !== queue.length) return;
+    persist(false);
+    const answer = pairResult(ticket, queue, paired, decisions.length);
     setKinds((current) => ({ ...current, [ticket.id]: answer.outcome.correct ? "served" : "callback" }));
     setDecisions((current) => [...current, ...answer.decisions]);
     setOutcome(answer.outcome);
-    setWhy(false);
+
   }
 
   function pairResult(ticket: ShiftTicket<C, I>, queue: I[], next: Record<string, string>, count: number) {
@@ -358,6 +391,7 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   }
 
   function nextTicket() {
+    expand(false);
     if (!plan) return;
     setOutcome(null);
     setPaired({});
@@ -434,7 +468,7 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
     if (!drag) return;
     const target = document.elementsFromPoint(event.clientX, event.clientY).map((element) => element.closest<HTMLElement>("[data-route],[data-slot]")).find(Boolean);
     setDrag(null);
-    if (target?.dataset.route) route(target.dataset.route as R);
+    if (target?.dataset.route) choose(target.dataset.route as R);
     else if (target?.dataset.slot) pairTo(target.dataset.slot);
   }
 
@@ -443,27 +477,34 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
   const whyNote = missedToday ? content.conceptNotes[missedToday] : null;
   const whySpeaker = missedToday ? desk.people.why(missedToday) : null;
   const lessonObjective = whyNote ? lessonObjectiveFor({ id: desk.track }, undefined, whyNote.objective) : null;
+  const topic = ticket && content.conceptNotes[ticket.concept];
   const titleId = `shift-title-${desk.id}`;
   const terms = ticket && queue.length && desk.fieldTerms ? [...new Set(desk.fieldTerms(queue, ticket))].filter((field) => defineTerm(field)) : [];
 
   return (
-    <GlossaryScope track={desk.track}><aside className={styles.shift} aria-labelledby={titleId} data-phase={phase} data-shift-panel={desk.id} data-dock="side">
+    <GlossaryScope track={desk.track}><aside className={styles.shift} aria-labelledby={titleId} data-phase={phase} data-shift-panel={desk.id} data-dock="side"
+      data-case-desk={phase === "work" ? desk.id : undefined} data-review={outcome && !outcome.follow ? "" : undefined}
+      data-expanded={expanded && phase === "work" && !outcome || undefined}>
       <header className={styles.header}>
         <div>
           <p className={styles.kicker}>{desk.building} · {practice ? "Practice mission" : `Mission ${plan?.number ?? shiftNumber}`}</p>
           <h2 id={titleId} ref={heading} tabIndex={-1}>
-            {phase === "brief" ? "Today's mission" : phase === "work" ? `${desk.copy.person} ${ticketIndex + 1} of ${plan?.tickets.length}` : phase === "proof" ? "Exam-style questions" : "Mission done"}
+            {phase === "brief" ? desk.id === "front-office" ? "School counter · 5 quick checks" : "Today's mission" : phase === "work" ? `${desk.copy.person} ${ticketIndex + 1} of ${plan?.tickets.length}` : phase === "proof" ? "Exam-style questions" : "Mission done"}
           </h2>
         </div>
         {phase === "work" && <p className={styles.meter} aria-live="polite"><PhoneCall size={15} aria-hidden="true" /> {desk.copy.meter(callbackMinutes)}</p>}
+        {phase === "work" && !outcome && <button type="button" aria-label={expanded ? "Show room" : "Expand"} className={styles.close} onClick={() => expand(!expanded)}>
+          {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>}
         <button className={styles.close} type="button" onClick={onClose} aria-label="Close the mission"><X size={18} aria-hidden="true" /></button>
       </header>
-      {tabs}
+      {phase === "work" && topic && <div className={styles.study}><StudyLink skill={lessonSkill(desk.track, topic.objective, topic.title)} /></div>}
+      {tabs && phase !== "work" && tabs}
 
       {phase === "brief" && <div className={styles.body}>
         {intro}
         <SpeakerLine speaker={desk.people.brief} text={available ? opening : desk.copy.done} />
         {available && note && <p className={styles.note}>{note}</p>}
+        {desk.id === "front-office" && <SchoolHistory counter />}
         {state.shifts.length > 0 && <p className={styles.streak}>{streak(state)} {streak(state) === 1 ? "day" : "days"} in a row · {completedShifts(state).length} {completedShifts(state).length === 1 ? "mission" : "missions"} done</p>}
         <div className={styles.actions}>
           {available
@@ -475,14 +516,15 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
       </div>}
 
       {phase === "work" && ticket && <div className={styles.body}>
+        {(!outcome || outcome.follow) && <>
         <div className={styles.customer}>
           <div className={styles.customerHead}>
             <strong>{ticket.customer}</strong>
             {ticket.returning && <span className={styles.returning}>Back from yesterday</span>}
           </div>
           <p><Glossed text={ticket.line} /></p>
-          {desk.renderTicket(ticket)}
-          {desk.reveal && !queue.length && !outcome && <button className="button button-primary" type="button" onClick={reveal} disabled={looking}>
+          {(!desk.reveal || !queue.length || ticket.kind === "pair") && desk.renderTicket(ticket)}
+          {desk.reveal && !queue.length && !outcome && <button className="button button-primary" type="button" data-reveal onClick={reveal} disabled={looking}>
             {looking ? desk.reveal.busy : desk.reveal.label(ticket)}
           </button>}
         </div>
@@ -491,27 +533,33 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
           {queue.map((item) => {
             const key = desk.itemKey(item);
             const placed = paired[key];
-            return <button key={key} type="button" className={styles.parcel} aria-pressed={selected === key}
+            return <button key={key} type="button" data-parcel className={styles.parcel} aria-pressed={selected === key}
               data-dragging={drag?.id === key || undefined} disabled={!!placed || !!outcome}
               style={drag?.id === key ? { position: "fixed", left: drag.x - 110, top: drag.y - 30, zIndex: 20, pointerEvents: "none", width: 220 } : undefined}
-              onClick={() => setSelected(key)} onPointerDown={(event) => startDrag(event, key)} onPointerMove={moveDrag} onPointerUp={endDrag}
+              onClick={() => setSelected(key)} onPointerDown={(event) => startDrag(event, key)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => setDrag(null)}
               aria-label={desk.itemLabel(item, ticket)}>
               {desk.renderItem(item, ticket)}
               {placed && <span className={styles.placed}>→ {placed}</span>}
             </button>;
           })}
         </div>}
+
         {terms.length > 0 && <p className={styles.fieldGuide}>
           <span>What the fields mean:</span>
           {terms.map((field) => <span key={field}><TermLabel text={field} /></span>)}
         </p>}
 
         {queue.length > 0 && ticket.kind === "single" && !outcome && <div className={styles.chutes} role="group" aria-label={desk.routesLabel}>
-          {desk.routes.map(({ id, label, hint }) => <button key={id} type="button" className={styles.chute} data-route={id} onClick={() => route(id)}>
+          {desk.routes.map(({ id, label, hint }) => <button key={id} type="button" className={styles.chute} data-route={id} aria-pressed={pending === id} onClick={() => choose(id)}>
             <strong>{label}</strong><small>{hint}</small>
           </button>)}
         </div>}
 
+        {ticket.kind === "single" && pending && !outcome && <div className="decision-actions">
+          <strong>{desk.routes.find(r => r.id === pending)?.label}</strong>
+          <button className="button button-text" type="button" onClick={() => choose(null)}>Undo</button>
+          <button ref={send} type="button" className="button button-primary" data-commit onClick={() => route(pending)}>{desk.id === "dispatch" ? "Route order" : "Route reply"}</button>
+        </div>}
         {queue.length > 0 && ticket.kind === "pair" && desk.pair && !outcome && <div className={styles.slots} role="group" aria-label="Match each result to the request it answers">
           <p className={styles.howto}>{desk.pair.help}</p>
           {desk.pair.slots(ticket).map(({ id, title, detail }) => <button key={id} type="button" className={styles.slot} data-slot={id} disabled={!selected || Object.values(paired).includes(id)} onClick={() => pairTo(id)}>
@@ -519,20 +567,31 @@ export function ShiftPanel<C extends string, I, R extends string>({ desk, note, 
           </button>)}
         </div>}
 
-        {outcome && !outcome.follow && <div className={styles.outcome} data-correct={outcome.correct} role="status">
+        {ticket.kind === "pair" && !outcome && !!Object.keys(paired).length && <div className="decision-actions">
+          <button className="button button-text" type="button" onClick={undoPair}>Undo last match</button>
+          <button type="button" className="button button-primary" data-commit disabled={Object.keys(paired).length !== queue.length} onClick={sendPairs}>Confirm matches</button>
+        </div>}
+        {desk.id === "dispatch" && queue.length > 0 && !outcome && <DispatchExample />}
+        {tabs && <details className="work-aid"><summary>Mission stages</summary>{tabs}</details>}
+        </>}
+        {outcome && !outcome.follow && <div tabIndex={-1} ref={feedback} className={styles.outcome} data-correct={outcome.correct} role="status">
           <p className={styles.outcomeHead}>{outcome.correct ? <Check size={18} aria-hidden="true" /> : <PhoneCall size={18} aria-hidden="true" />}<span><Glossed text={outcome.text} /></span></p>
           {outcome.reaction && <p className={styles.reaction}>{ticket.customer}: {outcome.reaction}</p>}
           {!outcome.correct && <p className={styles.cost}>{desk.copy.cost(outcome)}</p>}
-          {!outcome.correct && whyNote && whySpeaker && (why
-            ? <div className={styles.why}>
+          {!outcome.correct && whyNote && whySpeaker && <details><summary>Review the rule</summary><div className={styles.why}>
                 <Portrait speaker={whySpeaker} small />
                 <div><strong>{whySpeaker.name.split(" ")[0]}: {whyNote.title}</strong><p><Glossed text={whyNote.note} /></p>
                   <p className={styles.term}>On the exam: {whyNote.examTerm}{lessonObjective && <> · <LessonPeekLink track={desk.track} objective={lessonObjective} href={lessonHref({ id: desk.track }, lessonObjective)}>lesson {lessonObjective}</LessonPeekLink></>}</p></div>
-              </div>
-            : <button className="button button-text" type="button" onClick={() => setWhy(true)}>Ask {whySpeaker.name.split(" ")[0]} why</button>)}
+              </div></details>}
           <button className="button button-primary" type="button" onClick={nextTicket}>{ticketIndex + 1 < (plan?.tickets.length ?? 0) ? `Next ${desk.copy.person.toLowerCase()}` : "Finish the mission"} <ArrowRight size={16} aria-hidden="true" /></button>
         </div>}
-        {outcome?.follow && <p className={styles.retrying} role="status">{desk.copy.retrying}</p>}
+        {outcome && !outcome.follow && <CaseReplay assignment={desk.id} />}
+        {outcome?.follow && <div className={styles.retrying}>
+          <p role="status">{outcome.text}</p>
+          <button type="button" className="button button-primary" data-follow onClick={() => {
+            setQueue([outcome.follow!]); setSelected(desk.itemKey(outcome.follow!)); setOutcome(null);
+          }}>Inspect the returned result</button>
+        </div>}
       </div>}
 
       {phase === "proof" && proof[proofIndex] && <div className={styles.body}>
@@ -578,6 +637,7 @@ function Summary<C extends string, I, R extends string>({ desk, state, recordId,
       {desk.copy.summary(record).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
     <SpeakerLine speaker={desk.people.summary} text={desk.copy.closing(record)} />
+    <Transfer assignment={desk.id} />
     <p className={styles.tomorrow}>{practice ? "Practice missions don't change tomorrow's line."
       : returning.length ? `Tomorrow, people come back for ${listOf(returning)}.` : "Tomorrow brings new people. Skills you've shown stay on a slower review schedule."}</p>
     {footer ? footer(bridge) : bridge}

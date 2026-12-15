@@ -123,14 +123,7 @@ function boxOf(plate: Plate): WorkModel["item"] {
   };
 }
 
-/** The answers, deaf for a moment after they appear: "Next" sits where an answer lands on the next screen, so a double
- *  click (or tap) would otherwise answer unread. */
-function SteadyChoices(props: Parameters<typeof RoomChoices>[0]) {
-  const since = useRef<number | null>(null);
-  useEffect(() => { since.current = performance.now(); }, []);
-  const { onPick } = props;
-  return <RoomChoices {...props} onPick={(key) => { if (since.current !== null && performance.now() - since.current >= 400) onPick(key); }} />;
-}
+
 
 /** Where the item in front of you is, said once in the room, when its answers don't already mark it (an order about to
  *  post has "Into the books" on the steel where it waits). */
@@ -220,7 +213,7 @@ const passStory: HandStory<Plate> = {
   custom: ({ item, pick }) => {
     const choices = arrangedAnswers(item).map(({ route, label, detail, place }) => ({ key: route, label, detail,
       place: place ? { name: place.name, at: pin(place.at), side: place.side, lift: place.lift } : undefined }));
-    return <SteadyChoices key={item.id} name={questionOf(item)} choices={choices} flag={flagOf(item)}
+    return <RoomChoices key={item.id} name={questionOf(item)} choices={choices} flag={flagOf(item)}
       onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />;
   },
   hints: (item) => hintsOf(item),

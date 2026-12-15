@@ -390,7 +390,14 @@ const floorStory: HandStory<WatchEvent> = {
   box: (event, ticket) => {
     const { kind, headline, raw, facts, details } = evidenceOf(event);
     const papers = pack.context!(({ ...ticket, items: [event] }) as never).map(({ title, text }) => ({ title, text }));
-    return { kind, headline, raw, papersLabel: "More details", lines: facts, papers: [{ title: "The request", text: details }, ...papers] };
+    return { kind, headline, raw, papersLabel: "More details", lines: facts,
+      body: event.kind === "injected" || event.kind === "approved" || event.kind === "unapproved" || event.kind === "refund-only" ?
+        <details className="work-aid"><summary>Trace the request · {event.at}</summary>
+          <ol><li>{event.sender ?? event.from} · {event.says}</li>
+            <li>Proposed action · {event.target}</li>
+            {event.jobs?.map(job => <li key={job}>{job} · {event.ledger.filter(row => row.startsWith(job + " ")).map(rowText).join(" · ") || "No matching ledger entry"}</li>)}</ol>
+        </details> : undefined,
+      papers: [{ title: "The request", text: details }, ...papers] };
   },
   question: questionOf,
   // The answers are in the box; the room marks where each way of stopping it would act, and where the request comes in.

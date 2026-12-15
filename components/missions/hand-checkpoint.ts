@@ -2,7 +2,7 @@ import { fingerprint, clearDraft, migrateLocalDraft, readDraft, saveDraft } from
 import type { ShiftPlan } from "../../lib/shifts/engine";
 import { localDate } from "../../lib/shifts/engine";
 
-type Move = { route: string; hinted: boolean; ticket?: number };
+type Move = { edits?: import("../../lib/missions/case-work").Edits; route: string; hinted: boolean; ticket?: number; work?: unknown };
 type Checkpoint = { date: string; moves: Move[]; tickets: string[]; signature?: string; seed?: number };
 
 export function readCheckpoint(packId: string) {

@@ -29,8 +29,11 @@ const dispatchDesk: ShiftDesk<Concept, Lookup, Route> = {
   itemKey: (lookup) => lookup.callId + lookup.attempt,
   itemLabel: (lookup, ticket) => `Tool result ${lookup.callId}${ticket.kind === "pair" ? "" : ` for ${lookup.orderId}`}`,
   renderItem: (lookup, ticket) => <>
-    <span className={styles.parcelId}>{ticket.kind === "pair" ? `tool_use_id ${lookup.callId}` : `${lookup.orderId} · ${lookup.callId}`}</span>
-    <dl>{parcelFields(lookup).map(([field, value]) => <div key={field}><dt>{field}</dt><dd>{value}</dd></div>)}</dl>
+    <span className={styles.parcelId}>{ticket.kind === "pair" ? `tool_use_id ${lookup.callId}` : `Order ${lookup.orderId} · ${lookup.outcome}`}</span>
+    <dl>
+      {ticket.kind === "pair" && <div><dt>Response</dt><dd>{lookup.outcome}</dd></div>}
+      {parcelFields(lookup).map(([field, value]) => <div key={field}><dt>{field}</dt><dd>{value}</dd></div>)}
+      <div><dt>Still unknown</dt><dd>{{ found: "Changes since this lookup", empty: "Orders outside this search", denied: "Order details", timeout: "Whether a match exists", invalid: "Results for a valid request", ambiguous: "Which order the customer means" }[lookup.outcome]}</dd></div></dl>
   </>,
   fieldTerms: (items, ticket) => items.flatMap((lookup) => parcelFields(lookup).map(([field]) => field)).concat(ticket.kind === "pair" ? ["tool_use_id"] : []),
   renderTicket: (ticket) => <p className={styles.orders}>{ticket.items.map(({ orderId }) => <code key={orderId}>{orderId}</code>)}</p>,

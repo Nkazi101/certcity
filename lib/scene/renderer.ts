@@ -1,3 +1,4 @@
+import { deskTicket } from "./desk-ticket";
 import * as THREE from "three";
 import { buildCity } from "./city";
 import type { Environment } from "./sites";
@@ -433,6 +434,14 @@ export function mountWorld(
     const follow = kind === "mission" && !!environment.followsReaction && !phone;
     reactionFramed = reactionFrame && !!focus && (phone || follow);
     if (!reactionFramed || !focus) return false;
+    if (host.parentElement?.hasAttribute("data-docked")) {
+      // Fit the person as well as the destination, including the short landscape
+      // opening above a phone keyboard. The sheet is outside the drawing buffer.
+      desiredZoom = phone ? 1.42 : Math.min(environment.reactionZoom ?? 1.2, 1.38);
+      target.copy(focus);
+      invalidate();
+      return true;
+    }
     if (follow) {
       desiredZoom = environment.reactionZoom ?? 1.55;
       target.copy(focus);
@@ -473,6 +482,13 @@ export function mountWorld(
 
   function frameMissionStation() {
     if (kind !== "mission" || frameReaction()) return;
+    if (host.parentElement?.hasAttribute("data-docked")) {
+      const bench = environment.landmarks.find(({ id }) => id === "work");
+      target.set((bench?.anchor.x ?? 0) * .35, .75, (bench?.anchor.z ?? 0) * .35);
+      desiredZoom = 1.1;
+      invalidate();
+      return;
+    }
     const open = host.parentElement?.dataset.stationOpen === "true";
     const point = open ? environment.landmarks.find(({ id }) => id === selected) : undefined;
     if (!point) {
@@ -1136,6 +1152,8 @@ export function mountWorld(
       });
     });
   };
+  const removeTicket = city ? undefined : deskTicket(scene, canvas,
+    environment.landmarks.find(site => site.id === "work")?.anchor ?? new THREE.Vector3(), invalidate);
   scene.addEventListener("childadded", precompile);
   void canvasRenderer.compileAsync(scene, camera).catch(() => undefined).then(() => {
     if (disposed) return;
@@ -1236,7 +1254,8 @@ export function mountWorld(
       invalidate(true);
     },
     refit() {
-      if (kind === "mission" && reactionFramed && !frameReaction()) frameMissionStation();
+      if (kind === "mission") frameMissionStation();
+      else if (kind === "depot") frameReaction();
     },
     refreshMarkers() {
       markerSizes = new WeakMap();
@@ -1299,6 +1318,7 @@ export function mountWorld(
       ready = false;
       disposed = true;
       scene.removeEventListener("childadded", precompile);
+      removeTicket?.();
       markers?.dispose();
       life?.dispose();
       halos?.dispose();

@@ -118,11 +118,18 @@ export function FileShelfDesk({ onClose, onScene, progress, onHeld, currentGuide
 const speakerOf = (need: Need) => { const who = people[crewOf[need.kind]]; return { ...who, line: need.line }; };
 
 /** The one thing in the box (lib/missions/file-shelf.ts evidenceOf), with "More details" folded under it. */
+function Checkout({ name, route }: { name: string; route: string }) {
+  return <dl data-copy aria-label="Clean checkout">{["Riley","Dana","Automated review"].map((who,i) => <div key={who}>
+    <dt>{who}</dt><dd>{route === "project" || i === 0 ? <code>{name}</code> : "No shared naming rule"}</dd>
+  </div>)}</dl>;
+}
+
 const boxOf = (need: Need) => {
   const { kind, headline, lines, raw, more } = evidenceOf(need);
   const papers = [...(more.length ? [{ title: "On the floor", text: more.join(" ") }] : []),
     ...(pack.context?.({ items: [need] } as never) ?? []).map(({ title, text }) => ({ title, text }))];
-  return { kind, headline, lines, raw, papers, papersLabel: "More details" };
+  return { kind, headline, lines, raw, papers, papersLabel: "More details",
+ };
 };
 
 const choicesOf = (need: Need) => arrangedAnswers(need).map(({ route, label, detail }) => {
@@ -152,6 +159,8 @@ function floorScene(done: readonly { item: Need; route: string }[], current: Nee
 
 const floorStory: HandStory<Need> = {
   title: "The proofing floor",
+  // The seven shelf locations are only a subset of the valid moves here.
+  replayRoute: (item, route) => choicesOf(item).some(choice => choice.key === route),
   open: "Open the proofing floor",
   returning: "More cards from the floor. Each fix needs a home.",
   intro: "Something's about to go wrong. Pick where the fix lives.",
@@ -162,7 +171,7 @@ const floorStory: HandStory<Need> = {
   question: questionOf,
   inRoom: true,
   // Three answers about this card in the box; the room marks the place each one lives (lit while it's under the pointer).
-  custom: ({ item, pick }) => { const choices = choicesOf(item); return <RoomChoices key={item.id} name={questionOf(item)} choices={choices}
+  custom: ({ item, pick }) => { const choices = choicesOf(item); return <RoomChoices preview={route => item.good && item.kind === "convention" && <Checkout name={item.good} route={route} />} key={item.id} name={questionOf(item)} choices={choices}
     onPick={(key) => pick(key, choices.find((choice) => choice.key === key)!.label)} />; },
   hints: hintsOf,
   rightRule: (concept, item) => ruleOf(concept as Concept, item),

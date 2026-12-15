@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { goalLabels } from "../lib/missions/kit";
 import type { AnyPack, DayResult, DayStep } from "../lib/missions/kit";
-import { lanes, marketScales as pack, money } from "../lib/missions/packs/market-scales";
+import { lanes, marketScales as pack, money, parts, soundRequest, weigh } from "../lib/missions/packs/market-scales";
 import type { Concept, Route, Weight } from "../lib/missions/packs/market-scales";
 import {
   answersFor, boardRow, build53Recipe, clues, emptyRecipe, evidenceOf, hintsOf, kindRules, marchVolume, missOf, normalMorning, optionOf, parseRecipe,
@@ -140,10 +140,26 @@ function placeMark(item: Weight, place: Place): RoomChoice["place"] {
   return { name: `File ${shownCandidates(item)[index]?.id ?? ""}`, at: scalesPoint(place), side: index % 2 ? "down" : "up", lift: 30 };
 }
 
-/** The three answers, with their places marked in the room where they have one. A pick within 400 ms of the item
- *  appearing is a double click carried over from Continue, so it is ignored, and only the first pick counts. */
+// Keep the model and other inputs constant so a placement has an interpretable cost.
+function Placement({ item, route }: { item: Weight; route: string }) {
+  if (!item.part) return null;
+  const part = item.part;
+  const sack = soundRequest.sack.filter(p => p !== part);
+  const pan = soundRequest.pan.filter(p => p !== part);
+  if (route === "sack") sack.push(part);
+  if (route === "pan") pan.push(part);
+  const reading = weigh({ ...soundRequest, sack, pan })!;
+  const names = (ids: typeof sack) => ids.map(id => parts[id].label).join(" → ");
+  return <div role="status">
+    <strong>Trial request · {reading.sackTokens + reading.panTokens} input tokens</strong>
+    <p>Sack · {names(sack)} · {reading.reused ? "reused" : "rewritten"}</p>
+    <p>Pan · {names(pan)} · fresh</p>
+    {route === "shelf" && <p>Shelf · {parts[part].label} omitted</p>}
+    <p>First call {money(reading.firstPrice)} · next {money(reading.price)}</p>
+  </div>;
+}
+
 function CounterChoices({ item, pick }: { item: Weight; pick: (route: string, label: string) => void }) {
-  const shown = useRef(typeof performance === "undefined" ? 0 : performance.now());
   const picked = useRef(false);
   // A candidate file's number is its place ("File 20" under the answer and in the room), so the label keeps only what the
   // file is; "You chose" still names it in full.
@@ -151,9 +167,9 @@ function CounterChoices({ item, pick }: { item: Weight; pick: (route: string, la
   const choices: RoomChoice[] = full.map(({ route, label, detail, place }) => ({ key: route, label: isFile(item) ? sentence(label.replace(/^File \d+ · /, "")) : label, detail,
     place: place ? placeMark(item, place) : undefined }));
   // "On the counter" marks where a part of the request comes in; files, models, checks and the audit don't come in there.
-  return <RoomChoices name={questionOf(item)} choices={choices} flag={item.part ? { label: "On the counter", at: scalesPoint("counter") } : undefined}
+  return <RoomChoices name={questionOf(item)} choices={choices} preview={route => <Placement item={item} route={route} />} flag={item.part ? { label: "On the counter", at: scalesPoint("counter") } : undefined}
     onPick={(key) => {
-      if (picked.current || performance.now() - shown.current < 400) return;
+      if (picked.current) return;
       picked.current = true;
       pick(key, full.find((answer) => answer.route === key)!.label);
     }} />;

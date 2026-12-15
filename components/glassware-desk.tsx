@@ -13,7 +13,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { goalLabels } from "../lib/missions/kit";
 import type { AnyPack, DayResult, DayStep } from "../lib/missions/kit";
-import { evalGlassware as pack, itemFor, soFar } from "../lib/missions/packs/eval-glassware";
+import { evalGlassware as pack, itemFor, soFar, candidates, withReview } from "../lib/missions/packs/eval-glassware";
 import type { BenchItem, Concept, Reading, SliceId } from "../lib/missions/packs/eval-glassware";
 import {
   answersFor, baseScene, benchOf, canaryArm, canaryWeek, clauses, emptyProtocol, entriesOf, hintsFor, kindRules, normalRun, oldDashboard,
@@ -146,7 +146,14 @@ function boxOf(item: BenchItem): WorkModel["item"] {
   const more = canaryDay(item) ? [...item.lines.filter(([field]) => field !== "Appeals handled right, so far"), ["Model", "pilot-v2 runs on model A"] as const] : item.lines;
   return {
     kind: item.heading, headline: canaryDay(item) ? undefined : item.headline, lines: facts, papersLabel: "More details",
-    body: canaryDay(item) && item.reading ? <ReadingStrip reading={item.reading} /> : undefined,
+    body: canaryDay(item) && item.reading ? <ReadingStrip reading={item.reading} /> : item.candidate ?
+      <details className="work-aid"><summary>Compare trial and rollout costs</summary>
+        <table className="work-table"><thead><tr><th>Model</th><th>Trial</th><th>With dispute check</th></tr></thead>
+          <tbody>{(["A","B","C"] as const).map(id => {
+            const before = candidates[id], after = withReview(id);
+            return <tr key={id} data-picked={id === item.candidate || undefined}><th scope="row">{id}</th>
+              <td>{before.p95} s · {before.cents}¢</td><td>{after.p95} s · {after.cents}¢</td></tr>;
+          })}</tbody></table></details> : undefined,
     papers: [...(more.length ? [{ title: "About this", text: more.map(([field, value]) => `${field}: ${value}.`).join(" ") }] : []),
       ...papers.map(({ title, text }) => ({ title, text }))],
   };

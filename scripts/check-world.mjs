@@ -168,7 +168,7 @@ try {
     await trial.locator("[data-room-answers] button").first().click();
     await click("Undo");
     await trial.locator("[data-room-answers] button").last().click();
-    await click("Confirm");
+    await trial.locator("[data-commit]").click();
     await trial.getByText(/1 of 5/).first().waitFor({state:"attached"});
     await trial.goto(origin);
     await trial.locator("#city-next-assignment").waitFor();

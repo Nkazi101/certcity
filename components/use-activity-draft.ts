@@ -9,11 +9,17 @@ import { useAccount } from "./account";
 
 // Only user edits write. Never publish a blank first render over a pending
 // download, or put a delayed submit from one account in another's storage.
-export function useActivityDraft<T>(activity: string, initial: T | (() => T), valid: (value: T) => boolean, context = "") {
+export function useActivityDraft<T>(activity: string, initial: T | (() => T), valid: (value: T) => boolean, context = "", mirrorLocal = false, legacy?: () => T | undefined) {
   const { ready } = useAccount();
   const scope = progressScope();
   const [base] = useState(initial);
-  const load = () => ready ? readDraft<T>(activity, valid, context) : undefined;
+  const load = () => {
+    if (!ready) return;
+    const current = readDraft<T>(activity, valid, context);
+    if (current !== undefined || !legacy) return current;
+    const earlier = legacy();
+    if (earlier !== undefined && valid(earlier)) return earlier;
+  };
   const [value, setValue] = useState(() => load() ?? base);
   const current = useRef(value);
   const read = useRef(load);
@@ -31,9 +37,9 @@ export function useActivityDraft<T>(activity: string, initial: T | (() => T), va
     const identity = activity + ":" + scope + ":" + context;
     if (hydrated.current !== identity) { hydrated.current = identity; refresh(); }
     return subscribeToProgress((key, local) => {
-      if (!local && key === draftKey(activity)) refresh();
+      if ((mirrorLocal || !local) && key === draftKey(activity)) refresh();
     });
-  }, [ready, scope, activity, context, base]);
+  }, [ready, scope, activity, context, base, mirrorLocal]);
   function update(change: SetStateAction<T>) {
     const next = typeof change === "function" ? (change as (prior: T) => T)(current.current) : change;
     current.current = next;

@@ -10,18 +10,18 @@
 // a normal morning on it; stage 3 is enrollment week beside the old office, which sent every draft as written. The front
 // office answers in 3D (lib/scene/light-table-room.ts). Layout A (the conversation box over the room) is the default;
 // `?work=panel` keeps the older panel.
-import { useActivityDraft, useSetupDraft } from "./use-activity-draft";
+import { useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { goalLabels } from "../lib/missions/kit";
 import type { AnyPack, DayResult, DayStep } from "../lib/missions/kit";
 import { enrollmentTable as pack, deskPapers, matchingPaper, paperOf } from "../lib/missions/packs/enrollment-table";
 import type { Concept, PaperId, ReplySheet, Route } from "../lib/missions/packs/enrollment-table";
 import {
-  answerLabel, answerOf, answersFor, arrivalShows, arrivesOn, checkedOn, checklistComplete, checklistPages, checklistRows, decidedOf, enrollmentWeek,
-  fatesFor, groupOf, lay, normalMorning, onPages, pageOf, pageOfKind, paperText, routeLabel, sceneOf, sheetScene, sheetShows, sourcesOf, sourceText,
+  answerLabel, answerOf, answersFor, arrivalShows, arrivesOn, checkedOn, citedOf, checklistComplete, checklistPages, checklistRows, decidedOf, enrollmentWeek,
+  fatesFor, groupOf, lay, normalMorning, onPages, pageOf, pageOfKind, routeLabel, sceneOf, sheetScene, sourcesOf, sourceText,
 } from "../lib/missions/light-table";
 import type { Decided, LightTableScene, View } from "../lib/missions/light-table";
 import { heldDay } from "../lib/missions/storage";
@@ -38,6 +38,7 @@ import type { MissionDeskProps } from "./missions/desks";
 import { TalkHand } from "./missions/talk-hand";
 import type { HandStory } from "./missions/talk-hand";
 import { Choices, Fields, metKinds, TalkDay, TalkPlan } from "./missions/plan-layouts";
+import { useCaseControls } from "./missions/case-controls";
 import { RoomChoices } from "./missions/room-answers";
 import type { RoomChoice } from "./missions/room-answers";
 import { dayLines, groupIssues, talkLayout } from "./missions/day-kit";
@@ -171,15 +172,16 @@ const placeOfRoute = (route: Route): RoomChoice["place"] => route === "felicia" 
 const keyOf = (sheet: ReplySheet) => `${sheet.id}·${sheet.family}`;
 const papersBox = (sheet: ReplySheet) => [{ title: "What the family wrote", text: `“${sheet.asks}”` },
   ...deskPapers.map((paper) => ({ title: `${paper.title} · ${paper.stamp}`, text: paper.rule ?? paper.lines.map(({ text }) => text).join(" ") }))];
-/** The reply as the box shows it: Claude's words and Claude's source with its stamp, then what the learner's latest lay
- *  shows. Nothing says what lies beneath until the reply has been laid on a paper: the verdict is the table's, not the box's.
- *  `arrived` (stage 2's examples) shows what the cited paper shows, since there is no table to slide on there. */
+/** Stage 1 shows the cited passage without grading it. Stage 2 shows the reference outcome. */
 function boxOf(sheet: ReplySheet, laid: readonly PaperId[], arrived = false): WorkModel["item"] {
-  const on = laid.at(-1);
   return {
-    kind: `Claude’s reply to ${sheet.to}`, headline: `“${quoteOf(sheet)}”`, papersLabel: "More details", papers: papersBox(sheet),
-    lines: [[sourcesOf(sheet).length > 1 ? "Claude’s sources" : "Claude’s source", arrived ? `${sourceText(sheet)}. ${arrivalShows(sheet)}` : `${sourceText(sheet)}.`],
-      ...(on && !arrived ? [["You laid it on", `${paperText(on)}. ${sheetShows(sheet, on)}`] as const] : [])],
+    id: keyOf(sheet), kind: "Claude’s draft for " + sheet.to, headline: "“" + quoteOf(sheet) + "”", papersLabel: "Read all papers", papers: papersBox(sheet),
+    lines: arrived ? [[sourcesOf(sheet).length > 1 ? "Claude’s sources" : "Claude’s source", sourceText(sheet) + ". " + arrivalShows(sheet)]]
+      : sheet.claims.map((claim, i) => {
+        const paper = paperOf(laid.at(-1) ?? citedOf(claim));
+        const stamp = (sheet.claims.length > 1 ? (i + 1) + " · " : "") + paper.short + " · " + paper.stamp;
+        return [stamp, lay(claim, paper.id).beneath ?? "No line on this subject."] as const;
+      }),
   };
 }
 
@@ -202,28 +204,42 @@ function StaleFollowUp({ sheet }: { sheet: ReplySheet }) {
 }
 
 /** The doing (slide the reply onto any paper), then the answers to the question about this reply. */
-function TableWork({ sheet, laid, onLay, pick, question }: { sheet: ReplySheet; laid: readonly PaperId[]; onLay: (paper: PaperId) => void; pick: (route: string, label: string) => void; question: string }) {
+function TableWork({ sheet, pick, question }: { sheet: ReplySheet; pick: (route: string, label: string) => void; question: string }) {
+  const work = useCaseControls()!;
+  const laid = work.edits.included.map(i => deskPapers[i].id);
   const on = laid.at(-1) ?? null;
-  const { shown } = answersFor(sheet);
+  const { shown, folded } = answersFor(sheet);
+  const choices = [...shown, ...folded];
+  const short: Record<string, string> = { felicia: "Refer to Felicia", recheck: "Ask Claude to verify", claude: "Request a rewrite",
+    keep: "Use this wording", correct: "Correct from bulletin", strike: "Say it’s unconfirmed" };
+  const picker = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const selected = deskPapers.find(p => p.id === on);
   return <>
     <div className={styles.sources}>
-      <button type="button" className={styles.sourceToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" ref={picker} data-source-picker className={styles.sourceToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Close sources" : selected ? "Compare another source" : "Check a source"}
         <span>{selected?.short ?? `${deskPapers.length} papers`}</span>
       </button>
-    {open && <div className={styles.slide} role="group" aria-label="Compare the reply with a source">
+    {open && <><div className={styles.slide} role="group" aria-label="Compare the reply with a source">
       {deskPapers.map((paper) => <button key={paper.id} type="button" className={styles.slidePaper} aria-pressed={on === paper.id}
         data-tried={(laid.includes(paper.id) && on !== paper.id) || undefined} title={paper.stamp} onClick={event => {
           event.currentTarget.closest("div")?.parentElement?.querySelector("button")?.focus({ preventScroll: true });
-          onLay(paper.id);
+          const index = deskPapers.indexOf(paper);
+          work.save({ ...work.edits, included: [...work.edits.included.filter(i => i !== index),index] });
           setOpen(false);
         }}>{paper.short}</button>)}
-    </div>}
     </div>
-    <RoomChoices key={sheet.id} name={question} choices={shown.map((entry) => ({ key: entry.key, label: entry.label, place: placeOfRoute(entry.route) }))}
-      onPick={(key) => { const chosen = shown.find((entry) => entry.key === key)!; pick(chosen.route, chosen.label); }} />
+      <details className="work-aid"><summary>Read the full papers</summary>
+        {papersBox(sheet).map(({title,text}) => <p key={title}><strong>{title}</strong><br/>{text}</p>)}
+      </details></>}
+    </div>
+    <RoomChoices preview={() => work.edits.included.length > 0 && <small data-copy>Evidence for this reply · {work.edits.included.map(i => deskPapers[i].short).join(", ")}</small>} key={sheet.id} name={question} original={shown} flag={{ label: "Compare sources", at: lightTablePoint("table") }}
+      inspect={() => { setOpen(true); picker.current?.focus(); }}
+      submit={route => ({ keep: `Send to ${sheet.to}`, correct: "Send correction", strike: "Leave out claim",
+        felicia: "Refer to Felicia", recheck: "Ask for a check", claude: "Request new draft" })[route] ?? "Route reply"}
+      choices={choices.map((entry) => ({ key: entry.key, label: groupOf(sheet) === "fact" ? short[entry.route] : entry.label, place: placeOfRoute(entry.route) }))}
+      onPick={(key) => { const chosen = choices.find((entry) => entry.key === key)!; pick(chosen.route, chosen.label); }} />
   </>;
 }
 
@@ -232,15 +248,7 @@ function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClo
   shifts: ShiftState<string>; onRecorded: (state: ShiftState<string>) => void; onScene: (scene: RoomReaction | null) => void;
   progress?: (bridge: ReactNode | null, skills?: ReactNode) => ReactNode; first: boolean; stages: StageNav; onClose: () => void; onNext: () => void; currentGuide: boolean;
 }) {
-  // The papers the reply in front of you has been laid on, latest last (it arrives hovering, with Claude's source on it).
-  const [laid, setLaid] = useActivityDraft<{ key: string; papers: readonly PaperId[] } | null>("papers-" + pack.id, null,
-    item => !!item && typeof item.key === "string" && Array.isArray(item.papers) && item.papers.every(id => deskPapers.some(p => p.id === id)));
   const story = useMemo<HandStory<ReplySheet>>(() => {
-    const papersOf = (sheet: ReplySheet): readonly PaperId[] => laid?.key === keyOf(sheet) ? laid.papers : [];
-    const layOn = (sheet: ReplySheet, paper: PaperId) => {
-      const before = papersOf(sheet);
-      setLaid({ key: keyOf(sheet), papers: [...before.filter((id) => id !== paper), paper] });
-    };
     const question = (sheet: ReplySheet) => groupOf(sheet) === "list" ? "What happens to this reply?" : `What should Claude’s reply tell ${sheet.to}?`;
     return {
       title: "The light table",
@@ -250,11 +258,10 @@ function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClo
       returning: "More replies are on the light table. Check where each one came from, then decide what the family hears.",
       conceptOf: (sheet) => sheet.kind,
       // The same person speaks for every reply, so the speaker never gives a kind away.
-      speaker: (sheet) => ({ name: jordan.name, role: jordan.role, portrait: jordan.portrait, line: `${sheet.family} asked: “${sheet.asks}” Claude’s reply goes out at noon.` }),
-      box: (sheet) => boxOf(sheet, papersOf(sheet)),
-      question,
-      custom: ({ item, pick }) => <TableWork key={keyOf(item)} sheet={item} laid={papersOf(item)} onLay={(paper) => layOn(item, paper)} pick={pick} question={question(item)} />,
-      more: (sheet) => answersFor(sheet).folded.map(({ key, route, label, detail }) => ({ key, route, label, detail })),
+      speaker: (sheet) => ({ name: jordan.name, role: jordan.role, portrait: jordan.portrait, line: `${sheet.family} asks “${sheet.asks}” Reply due at noon.` }),
+      box: (sheet, _ticket, edits) => boxOf(sheet, edits?.included.map(i => deskPapers[i].id) ?? []),
+      question: sheet => sheet.claims.length === 1 && sheet.claims[0].subject === "proof" ? `What should ${sheet.to} bring?` : question(sheet),
+      custom: ({ item, pick }) => <TableWork key={keyOf(item)} sheet={item} pick={pick} question={question(item)} />,
       hints: (sheet) => [lookFirst[groupOf(sheet)], theRule[sheet.kind]],
       rightRule: (concept) => saidRules[concept as Concept],
       clue: (concept) => clueOf[concept as Concept],
@@ -266,14 +273,14 @@ function TalkTable({ shifts, onRecorded, onScene, progress, first, stages, onClo
         const harmed = done.filter(({ item, route }) => pack.consequence(item, route as Route).stake).length;
         return harmed ? [{ label: "", value: `${harmed} told something wrong`, bad: true }] : [];
       },
-      scene: ({ done, current, reviewing, base }) => reaction(sceneOf(done.map(({ item, route }) => ({ sheet: item, route })),
-        current && !reviewing ? (() => { const papers = papersOf(current.item); return sheetScene(current.item, papers.at(-1) ?? null, papers); })() : null,
+      scene: ({ done, current, reviewing, base, edits }) => reaction(sceneOf(done.map(({ item, route }) => ({ sheet: item, route })),
+        current && !reviewing ? (() => { const papers = edits.included.map(i => deskPapers[i].id); return sheetScene(current.item, papers.at(-1) ?? null, papers); })() : null,
         base + done.length, { mode: "hand", reviewing })),
       next: "Write the send checklist",
       // The recap gives clues while the exam questions are open, then the rules of the kinds played today (TalkHand).
       skills: skillCopy,
     };
-  }, [laid]);
+  }, []);
   return <TalkHand<ReplySheet> pack={anyPack} story={story} shifts={shifts} onRecorded={onRecorded} onScene={onScene} progress={progress}
     first={first} stages={stages} onClose={onClose} onNext={onNext} currentGuide={currentGuide} />;
 }
@@ -370,7 +377,7 @@ function TalkChecklist({ initial, configured, save, onScene, onWeek, footer, sta
         const kind = page.kinds[0];
         const sample = pack.rules.kinds.find(({ id }) => id === kind)?.sample;
         return {
-          id: page.id, name: page.name, room: words.room, question: words.question, hints: [words.hint],
+          id: page.id, name: page.name, kinds: page.kinds, room: words.room, question: words.question, hints: [words.hint],
           line: changed.has(page.id) ? `${words.line} Your old checklist had another choice here.` : words.line,
           skill: { code: kit.objectiveOf(kind), name: kit.tag(kind).name },
           options: single ? optionsOf(page) : [],

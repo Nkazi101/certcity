@@ -348,6 +348,20 @@ function handScene({ done, current, reviewing, base }: { done: readonly HandDone
   };
 }
 
+function ShiftLog({ event }: { event: Event }) {
+  const incident = event.incident;
+  const timed = answersOf(event).filter(answer => answer.minutes !== null);
+  if (event.kind === "import") return <details className="work-aid"><summary>Inspect import checkpoints</summary>
+    <ol>{incident.stages.map(stage => <li key={stage}>{stage} · {stage === incident.done ? incident.doneAt + " saved"
+      : stage === incident.failed ? incident.failedAt + " interrupted · " + incident.rows + " partial rows" : "Not started"}</li>)}</ol>
+  </details>;
+  if (!timed.length) return null;
+  return <details className="work-aid"><summary>Incident clock · {clockLimit} min limit</summary>
+    <p>{event.agent?.worker ?? incident.worker} · {event.agent?.at ?? incident.at} · handover to {incident.taker}</p>
+    <dl>{timed.map(choice => <div key={choice.route}><dt>{choice.label}</dt><dd>{choice.minutes} min</dd></div>)}</dl>
+  </details>;
+}
+
 const afternoonStory: HandStory<Event> = {
   title: "The last afternoon",
   open: "Take the afternoon",
@@ -357,7 +371,7 @@ const afternoonStory: HandStory<Event> = {
   speaker: (event) => ({ name: event.who, role: event.role, portrait: event.portrait, line: event.line }),
   box: (event) => {
     const { kind, headline, facts, details } = evidenceOf(event);
-    return { kind, headline, lines: facts, papersLabel: "More details", papers: [{ title: "The rest", text: details }, ...papersOf(event).map(({ title, text }) => ({ title, text }))] };
+    return { kind, headline, lines: facts, body: <ShiftLog event={event} />, papersLabel: "More details", papers: [{ title: "The rest", text: details }, ...papersOf(event).map(({ title, text }) => ({ title, text }))] };
   },
   // The packet's question asks what's still missing only when the packet already holds most of it (the counter);
   // otherwise one of the answers is what it already has.

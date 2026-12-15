@@ -112,8 +112,8 @@ const seeds: Record<Concept, readonly Seed[]> = {
       line: "Prompt v9, the agent's new instructions, just went live. I'd have tonight's log keep a running tally of failures." },
     { id: "IR-125", variant: "reply", minute: 132, from: "marcus", title: "A wrong answer with no steps", facts: [["Log line", "reply: “Row K is accessible”"], ...logs.slice(1)],
       line: "I'm about to change what we log. I've got a wrong answer here and can't tell which step made it." },
-    { id: "IR-108", variant: "spans", minute: -14, from: "marcus", title: "A trace per conversation", facts: logs,
-      line: "I'm about to give each conversation one timeline, an entry per request and tool call. Taylor calls it overkill." },
+    { id: "IR-108", variant: "spans", minute: -14, from: "marcus", title: "A guest reports a slow booking", facts: logs,
+      line: "“Booking used to take 4 seconds. Tonight it took 11.” Where did we lose time?" },
   ],
   privacy: [
     { id: "IR-104", variant: "capture", minute: -8, from: "marcus", title: "Saving every chat", facts: [["Tracing can save", "every prompt and reply"], ["In the chats", "card numbers, guest names"]],

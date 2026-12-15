@@ -174,3 +174,7 @@
 /* Stage 1, in the box: the rule a move is judged by, one line under Claude's total. */
 .boxRule { margin: 0; font-size: var(--fs-1); line-height: 1.45; color: var(--stone-11); }
 .boxRule strong { color: var(--stone-12); font-weight: var(--fw-strong); }
+.check .ringRow { display:grid; grid-template-columns: minmax(0,1fr); }
+.check .ringKey { display:flex; align-items:center; min-height:44px; justify-content:space-between; border-radius:4px; box-shadow:none; }
+.check .ringKey strong { margin-left:auto; }
+.check .tapeLine { font-size:var(--fs-2); padding:8px; border-inline:none; border-radius:0; }

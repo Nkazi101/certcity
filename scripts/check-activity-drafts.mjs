@@ -63,30 +63,91 @@ try {
   await phone.goto(origin);
   await click(phone, "Start your first mission");
   await click(phone, "Start the task");
-  await phone.locator("[data-room-answers] button").first().waitFor();
+  await phone.locator("[data-room-answers] > button").first().waitFor();
+  await phone.locator("[data-source-picker]").click();
+  await click(phone, "Bulletin, this year");
   await pause(550);
-  await phone.locator("[data-room-answers] button").first().click();
+  await phone.locator("[data-room-answers] > button").first().click();
   await until(() => value("pending-enrollment-table") && value("resume"));
   const desktop = await device(false);
   await desktop.goto(origin);
   await desktop.locator("#city-next-assignment").click();
-  await desktop.getByRole("button", { name: "Confirm", exact: true }).waitFor();
+  await desktop.locator("[data-commit]").waitFor();
   await pause(550);
   disconnected.add(desktop);
   await click(desktop, "Undo");
-  await desktop.locator("[data-room-answers] button").last().click();
-  await click(desktop, "Confirm");
+  await desktop.locator("[data-room-answers] > button").last().click();
+  await desktop.locator("[data-commit]").click();
   await desktop.getByRole("button", { name: "Account, sync needs attention" }).first().waitFor();
   assert.equal(value("hand-enrollment-table").moves.length, 0);
   disconnected.delete(desktop);
   await desktop.evaluate(() => window.dispatchEvent(new Event("online")));
   await until(() => value("hand-enrollment-table")?.moves.length === 1 && value("pending-enrollment-table") === null);
   await phone.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await phone.getByText(/1 of 5/).first().waitFor({ state: "attached" });
-  assert.equal(await phone.getByRole("button", { name: "Confirm", exact: true }).count(), 0);
+  await phone.getByText(/^1 of 5 done/).first().waitFor({ state: "attached" });
+  assert.equal(await phone.locator("[data-commit]").count(), 0);
   await phone.reload();
-  await phone.getByText(/1 of 5/).first().waitFor({ state: "attached" });
+  await phone.getByText(/^1 of 5 done/).first().waitFor({ state: "attached" });
   assert(!rows.has("certcity.city.active-assignment.v1"));
+  // Actual intermediate work changes the graded outcome. Check the arrangement,
+  // line IDs and action in independent profiles against one progress store.
+  const begin = async id => {
+    await phone.goto(origin + "?shift=" + id);
+    await click(phone, "Start the task");
+  };
+  const resume = async id => {
+    await desktop.goto(origin + "?shift=" + id);
+    await desktop.locator("[data-shift-panel]").first().waitFor();
+  };
+  await begin("permit-intake");
+  const slot = (page, index) => page.getByRole("button", { name: new RegExp("^Slot " + index + " holds") });
+  await slot(phone, 1).click();
+  await slot(phone, 3).click();
+  await phone.getByRole("button", { name: /^Slot 1 holds .*landed 3.*Pick up to move/ }).waitFor();
+  const arrangement = await slot(phone, 1).getAttribute("aria-label");
+  await phone.locator("[data-room-answers] > button").last().click();
+  await until(() => value("work-permit-intake")?.action);
+  await resume("permit-intake");
+  await desktop.locator("[data-commit]").waitFor();
+  assert.equal(await slot(desktop, 1).getAttribute("aria-label"), arrangement);
+  await desktop.reload();
+  await desktop.locator("[data-commit]").click();
+  await desktop.locator("[data-review]").waitFor();
+  await until(() => value("work-permit-intake") === null);
+  await begin("supplier-ledger");
+  await phone.getByRole("button", { name: /^Ring sourdough/ }).click();
+  await until(() => value("work-supplier-ledger")?.rung.length === 1);
+  await resume("supplier-ledger");
+  await desktop.getByText(/1 of 2 lines · \$36.00 so far/).waitFor();
+  await desktop.getByRole("button", { name: /^Ring brioche/ }).click();
+  await click(desktop, "Total");
+  await desktop.locator("[data-room-answers] > button").last().click();
+  await until(() => value("work-supplier-ledger")?.action);
+  await phone.reload();
+  await phone.locator("[data-commit]").waitFor();
+  await click(phone, "Recheck lines");
+  assert.equal(await phone.locator("[data-commit]").count(), 0);
+  await click(phone, "Undo last line");
+  await phone.getByText(/1 of 2 lines · \$36.00 so far/).waitFor();
+  // The evidence links and annotations are part of the unfinished case.
+  // They can be revised after a device switch and are retired at submission.
+  await begin("central-library");
+  await phone.getByRole("button", { name: /pick up a thread/ }).first().click();
+  await phone.getByRole("list", { name: "Records on the desk" }).getByRole("button").first().click();
+  await until(() => Object.keys(value("notes-central-library")?.links ?? {}).length);
+  await resume("central-library");
+  await desktop.getByText(/1 linked · Review or change/).waitFor();
+  await desktop.locator("[data-answer]").first().click();
+  await desktop.locator("[data-commit]").click();
+  await until(() => value("notes-central-library") === null);
+  await begin("notice-pilot");
+  await phone.locator("[data-mark]").first().click();
+  await until(() => value("notes-notice-pilot")?.marked === 0);
+  await resume("notice-pilot");
+  assert.equal(await desktop.locator("[data-mark]").first().getAttribute("aria-pressed"), "true");
+  await desktop.locator("[data-answer]").first().click();
+  await desktop.locator("[data-commit]").click();
+  await until(() => value("notes-notice-pilot") === null);
   await desktop.close();
   await phone.close();
   const other = await device(false, "00000000-0000-4000-a000-000000000002");
@@ -106,6 +167,7 @@ try {
     await click(guest, "Start mission 1");
     if (id === "dispatch") await click(guest, "Run the lookup");
     await guest.locator("[data-route]").first().click();
+    await guest.locator("[data-commit]").click();
     await guest.locator("[data-correct] .button-primary").first().click();
     await shift(id);
     await guest.getByRole("heading", { name: /2 of 5/ }).waitFor();
@@ -115,8 +177,8 @@ try {
   await click(guest, "Start the task");
   const keyword = guest.getByRole("button", { name: /Keyword search/ }).first();
   await keyword.waitFor();
-  await pause(550);
   await keyword.click();
+  await guest.locator("[data-commit]").click();
   await guest.waitForFunction(key => JSON.parse(localStorage.getItem(key) || "null")?.value?.moves.length === 1, key("hand-archive-index"));
   await shift("archive-index");
   await guest.locator("[data-shift-panel]").filter({ hasText: "1 of 6 done" }).waitFor({ state: "attached" });
@@ -133,7 +195,7 @@ try {
   assert.equal(await rule.inputValue(), chosen);
   await guest.close();
   assert.deepEqual(errors, []);
-  console.log("Signed-in phone → desktop → phone, pending choice, undo, confirmed reply, account isolation, both counters, partial rules and the archive passed.");
+  console.log("Signed-in phone → desktop → phone, pending choice, undo, confirmed reply, evidence links, notes, account isolation, both counters, partial rules and the archive passed.");
 } finally {
   await browser.close();
 }

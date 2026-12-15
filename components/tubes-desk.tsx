@@ -10,10 +10,12 @@
 // counter's standing procedure one page at a time and a normal morning runs on it, and permit day runs twenty-nine
 // applications on it beside the old counter, after a guess. The tube room answers in 3D (lib/scene/tubes-room.ts).
 // `?work=panel` keeps the older panel.
-import { useSetupDraft } from "./use-activity-draft";
+import { fingerprint } from "../lib/activity-drafts";
+import { localDate } from "../lib/shifts/engine";
+import { useActivityDraft, useSetupDraft } from "./use-activity-draft";
 import { practiceDayLine, practiceLabel } from "./missions/practice-copy";
 import { ArrowRight, Check, FastForward, RotateCcw, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { tracks } from "../lib/claude/blueprints";
 import { decemberBlueprint, decemberVersion } from "../lib/claude/december-blueprints";
@@ -31,7 +33,7 @@ import {
 import type { Assembly, DrawerOrder, Plan, SettingId, TubeShot, TubesScene, TubesView } from "../lib/missions/permit-tubes";
 import {
   answersOf, capsuleLine, clueOf, evidenceOf, hintsOf, landedNumber, missNoteOf, practise, questionOf, resultNoteOf, routeOfRack, ruleOf, sayOf,
-  slotHead, speakerOf, startRack, tagOf, watchOf,
+  speakerOf, startRack, tagOf, watchOf,
 } from "../lib/missions/permit-words";
 import type { Answer, AnswerPlace, Slots } from "../lib/missions/permit-words";
 import { tubesPoint } from "../lib/scene/tubes-room";
@@ -165,35 +167,38 @@ function placeOf(place: AnswerPlace, order: DrawerOrder): NonNullable<RoomChoice
 }
 const people = { imani: pack.people.setup, darius: pack.people.brief };
 
-/** The rack the learner is working on, shared by the rack in the evidence and the answers under the question: both read the
- *  same slots, and a swap re-renders the rack. Keyed by item; an item's entry is dropped once it is answered. */
-class RackDesk {
-  private slots = new Map<string, Slots>();
-  private held = new Map<string, string | null>();
-  private listeners = new Set<() => void>();
-  private version = 0;
-  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
-  snapshot = () => this.version;
-  slotsOf(id: string, start: Slots): Slots { return this.slots.get(id) ?? start; }
-  live(id: string): Slots | undefined { return this.slots.get(id); }
-  heldOf(id: string): string | null { return this.held.get(id) ?? null; }
-  set(id: string, slots: Slots) { this.slots.set(id, slots); this.held.set(id, null); this.emit(); }
-  hold(id: string, held: string | null) { this.held.set(id, held); this.emit(); }
-  clear(id: string) { this.slots.delete(id); this.held.delete(id); }
-  private emit() { this.version += 1; for (const listener of this.listeners) listener(); }
+type RackResponse = { slots: Slots; action: string | null };
+function validRack(moment: Moment, slots: Slots) {
+  if (!slots || Object.keys(slots).length !== moment.calls.length) return false;
+  const ids = moment.calls.map(call => slots[call.id]);
+  return ids.every(id => id === null || typeof id === "string") &&
+    ids.filter(id => id !== null).length === moment.back.length &&
+    moment.back.every(capsule => ids.includes(capsule.id));
 }
 
-/** The rack, as the evidence: three slots in Claude's asking order, each holding the capsule the counter put there. Tap
- *  one capsule, then another, to swap them (or an open slot, to move it there). The question and its answers sit under it
- *  from the start, so leaving the rack as it is must be a choice. */
-function RackBody({ moment, start, desk, onRack }: { moment: Moment; start: Slots; desk: RackDesk; onRack: (slots: Slots) => void }) {
-  useSyncExternalStore(desk.subscribe, desk.snapshot, desk.snapshot);
-  const slots = desk.slotsOf(moment.id, start);
-  const held = desk.heldOf(moment.id);
-  const move = (next: Slots) => { desk.set(moment.id, next); onRack(next); };
+// The rack and the proposed action are one answer. A swap invalidates a previous send.
+function RackAnswers({ moment, start, question, onAnswer, onRack }: {
+  moment: Moment; start: Slots; question: string; onAnswer: (answer: Answer, slots: Slots) => void;
+  onRack: (moment: Moment, slots: Slots, flagged: string[]) => void;
+}) {
+  const answers = useMemo(() => answersOf(moment), [moment]);
+  const [draft, update, discard] = useActivityDraft<RackResponse>("work-permit-intake", { slots: start, action: null },
+    item => validRack(moment, item.slots) && (item.action === null || answers.some(a => a.key === item.action)),
+    fingerprint([localDate(), moment.file, moment.calls, moment.back, moment.out, moment.kind, start]));
+  const { slots, action } = draft;
+  const [held, hold] = useState<string | null>(null);
+  const proposed = useMemo(() => {
+    const choice = answers.find(a => a.key === action);
+    return choice && routeOfRack(moment,slots,choice);
+  }, [moment,slots,answers,action]);
+  useEffect(() => {
+    hold(null);
+    onRack(moment, proposed?.slots ?? slots, proposed?.flagged ?? []);
+  }, [slots, moment, proposed, onRack]);
+  const move = (next: Slots) => { hold(null); update({ slots: next, action: null }); };
   const tap = (capsule: string) => {
-    if (!held) { desk.hold(moment.id, capsule); return; }
-    if (held === capsule) { desk.hold(moment.id, null); return; }
+    if (!held) { hold(capsule); return; }
+    if (held === capsule) { hold(null); return; }
     const from = Object.keys(slots).find((call) => slots[call] === held)!;
     const to = Object.keys(slots).find((call) => slots[call] === capsule)!;
     move({ ...slots, [from]: capsule, [to]: held });
@@ -204,16 +209,17 @@ function RackBody({ moment, start, desk, onRack }: { moment: Moment; start: Slot
     move({ ...slots, [from]: null, [call]: held });
   };
   return <div className={styles.rackWork}>
-    <p className={styles.rackNote} aria-live="polite">{held ? `Now tap where ${tagOf(held)} should go.` : "Step 1 · Check each capsule's tag against its slot's. Tap two capsules to swap them."}</p>
+    <p className={styles.rackNote} aria-live="polite">{held ? `Now tap where ${tagOf(held)} should go.` : "Tap two capsules to swap their slots."}</p>
+    <div className={styles.rackHeader}><span>Call ID</span><span>Returned capsule</span></div>
     <ol className={styles.talkRack} aria-label="The result rack: one slot per call, in the order Claude asked">
       {moment.calls.map((call, index) => {
         const sits = slots[call.id];
         return <li key={call.id} className={styles.talkSlot}>
-          <p className={styles.slotHead}>{slotHead(moment, index)}</p>
+          <p className={styles.slotHead}><code>{tagOf(call.id)}</code></p>
           {sits ? <button type="button" className={styles.talkCapsule} aria-pressed={held === sits} data-status={moment.back.find(({ id }) => id === sits)?.status}
             aria-label={`Slot ${index + 1} holds the capsule tagged ${tagOf(sits)}, landed ${landedNumber(moment, sits)}: ${capsuleLine(moment, sits)}. ${held && held !== sits ? `Swap with ${tagOf(held)}` : "Pick up to move"}`}
             onClick={() => tap(sits)}>
-            <small>landed {landedNumber(moment, sits)} · <code>{tagOf(sits)}</code></small>
+            <small><code>{tagOf(sits)}</code> · arrival {landedNumber(moment, sits)}</small>
             <span>{capsuleLine(moment, sits)}</span>
           </button>
             : <button type="button" className={styles.openSlot} disabled={!held} onClick={() => moveTo(call.id)}>
@@ -222,16 +228,19 @@ function RackBody({ moment, start, desk, onRack }: { moment: Moment; start: Slot
         </li>;
       })}
     </ol>
+    <button className="button button-text" type="button" onClick={() => { hold(null); move(start); }}>Reset rack</button>
+    <p className={styles.rackNote}>{question}</p>
+    <RoomChoices name={question} submit={proposed?.action === "hold" ? "Hold the set" : "Send results"}
+      preview={() => proposed && <div data-copy>
+        {moment.calls.map(call => {
+          const capsule = proposed.slots[call.id];
+          return <div key={call.id}>{tagOf(call.id)} → {capsule ? tagOf(capsule) : "No result"}
+            {capsule && proposed.flagged.includes(capsule) && " · marked failed"}</div>;
+        })}
+      </div>} choices={answers.map(({ key, label, detail }) => ({ key, label, detail }))}
+      selection={{ value: action, change: key => update({ slots, action: key }) }}
+      onPick={key => { onAnswer(answers.find(a => a.key === key)!, slots); discard(); }} />
   </div>;
-}
-
-/** The question's answers for a rack: picked with the rack as it stands. */
-function RackAnswers({ moment, start, desk, question, onAnswer }: {
-  moment: Moment; start: Slots; desk: RackDesk; question: string; onAnswer: (answer: Answer, slots: Slots) => void;
-}) {
-  const answers = useMemo(() => answersOf(moment), [moment]);
-  const choices = answers.map(({ key, label, detail }) => ({ key, label, detail }));
-  return <RoomChoices key={moment.id} name={question} choices={choices} onPick={(key) => onAnswer(answers.find((answer) => answer.key === key)!, desk.slotsOf(moment.id, start))} />;
 }
 
 function TalkTubes({ shifts, onRecorded, onScene, progress, first: firstDay, stages, onClose, onNext, currentGuide, seen }: {
@@ -242,22 +251,22 @@ function TalkTubes({ shifts, onRecorded, onScene, progress, first: firstDay, sta
   // Desk-local memory of the day: each move's rack as sent (for the room), the answer picked (for its own note), and a held
   // set's rack per file, carried into the moment its last capsule comes back as.
   const sent = useRef(new Map<string, Assembly>());
+  const racks = useRef(new Map<string, RackResponse>());
   const picked = useRef(new Map<string, string>());
   const carried = useRef(new Map<string, Slots>());
-  // The rack as the learner has it right now (the room previews it as they swap), and the preview's place in the day.
-  const [desk] = useState(() => new RackDesk());
   const previewing = useRef({ id: 0, swaps: 0, outbox: noOutbox });
-  const showRack = useCallback((moment: Moment, slots: Slots) => {
+  const showRack = useCallback((moment: Moment, slots: Slots, flagged: string[]) => {
     const at = previewing.current;
     at.swaps += 1;
-    onScene(reaction({ shot: previewShot(moment, slots, at.id + at.swaps / 1000), outbox: at.outbox, at: atOf(moment) }));
+    onScene(reaction({ shot: previewShot(moment, slots, at.id + at.swaps / 1000, flagged), outbox: at.outbox, at: atOf(moment) }));
   }, [onScene]);
   const story = useMemo<HandStory<Moment>>(() => {
     const rackFor = (moment: Moment) => startRack(moment, moment.followUp ? carried.current.get(moment.file) : undefined);
     const answer = (moment: Moment, choice: Answer, pick: (route: string, label: string) => void, slots?: Slots) => {
       picked.current.set(moment.id, choice.key);
-      desk.clear(moment.id);
+
       if (slots && isCapsules(moment)) {
+        racks.current.set(moment.id, { slots, action: choice.key });
         const result = routeOfRack(moment, slots, choice);
         sent.current.set(moment.id, { slots: result.slots, flagged: result.flagged, action: result.action });
         if (moment.kind === "early" && choice.route === "hold") carried.current.set(moment.file, slots);
@@ -269,6 +278,24 @@ function TalkTubes({ shifts, onRecorded, onScene, progress, first: firstDay, sta
     };
     return {
       title: "The tube room",
+      savedWork: item => racks.current.get(item.id) ?? (item.kind === "early" ? carried.current.get(item.file) : undefined),
+      restoreWork: (item, work, route) => {
+        if (!isCapsules(item) || !work || typeof work !== "object") return;
+        if (!("slots" in work)) {
+          // Earlier saves carried only the rack that was waiting for a late result.
+          if (item.kind === "early" && validRack(item, work as Slots)) carried.current.set(item.file, work as Slots);
+          return;
+        }
+        const response = work as RackResponse;
+        const choice = answersOf(item).find(a => a.key === response.action);
+        if (!validRack(item,response.slots) || !choice) throw Error("Invalid saved rack");
+        const result = routeOfRack(item, response.slots, choice);
+        if (result.route !== route) throw Error("Rack and submission disagree");
+        racks.current.set(item.id, response);
+        picked.current.set(item.id, choice.key);
+        sent.current.set(item.id, result);
+        if (item.kind === "early" && choice.route === "hold") carried.current.set(item.file,response.slots);
+      },
       open: "Open the counter",
       returning: "Applications are coming in, and Claude's lookups are already in the tubes.",
       intro: "Claude asks for lookups; the counter runs them and sends the answers back up. Today you're the counter.",
@@ -276,14 +303,13 @@ function TalkTubes({ shifts, onRecorded, onScene, progress, first: firstDay, sta
       conceptOf: (moment) => moment.kind,
       speaker: (moment) => { const who = people[speakerOf(moment)]; return { name: who.name, role: who.role, portrait: who.portrait, line: sayOf(moment) }; },
       // A set of capsules: the rack is the evidence, worked in place, with the question and its answers under it.
-      box: (moment) => ({ ...evidenceOf(moment, procedurePaper), papersLabel: "More details",
-        body: isCapsules(moment) ? <RackBody key={moment.id} moment={moment} start={rackFor(moment)} desk={desk} onRack={(slots) => showRack(moment, slots)} /> : undefined }),
-      question: questionOf,
+      box: (moment) => ({ ...evidenceOf(moment, procedurePaper), papersLabel: "More details" }),
+      question: moment => isCapsules(moment) ? "Match each result to its call" : questionOf(moment),
       // The answers are in the box; the room marks where the letter, the drawers and the lookups would go, and stays whole.
       inRoom: true,
       custom: ({ item, pick }) => {
         const question = questionOf(item);
-        if (isCapsules(item)) return <RackAnswers key={item.id} moment={item} start={rackFor(item)} desk={desk} question={question}
+        if (isCapsules(item)) return <RackAnswers key={item.id} moment={item} start={rackFor(item)} onRack={showRack} question={question}
           onAnswer={(choice, slots) => answer(item, choice, pick, slots)} />;
         const order = drawerOrder(item);
         const answers = answersOf(item);
@@ -310,14 +336,14 @@ function TalkTubes({ shifts, onRecorded, onScene, progress, first: firstDay, sta
         const last = done.at(-1);
         previewing.current = { id: base + done.length * 2 + 1, swaps: 0, outbox: outboxOf(done) };
         const shot = reviewing && last ? shotFor(last.item, last.route as Route, base + done.length * 2, sent.current.get(last.item.id))
-          : current && isCapsules(current.item) ? previewShot(current.item, desk.live(current.item.id) ?? rackFor(current.item), previewing.current.id) : null;
+          : current && isCapsules(current.item) ? previewShot(current.item, rackFor(current.item), previewing.current.id) : null;
         return reaction({ shot, outbox: outboxOf(done), at: current ? atOf(current.item) : null,
           drawers: current?.item.kind === "resume" ? drawerOrder(current.item) : undefined });
       },
       next: "Set the tube plan",
       skills: skillCopy,
     };
-  }, [seen, showRack, desk]);
+  }, [seen, showRack]);
   return <TalkHand<Moment> pack={pack} story={story} shifts={shifts} onRecorded={onRecorded} onScene={onScene} progress={progress}
     first={firstDay} stages={stages} onClose={onClose} onNext={onNext} currentGuide={currentGuide} />;
 }

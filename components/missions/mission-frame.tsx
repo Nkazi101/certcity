@@ -4,6 +4,7 @@
 // saved state, the stage tabs, the by-hand day's record (planShift → decisions → recordShift), the optional exam-style
 // questions, a day's playback, and the normal and big days Claude works on the learner's setup. The CCAR-F desks
 // written before this kit (tool crib, evidence wall, file shelf, lanes, pipeline) keep their own copies of these.
+import { scoreWork, type assess } from "../../lib/missions/case-work";
 import { readProof, saveProof } from "../../lib/shifts/proof-draft";
 import { useDeskId } from "../use-activity-draft";
 import { clearDraft, readDraft } from "../../lib/activity-drafts";
@@ -129,10 +130,10 @@ export function useHandDay<I>(pack: AnyPack, shifts: ShiftState<string>, onRecor
     return next;
   }, [content, shifts, number]);
 
-  const decide = useCallback((ticketIndex: number, item: I, route: string, active = plan): Outcome<I> => {
+  const decide = useCallback((ticketIndex: number, item: I, route: string, active = plan, work?: ReturnType<typeof assess>): Outcome<I> => {
     if (!active) throw new Error("No day planned");
     const ticket = active.tickets[ticketIndex];
-    const result = pack.consequence(item, route) as Outcome<I>;
+    const result = scoreWork(pack.consequence(item, route) as Outcome<I>, work);
     const first = !decided.current.has(ticket.id);
     decided.current.add(ticket.id);
     const firstItem = ticket.items[0];

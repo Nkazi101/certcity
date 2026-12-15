@@ -91,6 +91,7 @@ export type Casework = {
   debrief: string;
   objectives: readonly string[];
   /** Unset choices arrive as "(not set)" and unset quantities as 0. */
+  preserveUnsetOutput?: boolean;
   output?: (draft: CaseDraft) => readonly (readonly [title: string, text: string])[];
   capacity?: { label: string; limit: number; unit: string; terms: readonly (readonly [string, number | Readonly<Record<string, number>>])[] };
   prediction?: CasePrediction;
@@ -206,7 +207,7 @@ export function replayCasework(work: Casework, configuration: CaseDraft, retest 
     return { name, evidence, passed, effect: passed ? done : symptom, symptom, diagnosis, failing };
   });
   const capacity = caseCapacity(work, configuration);
-  return { checks, capacity, output: retest ? [] : work.output?.(shownCase(work, configuration)) ?? [],
+  return { checks, capacity, output: retest ? [] : work.output?.(work.preserveUnsetOutput ? configuration : shownCase(work, configuration)) ?? [],
     unset: work.fields.filter(({ id }) => configuration[id] === null || configuration[id] === undefined).map(({ id }) => id),
     passed: checks.every(({ passed }) => passed) && (!capacity || capacity.used <= capacity.limit) };
 }
